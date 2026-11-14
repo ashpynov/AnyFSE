@@ -107,6 +107,7 @@ namespace AnyFSE::ToolsEx::ScheduledTask
         // No triggers: this task only runs on demand in the installing user's session.
         wrl::ComPtr<ITaskSettings> settings;
         Check(task->get_Settings(&settings));
+        Check(settings->put_Priority(4)); // Normal process priority.
         Check(settings->put_Enabled(VARIANT_TRUE));
         Check(settings->put_AllowDemandStart(VARIANT_TRUE));
         Check(settings->put_DisallowStartIfOnBatteries(VARIANT_FALSE));
