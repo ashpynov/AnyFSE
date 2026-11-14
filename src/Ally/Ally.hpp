@@ -2,9 +2,23 @@
 #include <Windows.h>
 #include <map>
 #include <functional>
+#include <string>
 
 namespace Ally
 {
+    class Controller;
+
+    enum ControlModeHotkeyId
+    {
+        HotkeyProfileAuto = 0x100,
+        HotkeyProfileGamepad,
+        HotkeyProfileDesktop,
+        HotkeyProfileToggle,
+        HotkeyProfileNext,
+        HotkeyScrollUp,
+        HotkeyScrollDown
+    };
+
     enum EventCode
     {
         Release = 0,
@@ -34,12 +48,13 @@ namespace Ally
         ROGAlly,
         ROGAllyX,
         XboxROGAlly,
-        XboxROGAllyX
+        XboxROGAllyX,
+        XboxROGAllyX20
     };
 
     bool IsSupported();
 
-    HANDLE FindHIDDevice();
+    HANDLE FindHIDDevice(std::wstring* path = nullptr);
     bool GetRawInputDevice(HANDLE hDevice, HWND hWnd, RAWINPUTDEVICE *pRid);
 
     inline std::map<Ally::EventCode,  std::function<void()>> ButtonBind;
@@ -59,7 +74,7 @@ namespace Ally
     RogAllyVersion GetRogAllyVersion();
     bool IsXBoxRogAlly();
 
-    void OnInput(bool allyEnabled, HANDLE hDevice, HRAWINPUT rawInput, bool *pbModePressed);
+    void OnInput(bool hidEnabled, HANDLE hDevice, HRAWINPUT rawInput, bool* pbModePressed, Controller& controller);
     void OnHotkey(int id);
 
 }
