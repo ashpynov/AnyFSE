@@ -1,4 +1,5 @@
 #include "Ally/Profile.hpp"
+#include "Ally/Haptic.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Registry.hpp"
@@ -29,6 +30,9 @@ namespace Ally::Profile
         if (mode > Mode::Desktop)
             return;
 
+        DWORD activeMode = Registry::ReadDWORD(c::AllyGamepadConfigRegKey, c::AllyProfileModeRegValue, (DWORD)Mode::Auto);
+
+
         DWORD mouseMode = Registry::ReadDWORD(c::GameInputRegKey, c::GameInputMouseModeActiveRegValue, -1);
         if (mouseMode == 1)
         {
@@ -47,6 +51,22 @@ namespace Ally::Profile
         }
 
         Registry::DeleteValue(c::GameInputRegKey, c::GameInputMouseModeActiveRegValue);
+
+        if (activeMode != (DWORD)mode)
+        {
+            switch(mode)
+            {
+                case Mode::Auto:
+                    Haptic::Feedback(Haptic::Pulse::Triple);
+                    break;
+                case Mode::Gamepad:
+                    Haptic::Feedback(Haptic::Pulse::Single);
+                    break;
+                case Mode::Desktop:
+                    Haptic::Feedback(Haptic::Pulse::Double);
+                    break;
+            }
+        }
     }
 
     void SetToggle()
