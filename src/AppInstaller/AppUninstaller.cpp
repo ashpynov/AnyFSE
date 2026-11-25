@@ -587,9 +587,9 @@ namespace AnyFSE
         if (!update)
         {
             App::GamingExperience::RestoreGamingPC();
+            Packages::RemovePackage(Constants::PackageFamilyName);
         }
-        // Update mode removes the loose registration while retaining application data.
-        Packages::RemovePackage(Constants::PackageFamilyName, update);
+        // Update mode cleans the installation files without unregistering the package or removing its root directory.
         const bool removeDir = DeleteFiles(Paths::GetInstallPath());
 
         Registry::DeleteKey(L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyFSE");

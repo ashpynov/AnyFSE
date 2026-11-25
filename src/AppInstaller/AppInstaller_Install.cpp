@@ -98,16 +98,6 @@ namespace AnyFSE
             {
                 SetCurrentProgress(Translate(L"progressRemoveOldVersion"));
                 DeleteOldVersion();
-
-                try
-                {
-                    if (!DeleteOldFiles(oldPath))
-                        log.Warn("Old file cleanup failed; continuing installation");
-                }
-                catch (const std::exception& e)
-                {
-                    log.Warn(e, "Old file cleanup failed; continuing installation");
-                }
                 CheckSuccess(true);
             }
 

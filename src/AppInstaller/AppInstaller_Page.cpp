@@ -366,30 +366,6 @@ namespace AnyFSE
         return true;
     }
 
-    bool AppInstaller::DeleteOldFiles(const std::wstring& dir)
-    {
-        std::wstring moduleName = Unicode::to_lower(Paths::GetExeFileName());
-
-        fs::path path(dir);
-        if (fs::is_directory(path))
-        {
-            for (const auto & entry : fs::directory_iterator(path))
-            {
-                if (!entry.is_regular_file() || Unicode::to_lower(entry.path().wstring()) == moduleName)
-                {
-                    continue;
-                }
-                std::wstring ext = Unicode::to_lower(entry.path().extension().wstring());
-
-                if (ext == L".log" || ext == L".exe" || ext == L".dll")
-                {
-                    fs::remove(entry.path());
-                }
-            }
-        }
-        return true;
-    }
-
 #ifdef OFFLINE_INSTALLER
     bool AppInstaller::ExtractEmbeddedZip(const std::wstring &path)
     {

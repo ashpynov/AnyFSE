@@ -175,7 +175,6 @@ namespace AnyFSE
             void OnSettings();
             void OnDone();
             bool DeleteOldVersion();
-            bool DeleteOldFiles(const std::wstring &dir);
 
 #ifdef OFFLINE_INSTALLER
             bool ExtractEmbeddedZip(const std::wstring &path);

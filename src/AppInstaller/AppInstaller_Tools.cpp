@@ -91,18 +91,6 @@ namespace AnyFSE
     {
         namespace fs = std::filesystem;
 
-        try
-        {
-            if (fs::exists(destPath))
-            {
-                fs::remove_all(destPath);
-            }
-        }
-        catch (const fs::filesystem_error& e)
-        {
-            log.Warn(e, "Old installation directory cleanup failed; continuing file copy");
-        }
-
         fs::create_directories(destPath);
         fs::copy(sourcePath, destPath, fs::copy_options::recursive | fs::copy_options::overwrite_existing);
         return true;
