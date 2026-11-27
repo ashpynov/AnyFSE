@@ -4,149 +4,90 @@
 #include <windows.h>
 #include <filesystem>
 #include "Paths.hpp"
-#include "Packages.hpp"
-
-#include <winrt/Windows.Storage.h>
-#pragma comment(lib, "windowsapp.lib")      // WinRT runtime
 #include "App/Constants.hpp"
 
 namespace AnyFSE::Tools::Paths
 {
-    namespace storage = winrt::Windows::Storage;
     namespace c = AnyFSE::App::Constants;
+    namespace fs = std::filesystem;
+
+    std::wstring ExpandPath(const std::wstring &path)
+    {
+        wchar_t expanded[MAX_PATH] = {};
+        ExpandEnvironmentStrings(path.c_str(), expanded, MAX_PATH);
+        return expanded;
+    }
 
     std::wstring GetAppLocalPath()
     {
-        static std::wstring path = L"";
-        if (path.empty())
-        {
-            winrt::init_apartment();
-            path = (std::filesystem::path(GetAppPath()) / c::AppLocalStateDirectory).wstring();
-            if (Packages::HasPackageIdentity())
-            {
-                try
-                {
-                    path = storage::ApplicationData::Current().LocalFolder().Path();
-                }
-                catch (const winrt::hresult_error&)
-                {
-                    // Keep the fallback path if the package data store is unavailable.
-                }
-            }
-        }
-        return path;
+        return (fs::path(GetAppPath()) / c::AppLocalStateDirectory).wstring();
     }
 
     std::wstring GetAppLocalCachePath()
     {
-        static std::wstring path = L"";
-        if (path.empty())
-        {
-            winrt::init_apartment();
-            path = (std::filesystem::path(GetAppPath()) / c::AppLocalCacheDirectory).wstring();
-            if (Packages::HasPackageIdentity())
-            {
-                try
-                {
-                    path = storage::ApplicationData::Current().LocalCacheFolder().Path();
-                }
-                catch (const winrt::hresult_error&)
-                {
-                    // Keep the fallback path if the package data store is unavailable.
-                }
-            }
-        }
-        return path;
+        return (fs::path(GetAppPath()) / c::AppLocalCacheDirectory).wstring();
     }
 
     std::wstring GetAppTempPath()
     {
-        static std::wstring path = L"";
-        if (path.empty())
-        {
-            winrt::init_apartment();
-            path = (std::filesystem::path(GetAppPath()) / c::AppTempStateDirectory).wstring();
-            if (Packages::HasPackageIdentity())
-            {
-                try
-                {
-                    path = storage::ApplicationData::Current().TemporaryFolder().Path();
-                }
-                catch (const winrt::hresult_error&)
-                {
-                    // Keep the fallback path if the package data store is unavailable.
-                }
-            }
-        }
-        return path;
+        return (fs::path(GetAppPath()) / c::AppTempStateDirectory).wstring();
     }
 
     std::wstring GetConfigPath()
     {
-        return Tools::Paths::GetAppLocalPath();
+        // All launcher identities share the original AnyFSE configuration directory.
+        return GetAppLocalPath();
     }
 
     std::wstring GetLogsPath()
     {
-        return Tools::Paths::GetAppPath() + L"\\" + c::AppLocalCacheDirectory + L"\\logs";
+        return (fs::path(GetAppLocalCachePath()) / L"logs").wstring();
     }
 
     std::wstring GetTempPath()
     {
-        return Tools::Paths::GetAppTempPath();
+        return GetAppTempPath();
     }
 
     std::wstring GetDumpsPath()
     {
-        return Tools::Paths::GetAppTempPath() + L"\\dumps";
+        return (fs::path(GetAppTempPath()) / L"dumps").wstring();
     }
 
     std::wstring GetSplashDefaultPath()
     {
-        return Tools::Paths::GetDataPath() + L"\\splash";
+        return (fs::path(GetDataPath()) / L"splash").wstring();
     }
 
     std::wstring GetExeFileName()
     {
-        static std::wstring _path;
-        if (_path.empty())
-        {
-            wchar_t path[MAX_PATH];
-            ::GetModuleFileNameW(NULL, path, MAX_PATH);
-            _path = path;
-        }
-        return _path;
+        wchar_t path[MAX_PATH] = {};
+        ::GetModuleFileNameW(NULL, path, MAX_PATH);
+        return path;
     }
 
     std::wstring GetExePath()
     {
-        static std::wstring _dir;
-        if (_dir.empty())
-        {
-            _dir = std::filesystem::path(GetExeFileName()).parent_path().wstring();
-        }
-        return _dir;
+        return fs::path(GetExeFileName()).parent_path().wstring();
     }
 
     std::wstring GetDataPath()
     {
-        wchar_t appData[MAX_PATH]={0};
-        ExpandEnvironmentStringsW(L"%PROGRAMDATA%\\AnyFSE", appData, MAX_PATH);
-        //Local\Packages\<PackageFamilyName>\LocalState
-        return appData;
+        return ExpandPath(c::DataRootPath);
     }
 
     std::wstring GetInstallPath()
     {
-        wchar_t appData[MAX_PATH]={0};
-        ExpandEnvironmentStringsW(L"%PROGRAMFILES%\\AnyFSE", appData, MAX_PATH);
-        return appData;
+        return ExpandPath(c::InstallRootPath);
     }
 
     std::wstring GetAppPath()
     {
-        wchar_t appData[MAX_PATH]={0};
-        ExpandEnvironmentStringsW((std::wstring(L"%LOCALAPPDATA%\\Packages\\") + App::Constants::PackageFamilyName).c_str(), appData, MAX_PATH);
-        return appData;
+        return (fs::path(ExpandPath(c::PackagesRootPath)) / c::PackageFamilyName).wstring();
+    }
+
+    std::wstring GetHomeAppPath()
+    {
+        return (fs::path(GetAppLocalPath()) / c::HomeAppDirectory).wstring();
     }
 }

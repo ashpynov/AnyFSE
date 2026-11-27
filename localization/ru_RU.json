@@ -40,6 +40,7 @@
   "progressRestoreAsusOptimizationService": "Восстановление службы ASUS Optimization",
   "progressStopAcseInjectorService": "Остановка службы ACSE injector",
   "progressInstallPackage": "Регистрация приложения",
+  "progressRegisterLauncher": "Регистрируем лаунчер",
   "progressStartAcseInjectorService": "Запуск службы ACSE injector",
   "progressCleanupFiles": "Очистка файлов",
   "progressDisableDeveloperMode": "Отключение режима разработчика",

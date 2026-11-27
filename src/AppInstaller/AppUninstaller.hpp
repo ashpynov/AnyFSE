@@ -44,13 +44,20 @@ namespace AnyFSE
 
     using namespace FluentDesign;
 
+    enum class UninstallMode
+    {
+        Full,
+        Downgrade,
+        Update
+    };
+
     class AppUninstaller
     {
         private:
 
         public:
-            INT_PTR Show(HINSTANCE hInstance, bool update = false);
-            void Uninstall(bool update = false);
+            INT_PTR Show(HINSTANCE hInstance, UninstallMode mode = UninstallMode::Full);
+            void Uninstall(UninstallMode mode = UninstallMode::Full);
 
             enum Pages : int
             {
@@ -74,7 +81,7 @@ namespace AnyFSE
         private:
             HINSTANCE m_hInstance;
             HWND m_hDialog;
-            bool m_update = false;
+            UninstallMode m_mode = UninstallMode::Full;
 
             const int Layout_DialogWidth = 480;
             const int Layout_DialogHeight = 280;

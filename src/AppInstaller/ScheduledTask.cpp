@@ -2,7 +2,6 @@
 
 #include <windows.h>
 #include <taskschd.h>
-#include <sddl.h>
 #include <comdef.h>
 #include <wrl/client.h>
 #include <filesystem>
@@ -13,7 +12,6 @@
 #pragma comment(lib, "comsuppw.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
-#pragma comment(lib, "advapi32.lib")
 
 namespace AnyFSE::ToolsEx::ScheduledTask
 {
@@ -59,32 +57,6 @@ namespace AnyFSE::ToolsEx::ScheduledTask
             Check(service->Connect(_variant_t(), _variant_t(), _variant_t(), _variant_t()));
             return service;
         }
-
-        std::wstring CurrentUserSid()
-        {
-            HANDLE token = nullptr;
-            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
-            {
-                Check(HRESULT_FROM_WIN32(GetLastError()));
-            }
-
-            // TOKEN_USER plus the largest possible SID fits in this fixed buffer.
-            alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE] = {};
-            DWORD size = 0;
-            const BOOL success = GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size);
-            const DWORD error = success ? ERROR_SUCCESS : GetLastError();
-            CloseHandle(token);
-            Check(HRESULT_FROM_WIN32(error));
-
-            LPWSTR sidText = nullptr;
-            if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER *>(buffer)->User.Sid, &sidText))
-            {
-                Check(HRESULT_FROM_WIN32(GetLastError()));
-            }
-            const std::wstring sid(sidText);
-            LocalFree(sidText);
-            return sid;
-        }
     }
 
     void RegisterAnyFSETask(const std::wstring &installPath)
@@ -96,15 +68,13 @@ namespace AnyFSE::ToolsEx::ScheduledTask
 
         wrl::ComPtr<ITaskDefinition> task;
         Check(service->NewTask(0, &task));
-        const std::wstring userSid = CurrentUserSid();
 
         wrl::ComPtr<IPrincipal> principal;
         Check(task->get_Principal(&principal));
-        Check(principal->put_UserId(_bstr_t(userSid.c_str())));
-        Check(principal->put_LogonType(TASK_LOGON_INTERACTIVE_TOKEN));
+        Check(principal->put_GroupId(_bstr_t(c::AnyFseTaskGroupSid)));
         Check(principal->put_RunLevel(TASK_RUNLEVEL_HIGHEST));
 
-        // No triggers: this task only runs on demand in the installing user's session.
+        // No triggers: RunEx selects the requesting user's session.
         wrl::ComPtr<ITaskSettings> settings;
         Check(task->get_Settings(&settings));
         Check(settings->put_Priority(4)); // Normal process priority.
@@ -125,11 +95,10 @@ namespace AnyFSE::ToolsEx::ScheduledTask
         Check(exec->put_Arguments(_bstr_t(c::AnyFseTaskArgument)));
         Check(exec->put_WorkingDirectory(_bstr_t(installPath.c_str())));
 
-        // The same user may read/run the task with a filtered token, but only administrators may change it.
-        const std::wstring security = std::wstring(c::AnyFseTaskSecurityPrefix) + userSid + L")";
+        // Users may read/run the task; only administrators and SYSTEM may change it.
         wrl::ComPtr<IRegisteredTask> registered;
         Check(folder->RegisterTaskDefinition(_bstr_t(c::AnyFseTaskName), task.Get(), TASK_CREATE_OR_UPDATE | TASK_DONT_ADD_PRINCIPAL_ACE,
-            _variant_t(userSid.c_str()), _variant_t(), TASK_LOGON_INTERACTIVE_TOKEN, _variant_t(security.c_str()), &registered));
+            _variant_t(c::AnyFseTaskGroupSid), _variant_t(), TASK_LOGON_GROUP, _variant_t(c::AnyFseTaskSecurityDescriptor), &registered));
     }
 
     void DeleteAnyFSETask()

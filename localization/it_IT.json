@@ -40,6 +40,7 @@
   "progressRestoreAsusOptimizationService": "Ripristino del servizio ASUS Optimization",
   "progressStopAcseInjectorService": "Arresto del servizio ACSE Injector",
   "progressInstallPackage": "Registrazione dell'applicazione",
+  "progressRegisterLauncher": "Registrazione del launcher",
   "progressStartAcseInjectorService": "Avvio del servizio ACSE Injector",
   "progressCleanupFiles": "Pulizia dei file",
   "progressDisableDeveloperMode": "Disabilitazione della modalità sviluppatore",

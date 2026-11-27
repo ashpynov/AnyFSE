@@ -27,9 +27,27 @@
 #define byte ::byte
 #include <gdiplus.h>
 #include <string>
+#include <stdexcept>
 
 namespace Gdiplus
 {
+    inline void TRY(Status status)
+    {
+        if (status != Ok)
+            throw std::runtime_error("GDI+ operation failed: " + std::to_string(static_cast<int>(status)));
+    }
+
+    class GdiPlusScope
+    {
+        ULONG_PTR m_token = 0;
+    public:
+        GdiPlusScope()
+        {
+            GdiplusStartupInput input;
+            TRY(GdiplusStartup(&m_token, &input, nullptr));
+        }
+        ~GdiPlusScope() { GdiplusShutdown(m_token); }
+    };
 
     enum FrameFlags
     {

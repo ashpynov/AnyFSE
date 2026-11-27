@@ -40,6 +40,7 @@
   "progressRestoreAsusOptimizationService": "ASUS Optimization hizmetini geri yükle",
   "progressStopAcseInjectorService": "ACSE injector hizmetini durdur",
   "progressInstallPackage": "Uygulamayı kaydet",
+  "progressRegisterLauncher": "Başlatıcı kaydediliyor",
   "progressStartAcseInjectorService": "ACSE injector hizmetini başlat",
   "progressCleanupFiles": "Dosyaları temizle",
   "progressDisableDeveloperMode": "Geliştirici modunu devre dışı bırak",

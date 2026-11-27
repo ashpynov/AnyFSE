@@ -46,8 +46,11 @@ namespace AnyFSE::Tools::Packages
     std::vector<std::wstring> GetNativeLaunchers();
     bool IsPackageInstalled(const std::wstring &packageFamilyName);
     std::string GetPackageVersion(const std::wstring &packageFamilyName);
-    bool InstallPackage(const std::wstring &packageFilePath, const std::wstring &externalInstallPath);
+    bool InstallPackage(const std::wstring &packageFilePath, const std::wstring &externalInstallPath = L"");
+    // Removes registrations for the current user by PackageFamilyName.
     bool RemovePackage(const std::wstring &packageFamilyName, bool preserveData = false);
+    // Removes matching registrations for all users. Requires administrator rights.
+    void RemovePackagesByNamePrefix(const std::wstring &packageNamePrefix, const std::wstring &publisherId);
 };
 
 namespace Packages = AnyFSE::Tools::Packages;

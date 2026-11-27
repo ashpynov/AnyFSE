@@ -209,7 +209,7 @@
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterHook.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterInjector.exe" />
       <ApplicationFiles Include="$(OutDir)unins000.exe" />
-      <RegistrationFiles Include="$(MSBuildProjectDirectory)\AppxManifest.xml;$(MSBuildProjectDirectory)\CustomCapability.SCCD" />
+      <RegistrationFiles Include="$(MSBuildProjectDirectory)\AppxManifest.xml;$(MSBuildProjectDirectory)\AppxManifest.template;$(MSBuildProjectDirectory)\CustomCapability.SCCD" />
       <PayloadAssets Include="$(MSBuildProjectDirectory)\Assets\*" />
       <PayloadLocalization Include="$(MSBuildProjectDirectory)\localization\*.json" />
       <ApplicationDumpFiles Include="$(OutDir)AnyFSE*.pdb" Exclude="$(OutDir)AnyFSE*-*.pdb" />

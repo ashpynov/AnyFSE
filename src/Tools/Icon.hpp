@@ -31,4 +31,5 @@ namespace AnyFSE::Tools::Icon
 {
     HICON LoadIcon(const std::wstring& icon, int size = 256);
     Gdiplus::Bitmap * LoadBitmapFromIcon(const std::wstring &icon, int iconSize = 256);
+    void SaveLogo(Gdiplus::Bitmap &source, int logoSize, const std::wstring &path, int canvasSize = 0);
 }

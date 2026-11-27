@@ -236,34 +236,33 @@ namespace AnyFSE::App::AppSettings::Settings::Page
     void LauncherPage::SaveControls()
     {
         Config::AsAdmin = m_pAsAdminLine->IsEnabled() && m_asAdminToggle.GetCheck();
-        const std::wstring gamingConfiguration = L"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GamingConfiguration";
-        const std::wstring gamingHomeApp = c::GamingHomeAppRegValue;
         //const std::wstring xboxApp = L"Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App";
-        const std::wstring anyFSEApp = c::AppUserModelId;
         const bool fseOnStartup = m_fseOnStartupToggle.GetCheck();
 
         if (m_config.Type == LauncherType::None)
         {
-            Registry::DeleteValue(gamingConfiguration, gamingHomeApp);
-            Registry::WriteBool(gamingConfiguration, c::StartupToGamingHomeRegValue, false);
+            Registry::DeleteValue(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
+            Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, false);
         }
         else if (m_config.Type == LauncherType::Native)
         {
             log.Debug("Saving %ls as launcher", m_config.Name.c_str());
-            Registry::WriteBool(gamingConfiguration, c::StartupToGamingHomeRegValue, fseOnStartup);
-            Registry::WriteString(gamingConfiguration, gamingHomeApp, m_config.AppUserModelID);
+            Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, fseOnStartup);
+            Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, m_config.AppUserModelID);
         }
         else
         {
             log.Debug("Saving AnyFSE as launcher");
-            Registry::WriteBool(gamingConfiguration, c::StartupToGamingHomeRegValue, fseOnStartup);
-            Registry::WriteString(gamingConfiguration, gamingHomeApp, anyFSEApp);
+            Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, fseOnStartup);
+            if (!Config::IsAnyFSEConfigured())
+                Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, c::AppUserModelId);
         }
 
-        std::wstring savedLauncher = Registry::ReadString(gamingConfiguration, gamingHomeApp);
+        std::wstring savedLauncher = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
         log.Debug("Saved launcher: %ls", savedLauncher.c_str());
 
         Config::Launcher.Type = m_config.Type;
+        Config::Launcher.Name = m_config.Name;
         Config::Launcher.StartCommand = m_config.StartCommand;
         Config::ExitFSEOnHomeExit = m_fseExitOnHomeExitToggle.GetCheck();
         Config::CustomSettings = m_customSettingsToggle.GetCheck();

@@ -38,6 +38,8 @@
 #include "Tools/Unicode.hpp"
 #include "App/Constants.hpp"
 #include "Tools/Autorun.hpp"
+#include "Tools/Elevated.hpp"
+#include "Tools/HomeApp.hpp"
 #include "Tools/DoubleBufferedPaint.hpp"
 #include "Tools/Window.hpp"
 #include "Tools/Process.hpp"
@@ -863,6 +865,9 @@ namespace AnyFSE::App::AppSettings::Settings
 
     void SettingsDialog::SaveSettings()
     {
+        const std::wstring launcherName = Config::Launcher.Name;
+        const std::wstring launcherPath = Config::Launcher.StartCommand;
+
         for (Page::SettingsPage* page : m_pages)
         {
             page->SaveControls();
@@ -870,6 +875,16 @@ namespace AnyFSE::App::AppSettings::Settings
 
         Config::Save();
 
+        if (launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand)
+        {
+#ifdef DEBUG
+            HomeApp::Register(Config::Launcher);
+#else
+            // The task loads the configuration just saved, under the same user's elevated token.
+            if (!Elevated::Call(Constants::ElevatedRegisterHomeApp))
+                log.Error("Cannot register the launcher HomeApp package");
+#endif
+        }
         Autorun::UpdateHidListenerRegistration();
         if (!Ally::UpdateHidListener())
             Ally::EnsureListener();

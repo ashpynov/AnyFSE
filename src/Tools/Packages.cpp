@@ -2,11 +2,16 @@
 
 #include <windows.h>
 #include <appmodel.h>
+#include <cwchar>
 #include <exception>
+#include <stdexcept>
+#include <set>
 
 #include "Packages.hpp"
 #include "App/Constants.hpp"
 #include "Tools/Unicode.hpp"
+#include "Tools/Registry.hpp"
+#include "Logging/LogManager.hpp"
 
 #include <winrt/windows.foundation.collections.h>
 #include <winrt/Windows.Management.Deployment.h>
@@ -201,18 +206,45 @@ namespace AnyFSE::Tools::Packages
         return "";
     }
 
+    class DeveloperModeScope
+    {
+        bool m_existed;
+        DWORD m_previous;
+    public:
+        DeveloperModeScope()
+            : m_existed(Registry::ValueExists(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue)),
+              m_previous(Registry::ReadDWORD(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue))
+        {
+            if (m_previous != 1 && !Registry::WriteDWORD(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue, 1))
+                throw std::runtime_error("Cannot enable Developer Mode for package registration");
+        }
+
+        ~DeveloperModeScope()
+        {
+            if (m_previous == 1)
+                return;
+            const bool restored = m_existed
+                ? Registry::WriteDWORD(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue, m_previous)
+                : Registry::DeleteValue(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue);
+            if (!restored)
+                LogManager::GetLogger("Packages").Error("Cannot restore Developer Mode after package registration");
+        }
+    };
+
     bool InstallPackage(const std::wstring &packageFilePath, const std::wstring &externalInstallPath)
     {
         init_apartment();
 
         try
         {
+            const DeveloperModeScope developerMode;
             PackageManager packageManager;
             const Windows::Foundation::Uri packageUri(packageFilePath);
             RegisterPackageOptions options;
             options.DeveloperMode(true);
             options.ForceUpdateFromAnyVersion(true);
-            options.ExternalLocationUri(Windows::Foundation::Uri(externalInstallPath));
+            if (!externalInstallPath.empty())
+                options.ExternalLocationUri(Windows::Foundation::Uri(externalInstallPath));
 
             const DeploymentResult result = packageManager.RegisterPackageByUriAsync(packageUri, options).get();
             if (result.IsRegistered())
@@ -223,6 +255,29 @@ namespace AnyFSE::Tools::Packages
         catch (const hresult_error &e)
         {
             throw std::exception(Unicode::to_string(e.message().c_str()).c_str());
+        }
+    }
+
+    void RemovePackagesByNamePrefix(const std::wstring &packageNamePrefix, const std::wstring &publisherId)
+    {
+        if (packageNamePrefix.empty() || publisherId.empty())
+            throw std::invalid_argument("A package name prefix and publisher ID are required for removal");
+        init_apartment();
+        PackageManager packageManager;
+        std::set<std::wstring> packageFullNames;
+        for (const Package &package : packageManager.FindPackages())
+        {
+            const PackageId id = package.Id();
+            const std::wstring packageName(id.Name());
+            if (packageName.compare(0, packageNamePrefix.size(), packageNamePrefix) == 0
+                && _wcsicmp(id.PublisherId().c_str(), publisherId.c_str()) == 0)
+                packageFullNames.emplace(id.FullName());
+        }
+        // Snapshot the matches before changing registrations.
+        for (const std::wstring &fullName : packageFullNames)
+        {
+            const DeploymentResult result = packageManager.RemovePackageAsync(fullName, RemovalOptions::RemoveForAllUsers).get();
+            check_hresult(result.ExtendedErrorCode());
         }
     }
 

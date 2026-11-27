@@ -36,6 +36,7 @@
 #include "Tools/Paths.hpp"
 #include "Tools/Autorun.hpp"
 #include "Tools/Packages.hpp"
+#include "Tools/Elevated.hpp"
 #include "Updater/Version.hpp"
 #include "AppInstaller/ScheduledTask.hpp"
 
@@ -72,7 +73,6 @@ namespace AnyFSE
         log.Info("Starting Installation AnyFSE v%s to %s", APP_VERSION, path.string().c_str());
 
         bool acseServiceWasRunning = IsInjectorServiceRun();
-        bool devModeWasEnabled = IsDeveloperModeEnabled();
 
         try
         {
@@ -101,13 +101,6 @@ namespace AnyFSE
                 CheckSuccess(true);
             }
 
-            if (!devModeWasEnabled)
-            {
-                SetCurrentProgress(Translate(L"progressEnableDeveloperMode"));
-                EnableDeveloperMode(true);
-                CheckSuccess(true);
-            }
-
             if (IsNeedEnableAsusOptimization())
             {
                 SetCurrentProgress(Translate(L"progressRestoreAsusOptimizationService"));
@@ -129,6 +122,11 @@ namespace AnyFSE
 
             RegisterUninstall();
             ToolsEx::ScheduledTask::RegisterAnyFSETask(Tools::Paths::GetInstallPath());
+            if (Registry::ReadString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue) == Constants::AppUserModelId)
+            {
+                SetCurrentProgress(Translate(L"progressRegisterLauncher"));
+                CheckSuccess(Elevated::Call(Constants::ElevatedRegisterHomeApp));
+            }
 
             if (acseServiceWasRunning)
             {
@@ -138,13 +136,6 @@ namespace AnyFSE
 
             SetCurrentProgress(Translate(L"progressCleanupFiles"));
             CheckSuccess(true);
-
-            if (!devModeWasEnabled)
-            {
-                SetCurrentProgress(Translate(L"progressDisableDeveloperMode"));
-                EnableDeveloperMode(false);
-                CheckSuccess(true);
-            }
 
             Autorun::UpdateHidListenerRegistration();
             Process::StartProtocol(Constants::AnyFseProtocolHidListener);
@@ -171,10 +162,6 @@ namespace AnyFSE
                 EnableInjectorService();
             }
 
-            if (!devModeWasEnabled)
-            {
-                EnableDeveloperMode(false);
-            }
             return false;
         }
     }

@@ -28,6 +28,8 @@
 #include <vector>
 #include <locale>
 #include <algorithm>
+#include <cwchar>
+#include <memory>
 #include <shlobj_core.h>
 #include "Logging/LogManager.hpp"
 #include "Icon.hpp"
@@ -36,6 +38,52 @@
 namespace AnyFSE::Tools::Icon
 {
     static Logger log = LogManager::GetLogger("Tools/Icon");
+
+    static CLSID PngEncoder()
+    {
+        UINT count = 0;
+        UINT bufferSize = 0;
+        Gdiplus::TRY(Gdiplus::GetImageEncodersSize(&count, &bufferSize));
+        if (!count || !bufferSize)
+            throw std::runtime_error("No image encoders are available");
+        const std::unique_ptr<BYTE[]> buffer = std::make_unique<BYTE[]>(bufferSize);
+        Gdiplus::ImageCodecInfo *encoders = reinterpret_cast<Gdiplus::ImageCodecInfo *>(buffer.get());
+        Gdiplus::TRY(Gdiplus::GetImageEncoders(count, bufferSize, encoders));
+        for (UINT index = 0; index < count; ++index)
+        {
+            if (encoders[index].MimeType && std::wcscmp(encoders[index].MimeType, L"image/png") == 0)
+                return encoders[index].Clsid;
+        }
+        throw std::runtime_error("The PNG encoder is unavailable");
+    }
+
+    void SaveLogo(Gdiplus::Bitmap &source, int logoSize, const std::wstring &path, int canvasSize)
+    {
+
+        canvasSize = canvasSize ? canvasSize : logoSize;
+
+        static const CLSID encoder = PngEncoder();
+
+        Gdiplus::Bitmap output(canvasSize, canvasSize, PixelFormat32bppPARGB);
+        Gdiplus::TRY(output.GetLastStatus());
+        Gdiplus::Graphics graphics(&output);
+        Gdiplus::TRY(graphics.Clear(Gdiplus::Color(0, 0, 0, 0)));
+        Gdiplus::TRY(graphics.SetCompositingMode(Gdiplus::CompositingModeSourceCopy));
+        Gdiplus::TRY(graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic));
+        Gdiplus::TRY(graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf));
+        const float width = static_cast<float>(source.GetWidth());
+        const float height = static_cast<float>(source.GetHeight());
+        const bool bottomLeft = logoSize < canvasSize;
+        const float iconSize = static_cast<float>(logoSize);
+        const float scale = (std::min)(iconSize / width, iconSize / height);
+        const float x = bottomLeft ? 0.0f : (canvasSize - width * scale) / 2;
+        const float y = bottomLeft ? canvasSize - height * scale : (canvasSize - height * scale) / 2;
+        const Gdiplus::RectF destination(x, y, width * scale, height * scale);
+        Gdiplus::ImageAttributes attributes;
+        Gdiplus::TRY(attributes.SetWrapMode(Gdiplus::WrapModeTileFlipXY));
+        Gdiplus::TRY(graphics.DrawImage(&source, destination, 0, 0, width, height, Gdiplus::UnitPixel, &attributes));
+        Gdiplus::TRY(output.Save(path.c_str(), &encoder));
+    }
 
     HICON LoadIconFromRaw(const std::vector<uint8_t> &imageData, int size)
     {

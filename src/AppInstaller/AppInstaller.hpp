@@ -183,8 +183,6 @@ namespace AnyFSE
 #endif
 
             // Tools
-            bool IsDeveloperModeEnabled();
-            void EnableDeveloperMode(bool bEnable);
 
             bool CopyFiles(const std::wstring &sourcePath, const std::wstring &destPath);
             bool RegisterUninstall();

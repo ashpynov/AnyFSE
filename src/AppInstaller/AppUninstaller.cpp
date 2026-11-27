@@ -64,7 +64,7 @@ namespace
     struct UninstallOptions
     {
         bool silent = false;
-        bool update = false;
+        AnyFSE::UninstallMode mode = AnyFSE::UninstallMode::Full;
     };
 
     UninstallOptions ParseUninstallOptions(LPWSTR lpCmdLine)
@@ -72,7 +72,12 @@ namespace
         const std::wstring commandLine = lpCmdLine ? lpCmdLine : L"";
         UninstallOptions options;
         options.silent = commandLine.find(L"/s") != std::wstring::npos || commandLine.find(L"-s") != std::wstring::npos;
-        options.update = commandLine.find(L"/u") != std::wstring::npos || commandLine.find(L"-u") != std::wstring::npos;
+        const bool update = commandLine.find(L"/u") != std::wstring::npos || commandLine.find(L"-u") != std::wstring::npos;
+        if (update)
+        {
+            const bool v1 = commandLine.find(L"/v1") != std::wstring::npos || commandLine.find(L"-v1") != std::wstring::npos;
+            options.mode = v1 ? AnyFSE::UninstallMode::Update : AnyFSE::UninstallMode::Downgrade;
+        }
         return options;
     }
 }
@@ -84,7 +89,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
     {
         try
         {
-            AnyFSE::AppUninstaller().Uninstall(options.update);
+            AnyFSE::AppUninstaller().Uninstall(options.mode);
         }
         catch (...)
         {
@@ -99,17 +104,17 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
         icex.dwICC = ICC_STANDARD_CLASSES;
         InitCommonControlsEx(&icex);
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        return (int)AnyFSE::AppUninstaller().Show(hInstance, options.update);
+        return (int)AnyFSE::AppUninstaller().Show(hInstance, options.mode);
     }
 }
 namespace AnyFSE
 {
     Logger log = LogManager::GetLogger("Uninstaller");
 
-    INT_PTR AppUninstaller::Show(HINSTANCE hInstance, bool update)
+    INT_PTR AppUninstaller::Show(HINSTANCE hInstance, UninstallMode mode)
     {
         m_hInstance = hInstance;
-        m_update = update;
+        m_mode = mode;
         // LogManager::Initialize("AnyFSE/Uninstaller");
 
         Tools::Localization::InitializeFromLocales();
@@ -576,7 +581,7 @@ namespace AnyFSE
         ShowWelcomePage();
     }
 
-    void AppUninstaller::Uninstall(bool update)
+    void AppUninstaller::Uninstall(UninstallMode mode)
     {
         ToolsEx::ScheduledTask::DeleteAnyFSETask();
         if (!Ally::Services::DisableInjectorService() || !Process::KillAllByName(Constants::AnyFseExe))
@@ -584,19 +589,26 @@ namespace AnyFSE
 
         Registry::DeleteValue(Constants::HidListenerAutorunKey, Constants::HidListenerAutorunValue);
 
-        if (!update)
-        {
+        if (mode == UninstallMode::Full)
             App::GamingExperience::RestoreGamingPC();
+
+        if (mode == UninstallMode::Downgrade)
+            Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Constants::AppUserModelId);
+
+        if (mode != UninstallMode::Update)
+            Packages::RemovePackagesByNamePrefix(Constants::HomeAppPackageNamePrefix, Constants::PackagePublisherId);
+
+        // HomeApp files are part of the base package's LocalState.
+        if (mode == UninstallMode::Full)
             Packages::RemovePackage(Constants::PackageFamilyName);
-        }
-        // Update mode cleans the installation files without unregistering the package or removing its root directory.
+
         const bool removeDir = DeleteFiles(Paths::GetInstallPath());
 
-        Registry::DeleteKey(L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyFSE");
+        Registry::DeleteKey(Constants::UninstallAnyFseRegKey);
 
-        // During an update the installer owns cleanup after this process exits.
+        // When replacing this version, the installer owns cleanup after this process exits.
         // Never queue deletion of a path that will contain the new version.
-        if (!update)
+        if (mode == UninstallMode::Full)
             AutoDeleteSelf(Tools::Paths::GetInstallPath(), removeDir);
     }
 
@@ -604,7 +616,7 @@ namespace AnyFSE
     {
         try
         {
-            Uninstall(m_update);
+            Uninstall(m_mode);
         }
         catch(const std::exception& e)
         {

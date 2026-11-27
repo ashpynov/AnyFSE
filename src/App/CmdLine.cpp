@@ -4,6 +4,7 @@
 #include "Tools/Elevated.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
+#include "Tools/HomeApp.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
 #include "App/Launchers.hpp"
@@ -112,12 +113,11 @@ namespace AnyFSE::App::CmdLine
         }
 
         // Registry != AnyFSE
-        const std::wstring AnyFSEApp = Constants::AppUserModelId;
         const std::wstring selectedApp = Registry::ReadString(
             Constants::GamingHomeAppRegKey,
             Constants::GamingHomeAppRegValue);
 
-        if (_wcsicmp(selectedApp.c_str(), AnyFSEApp.c_str() ) != 0)
+        if (!HomeApp::IsAnyFSE(selectedApp))
         {
             return true;
         }
@@ -144,6 +144,7 @@ namespace AnyFSE::App::CmdLine
 
         Elevated::Register(Constants::ElevatedStartLauncher,  []() { Launchers::StartLauncher(false); });
         Elevated::Register(Constants::ElevatedStartupApps, []() { Launchers::LaunchStartupApps(true); });
+        Elevated::Register(Constants::ElevatedRegisterHomeApp, []() { HomeApp::Register(Config::Launcher); });
         Elevated::Register(Constants::ElevatedEnableGamingHandheld, GamingExperience::EnableGamingHandheld);
         Elevated::Register(Constants::ElevatedRestoreGamingPC, GamingExperience::RestoreGamingPC);
         Elevated::Register(Constants::ElevatedHidListener, []() { Process::StartProcess(Paths::GetExeFileName(), L"/HidListenerJob"); });

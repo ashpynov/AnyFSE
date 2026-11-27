@@ -207,6 +207,9 @@ namespace AnyFSE::Configuration
             ? path : fs::path(path).parent_path().wstring();
         GetLauncherDefaults(launcherType, defaultsPath, out);
 
+        if (sameLauncher && out.Type == configuredType)
+            out.Name = config.value(jp("/Launcher/Name"), out.Name);
+
         if ((out.Type == Custom || config.value(jp("/Launcher/CustomSettings"), out.IsCustom))
             && sameLauncher && out.Type == configuredType)
         {
@@ -237,6 +240,7 @@ namespace AnyFSE::Configuration
         json config = GetConfig();
 
         config["Launcher"]["Path"]              = Launcher.StartCommand;
+        config["Launcher"]["Name"]              = Launcher.Name;
         config["Launcher"]["CustomSettings"]    = CustomSettings;
         config["Launcher"]["StartCommand"]      = Launcher.StartCommand;
         config["Launcher"]["StartArg"]          = Launcher.StartArg;

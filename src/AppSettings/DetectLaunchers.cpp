@@ -22,11 +22,13 @@
 //
 
 #include <filesystem>
+#include <vector>
 #include <windows.h>
 #include "Configuration/Config.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Unicode.hpp"
 #include "Tools/Packages.hpp"
+#include "Tools/HomeApp.hpp"
 #include "Tools/List.hpp"
 #include "Configuration/Config.hpp"
 #include "Tools/Paths.hpp"
@@ -74,7 +76,7 @@ namespace AnyFSE::Configuration
     bool Config::IsFseOnStartupConfigured()
     {
         return 1 == Registry::ReadDWORD(
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\GamingConfiguration",
+            App::Constants::GamingHomeAppRegKey,
             App::Constants::StartupToGamingHomeRegValue
         );
     }
@@ -82,16 +84,16 @@ namespace AnyFSE::Configuration
     bool Config::IsNativeConfigured()
     {
         std::wstring appPackageId = Registry::ReadString(
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\GamingConfiguration",
+            App::Constants::GamingHomeAppRegKey,
             App::Constants::GamingHomeAppRegValue);
         return !IsAnyFSEConfigured() && !Packages::GetAppxInstallLocation(appPackageId).empty();
     }
 
     bool Config::IsAnyFSEConfigured()
     {
-        return Registry::ReadString(
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\GamingConfiguration",
-            App::Constants::GamingHomeAppRegValue) == App::Constants::AppUserModelId;
+        return HomeApp::IsAnyFSE(Registry::ReadString(
+            App::Constants::GamingHomeAppRegKey,
+            App::Constants::GamingHomeAppRegValue));
     }
 
     std::wstring Config::GetNativePath(const std::wstring& launcher)
@@ -99,7 +101,7 @@ namespace AnyFSE::Configuration
         if (IsNativeConfigured())
         {
             return Registry::ReadString(
-                L"Software\\Microsoft\\Windows\\CurrentVersion\\GamingConfiguration",
+                App::Constants::GamingHomeAppRegKey,
                 App::Constants::GamingHomeAppRegValue);
         }
         return launcher;
@@ -229,10 +231,10 @@ namespace AnyFSE::Configuration
 
     void Config::FindNativeLaunchers(std::list<LauncherConfig> &found)
     {
-        auto launchers = Packages::GetNativeLaunchers();
-        for (auto appUserModelId : launchers)
+        const std::vector<std::wstring> launchers = Packages::GetNativeLaunchers();
+        for (const std::wstring &appUserModelId : launchers)
         {
-            if (appUserModelId == App::Constants::AppUserModelId)
+            if (HomeApp::IsAnyFSE(appUserModelId))
                 continue;
 
             if (List::npos == List::index_of_if(

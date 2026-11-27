@@ -6,6 +6,9 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t PackageFamilyName[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4";
     inline constexpr char FolderRegistrationVersion[] = "0.90.26";
     inline constexpr wchar_t AppUserModelId[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4!App";
+    inline constexpr wchar_t HomeAppPackageNamePrefix[] = L"ArtemShpynov.AnyFSE.";
+    inline constexpr wchar_t PackagePublisherId[] = L"by4wjhxmygwn4";
+    inline constexpr wchar_t PackageApplicationId[] = L"App";
     inline constexpr wchar_t PackageAtomName[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4";
     inline constexpr wchar_t WaitingExitMutex[] = L"ArtemShpynov.AnyFSE_WaitingExitFSE";
 
@@ -28,14 +31,16 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t ElevatedEnableGamingHandheld[] = L"EnableGamingHandheld";
     inline constexpr wchar_t ElevatedRestoreGamingPC[] = L"RestoreGamingPC";
     inline constexpr wchar_t ElevatedHidListener[] = L"ElevatedHidListener";
+    inline constexpr wchar_t ElevatedRegisterHomeApp[] = L"RegisterHomeApp";
 
     inline constexpr wchar_t AnyFseTaskArgument[] = L"/task";
     inline constexpr char AnyFseTaskArgumentA[] = "/task";
     inline constexpr wchar_t TaskSchedulerRoot[] = L"\\";
-    inline constexpr wchar_t AnyFseTaskSecurityPrefix[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;";
+    inline constexpr wchar_t AnyFseTaskGroupSid[] = L"S-1-5-32-544";
+    inline constexpr wchar_t AnyFseTaskSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;BU)";
     inline constexpr wchar_t InstallerExe[] = L"AnyFSE.Installer.exe";
     inline constexpr wchar_t UninstallerExe[] = L"unins000.exe";
-    inline constexpr wchar_t UninstallerUpdateArguments[] = L"/s /u";
+    inline constexpr wchar_t UninstallerUpdateArguments[] = L"/s /u /v1";
     inline constexpr wchar_t InjectorExe[] = L"AnyFSE.ACSEFilterInjector.exe";
 
     // ASUS / ACSE integration
@@ -97,6 +102,17 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t InstallerAutoUpdateArgument[] = L"/autoupdate";
     inline constexpr char InstallerLogName[] = "AnyFSE.Installer";
     inline constexpr wchar_t AppxManifestFile[] = L"AppxManifest.xml";
+    inline constexpr wchar_t CustomCapabilityFile[] = L"CustomCapability.SCCD";
+    inline constexpr wchar_t ResourceIndexFile[] = L"resources.pri";
+    inline constexpr wchar_t AssetsDirectory[] = L"Assets";
+
+    // Launcher HomeApp package and generated resources.
+    inline constexpr wchar_t HomeAppDirectory[] = L"HomeApp";
+    inline constexpr wchar_t DataRootPath[] = L"%PROGRAMDATA%\\AnyFSE";
+    inline constexpr wchar_t InstallRootPath[] = L"%PROGRAMFILES%\\AnyFSE";
+    inline constexpr wchar_t PackagesRootPath[] = L"%LOCALAPPDATA%\\Packages";
+    inline constexpr wchar_t HomeAppManifestTemplateFile[] = L"AppxManifest.template";
+
     inline constexpr wchar_t AppModelUnlockRegKey[] = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock";
     inline constexpr wchar_t AllowDevelopmentRegValue[] = L"AllowDevelopmentWithoutDevLicense";
     inline constexpr wchar_t ZipExtension[] = L".zip";

@@ -71,22 +71,6 @@ namespace AnyFSE
         }
     }
 
-    bool AppInstaller::IsDeveloperModeEnabled()
-    {
-        return Registry::ReadDWORD(
-            Constants::AppModelUnlockRegKey,
-            Constants::AllowDevelopmentRegValue,
-            0) == 1;
-    }
-
-    void AppInstaller::EnableDeveloperMode(bool bEnable)
-    {
-        Registry::WriteDWORD(
-            Constants::AppModelUnlockRegKey,
-            Constants::AllowDevelopmentRegValue,
-            bEnable ? 1 : 0);
-    }
-
     bool AppInstaller::CopyFiles( const std::wstring & sourcePath, const std::wstring & destPath)
     {
         namespace fs = std::filesystem;
