@@ -1,6 +1,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <cerrno>
+#include <system_error>
 #include "Ally/ProfileParser.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
@@ -34,13 +36,32 @@ namespace Ally::ProfileParser
     namespace c = AnyFSE::App::Constants;
     static auto log = AnyFSE::Logging::LogManager::GetLogger("ProfileParser");
 
-    static nlohmann::json LoadProfileFile(const std::filesystem::path& root, const wchar_t* directory, const std::wstring& id)
+    static nlohmann::json LoadJsonFile(const std::filesystem::path& path)
+    {
+        try
+        {
+            std::ifstream file(path, std::ios::binary);
+            if (!file.is_open())
+                throw std::runtime_error("Could not open file: " + std::generic_category().message(errno));
+            const std::string contents((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+            if (file.bad())
+                throw std::runtime_error("Could not read file");
+            if (contents.empty())
+                throw std::runtime_error("Profile file is empty");
+            return nlohmann::json::parse(contents);
+        }
+        catch (const std::exception& error)
+        {
+            throw std::runtime_error(Unicode::to_string(path.wstring()) + ": " + error.what());
+        }
+    }
+
+    static std::filesystem::path ProfileFilePath(const std::filesystem::path& root, const wchar_t* directory, const std::wstring& id)
     {
         const std::filesystem::path name(id);
         if (name.empty() || name.has_parent_path() || id.find_first_of(L"/\\:") != std::wstring::npos)
             throw std::runtime_error("Invalid profile file identifier");
-        std::ifstream file(root / directory / (id + L".json"));
-        return nlohmann::json::parse(file);
+        return root / directory / (id + L".json");
     }
 
     static Hid::ButtonAction LoadButtonAction(const nlohmann::json& data, const std::filesystem::path& root, bool modeM1)
@@ -95,7 +116,7 @@ namespace Ally::ProfileParser
             break;
         case MappingType::CustomShortcut:
         {
-            const nlohmann::json shortcut = LoadProfileFile(root, c::AllyCombKeys, data.at("Cid").get<std::wstring>());
+            const nlohmann::json shortcut = LoadJsonFile(ProfileFilePath(root, c::AllyCombKeys, data.at("Cid").get<std::wstring>()));
             action.type = Hid::MCUMappingType::Shortcut;
             for (const nlohmann::json& entry : shortcut.at("Entries"))
             {
@@ -134,13 +155,12 @@ namespace Ally::ProfileParser
         return binding;
     }
 
-    bool Load(Profile::Mode mode, Hid::Mapping& mapping)
+    bool Load(Profile::Mode mode, Hid::Mapping& mapping, bool OnlySticks)
     {
         namespace fs = std::filesystem;
         using jp = nlohmann::json::json_pointer;
 
         wchar_t root[MAX_PATH] = {0};
-        ExpandEnvironmentStrings(c::AllyProfileRootPath, root, MAX_PATH);
 
         const wchar_t* profilePath = nullptr;
         const wchar_t* templateId = nullptr;
@@ -159,26 +179,38 @@ namespace Ally::ProfileParser
             return false;
         }
 
+        fs::path source;
         try
         {
-            std::ifstream file(fs::path(root) / profilePath);
-            nlohmann::json profile = file ? nlohmann::json::parse(file) : LoadProfileFile(root, c::AllySystemTemplates, templateId);
-            if (!profile.value(jp("/IsEdited"), false))
+            const DWORD rootLength = ExpandEnvironmentStrings(c::AllyProfileRootPath, root, MAX_PATH);
+            if (!rootLength || rootLength > MAX_PATH)
+                throw std::runtime_error("Could not expand controller profile root path");
+
+            source = fs::path(root) / profilePath;
+            const bool hasProfile = fs::exists(source);
+            if (!hasProfile)
+                source = ProfileFilePath(root, c::AllySystemTemplates, templateId);
+            nlohmann::json profile = LoadJsonFile(source);
+            if (hasProfile && !profile.value(jp("/IsEdited"), false))
             {
                 const std::wstring id = profile.value(jp("/TemplateId"), std::wstring());
                 const bool system = id == c::AllyDesktopTemplateId || id == c::AllyGamepadTemplateId;
-                profile = LoadProfileFile(root, system ? c::AllySystemTemplates : c::AllyTemplates, id);
+                source = ProfileFilePath(root, system ? c::AllySystemTemplates : c::AllyTemplates, id);
+                profile = LoadJsonFile(source);
             }
 
             Hid::Mapping result {};
-            const char* buttons[][2] = {
-                {"DU", "DD"}, {"DL", "DR"}, {"J0B", "J1B"}, {"LB", "RB"}, {"A", "B"},
-                {"X", "Y"}, {"View", "Menu"}, {"M2", "M1"}, {"LT", "RT"}
-            };
-            for (size_t block = 0; block < std::size(buttons); ++block)
+            if (!OnlySticks)
             {
-                result.buttons.blocks[block].first = LoadButtonBinding(profile.at("Button"), buttons[block][0], root);
-                result.buttons.blocks[block].second = LoadButtonBinding(profile.at("Button"), buttons[block][1], root);
+                const char* buttons[][2] = {
+                    {"DU", "DD"}, {"DL", "DR"}, {"J0B", "J1B"}, {"LB", "RB"}, {"A", "B"},
+                    {"X", "Y"}, {"View", "Menu"}, {"M2", "M1"}, {"LT", "RT"}
+                };
+                for (size_t block = 0; block < std::size(buttons); ++block)
+                {
+                    result.buttons.blocks[block].first = LoadButtonBinding(profile.at("Button"), buttons[block][0], root);
+                    result.buttons.blocks[block].second = LoadButtonBinding(profile.at("Button"), buttons[block][1], root);
+                }
             }
 
             for (size_t s = 0; s < 2; ++s)
@@ -236,7 +268,8 @@ namespace Ally::ProfileParser
         }
         catch (const std::exception& error)
         {
-            log.Warn("Could not load controller profile %lu: %s", static_cast<DWORD>(mode), error.what());
+            log.Warn("Could not load controller profile %lu (%s): %s",
+                static_cast<DWORD>(mode), Unicode::to_string(source.wstring()).c_str(), error.what());
             return false;
         }
     }
