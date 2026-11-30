@@ -116,8 +116,15 @@ namespace AnyFSE::Configuration
         LauncherConfig launcher = GetLauncherDefaults(type, installPath);
         if (!launcherName.empty())
             launcher.Name = launcherName;
-        found.push_back(launcher);
-        return true;
+
+        if (launcher.StartCommand.find(L"://") != std::wstring::npos
+            || fs::exists(fs::path(installPath) / launcher.StartCommand))
+        {
+            found.push_back(launcher);
+            return true;
+        }
+
+        return false;
     }
 
     void Config::FindArmouryCrate(std::list<LauncherConfig>& found)
@@ -136,15 +143,11 @@ namespace AnyFSE::Configuration
     bool Config::FindInstalledLaunchers(std::list<LauncherConfig>& found)
     {
         size_t existed = found.size();
-        FindPlaynite(found);
-        FindSteam(found);
-        FindBigBox(found);
-        FindOneGameLauncher(found);
-        FindShiftGameLauncher(found);
-        FindPocketDeck(found);
-        FindRetroBat(found);
-        FindKodi(found);
-        FindCortex(found);
+        for (const LauncherConfig& launcher : LauncherConfigs)
+        {
+            if (launcher.OnDetect)
+                launcher.OnDetect(found);
+        }
         FindArmouryCrate(found);
         FindNativeLaunchers(found);
         return found.size() > existed;
@@ -168,15 +171,19 @@ namespace AnyFSE::Configuration
         return found.size() > previousSize;
     }
 
-    void Config::FindPlaynite(std::list<LauncherConfig>& found)
+    void Config::ByInstallPath(std::list<LauncherConfig>& found, LauncherType type, std::wstring installPath, std::wstring associationPath)
     {
-        std::wstring installPath = GetInstallPath(L"Playnite");
-        if (installPath.empty())
+        std::wstring foundPath = GetInstallPath(installPath);
+        if (foundPath.empty() && !associationPath.empty())
         {
-            installPath = GetAssociationPath(L"Playnite.ext");
+            foundPath = GetAssociationPath(associationPath);
         }
-        AddLauncher(found, LauncherType::PlayniteFullscreen, installPath);
-        AddLauncher(found, LauncherType::PlayniteDesktop, installPath);
+        AddLauncher(found, type, foundPath);
+    }
+
+    void Config::ByAppUserModelID(std::list<LauncherConfig>& found, LauncherType type, std::wstring appUserModelID)
+    {
+        AddLauncher(found, type, Packages::GetAppxInstallLocation(appUserModelID));
     }
 
     void Config::FindSteam(std::list<LauncherConfig>& found)
@@ -197,15 +204,6 @@ namespace AnyFSE::Configuration
         AddLauncher(found, LauncherType::BigBox, SearchAppUserModel(L"LaunchBox"));
     }
 
-    void Config::FindOneGameLauncher(std::list<LauncherConfig> &found)
-    {
-        AddLauncher(found, LauncherType::OneGameLauncher, Packages::GetAppxInstallLocation(L"62269AlexShats.OneGameLauncher_gghb1w55myjr2"));
-    }
-
-    void Config::FindShiftGameLauncher(std::list<LauncherConfig>& found)
-    {
-        AddLauncher(found, LauncherType::ShiftGameLauncher, Packages::GetAppxInstallLocation(L"HealthyBread.ShiftLauncher_w2r0zaqdfadz2"));
-    }
 
     void Config::FindPocketDeck(std::list<LauncherConfig>& found)
     {
@@ -216,16 +214,6 @@ namespace AnyFSE::Configuration
     void Config::FindRetroBat(std::list<LauncherConfig> &found)
     {
         AddLauncher(found, LauncherType::RetroBat, Registry::ReadString(L"HKCU\\Software\\RetroBat", L"LatestKnownInstallPath"));
-    }
-
-    void Config::FindKodi(std::list<LauncherConfig> &found)
-    {
-        AddLauncher(found, LauncherType::Kodi, GetInstallPath(L"Kodi"));
-    }
-
-    void Config::FindCortex(std::list<LauncherConfig> &found)
-    {
-        AddLauncher(found, LauncherType::Cortex, GetInstallPath(L"Razer Cortex"));
     }
 
 
@@ -329,6 +317,11 @@ namespace AnyFSE::Configuration
 
     std::wstring Config::GetAssociationPath(const std::wstring &extName)
     {
+        if (extName.empty())
+        {
+            return L"";
+        }
+
         std::wstring path = Registry::ReadString(L"HKCR\\" + extName + L"\\shell\\open\\command", L"", L"");
         if (!path.empty())
         {
@@ -343,6 +336,11 @@ namespace AnyFSE::Configuration
 
     std::wstring Config::GetInstallPath(const std::wstring &displayName)
     {
+        if (displayName.empty())
+        {
+            return L"";
+        }
+
         std::vector<std::wstring> registryPaths = {
             L"HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
             L"HKCU\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall",

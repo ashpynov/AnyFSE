@@ -52,7 +52,8 @@ namespace AnyFSE::Configuration
         Kodi,
         Cortex,
         PocketDeck,
-        ShiftGameLauncher
+        ShiftGameLauncher,
+        Heronite
     };
 
     struct LauncherConfig
@@ -80,6 +81,8 @@ namespace AnyFSE::Configuration
         bool IsCustom = false;
         bool IsPortable = false;
         std::wstring AppUserModelID;
+
+        std::function<void(std::list<LauncherConfig>& found)> OnDetect;
 
         Event OnBoot;
         Event OnStarted;
@@ -112,16 +115,14 @@ namespace AnyFSE::Configuration
             static bool AddLauncher(std::list<LauncherConfig>& found, LauncherType type, const std::wstring& installPath,
                 const std::wstring& launcherName = L"");
             static std::wstring GetNativePath(const std::wstring &launcher);
-            static void FindPlaynite(std::list<LauncherConfig>& found);
+            static void ByInstallPath(std::list<LauncherConfig>& found, LauncherType type, std::wstring installPath, std::wstring associationPath = L"");
+            static void ByAppUserModelID(std::list<LauncherConfig> &found, LauncherType type, std::wstring appUserModelID);
+
             static void FindSteam(std::list<LauncherConfig>& found);
             static void FindBigBox(std::list<LauncherConfig>& found);
-            static void FindOneGameLauncher(std::list<LauncherConfig>& found);
-            static void FindShiftGameLauncher(std::list<LauncherConfig>& found);
             static void FindNativeLaunchers(std::list<LauncherConfig> &found);
             static void FindArmouryCrate(std::list<LauncherConfig> &found);
             static void FindRetroBat(std::list<LauncherConfig>& found);
-            static void FindKodi(std::list<LauncherConfig> &found);
-            static void FindCortex(std::list<LauncherConfig> &found);
             static void FindPocketDeck(std::list<LauncherConfig>& found);
 
             static std::wstring GetPathFromCommand(const std::wstring &uninstallCommand);

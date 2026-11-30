@@ -4,6 +4,7 @@
 #include <appmodel.h>
 #include <cwchar>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 #include <set>
 
@@ -32,6 +33,30 @@ using namespace Windows::ApplicationModel::AppExtensions;
 
 namespace AnyFSE::Tools::Packages
 {
+    template<typename Async>
+    static auto GetAsyncResults(const Async& operation)
+    {
+        if (operation.Status() == Windows::Foundation::AsyncStatus::Started)
+        {
+            const std::shared_ptr<winrt::handle> completedEvent = std::make_shared<winrt::handle>(CreateEvent(nullptr, TRUE, FALSE, nullptr));
+            winrt::check_bool(completedEvent->get() != nullptr);
+            operation.Completed([completedEvent](const Async&, Windows::Foundation::AsyncStatus)
+            {
+                SetEvent(completedEvent->get());
+            });
+
+            // Keep servicing COM calls in STA without dispatching arbitrary UI input.
+            HANDLE waitHandle = completedEvent->get();
+            DWORD signaledIndex = 0;
+            winrt::check_hresult(CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS, INFINITE, 1, &waitHandle, &signaledIndex));
+        }
+
+        if (operation.Status() == Windows::Foundation::AsyncStatus::Canceled)
+            throw winrt::hresult_canceled();
+
+        return operation.GetResults();
+    }
+
     std::wstring GetPackageFamilyName(const std::wstring& appUserModelID)
     {
         size_t pos = appUserModelID.find(L'!');
@@ -99,12 +124,10 @@ namespace AnyFSE::Tools::Packages
     {
         PackageManager pm;
 
-        std::wstring familyName;
-        std::wstring resourcePath;
-        size_t pathPos = path.find(L'/');
-
-        familyName = pathPos ? GetPackageFamilyName(path.substr(0, pathPos)) : App::Constants::PackageFamilyName;
-        resourcePath = pathPos != std::wstring::npos ? path.substr(pathPos) : L"";
+        const size_t pathPos = path.find(L'/');
+        const std::wstring packageName = pathPos == std::wstring::npos ? path : path.substr(0, pathPos);
+        const std::wstring familyName = packageName.empty() ? App::Constants::PackageFamilyName : GetPackageFamilyName(packageName);
+        std::wstring resourcePath = pathPos == std::wstring::npos ? L"" : path.substr(pathPos);
 
         auto packages = pm.FindPackagesForUser(L"", familyName);
 
@@ -116,21 +139,21 @@ namespace AnyFSE::Tools::Packages
                 if ( resourcePath.empty() )
                 {
                     auto logoRef = pkg.GetLogoAsRandomAccessStreamReference(Windows::Foundation::Size((float)size, (float)size));
-                    stream = logoRef.OpenReadAsync().get();
+                    stream = GetAsyncResults(logoRef.OpenReadAsync());
                 }
                 else
                 {
                     auto installFolder = pkg.InstalledLocation();
                     std::replace(resourcePath.begin(), resourcePath.end(), L'/', L'\\');
                     std::wstring fullPath = installFolder.Path().c_str() + resourcePath;
-                    auto file = Windows::Storage::StorageFile::GetFileFromPathAsync(fullPath).get();
+                    Windows::Storage::StorageFile file = GetAsyncResults(Windows::Storage::StorageFile::GetFileFromPathAsync(fullPath));
                     auto streamRef = RandomAccessStreamReference::CreateFromFile(file);
 
-                    stream = streamRef.OpenReadAsync().get();
+                    stream = GetAsyncResults(streamRef.OpenReadAsync());
                 }
 
                 auto buffer = Buffer(static_cast<uint32_t>(stream.Size()));
-                auto readBuffer = stream.ReadAsync(buffer, (uint32_t)stream.Size(), InputStreamOptions::None).get();
+                IBuffer readBuffer = GetAsyncResults(stream.ReadAsync(buffer, (uint32_t)stream.Size(), InputStreamOptions::None));
 
                 std::vector<uint8_t> bytes(readBuffer.Length());
                 auto reader = DataReader::FromBuffer(readBuffer);

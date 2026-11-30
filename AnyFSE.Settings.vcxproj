@@ -50,7 +50,7 @@
         <ClCompile>
             <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
             <PreprocessorDefinitions>
-                _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;_DEBUG;_WINDOWS;
+                _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;_DEBUG;_WINDOWS;DEFINE_DETECTORS;
                 VER_VERSION_STR="$(AssemblyVersion)";
                 VER_DISPLAY_VERSION_STR="$(AssemblyVersion).$(BinaryVersionRevision)";
                 VER_VERSION_FULL_STR="$(AssemblyVersion)-$(VersionRevision)";
@@ -72,7 +72,7 @@
         <ClCompile>
             <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
             <PreprocessorDefinitions>
-                _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;_WINDOWS;
+                _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;_WINDOWS;DEFINE_DETECTORS;
                 VER_VERSION_STR="$(AssemblyVersion)";
                 VER_DISPLAY_VERSION_STR="$(AssemblyVersion).$(BinaryVersionRevision)";
                 VER_VERSION_FULL_STR="$(AssemblyVersion)-$(VersionRevision)";

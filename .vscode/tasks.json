@@ -26,11 +26,7 @@
             ],
             "problemMatcher": [
                 "$msCompile"
-            ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            }
+            ]
         },
         {
             "type": "shell",
@@ -44,11 +40,7 @@
             ],
             "problemMatcher": [
                 "$msCompile"
-            ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            }
+            ]
         },
         {
             "type": "shell",
@@ -62,49 +54,11 @@
             ],
             "problemMatcher": [
                 "$msCompile"
-            ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            }
-        },
-        {
-            "label": "Run Program with Coverage",
-            "type": "shell",
-            "command": "C:\\Progra~1\\OpenCppCoverage\\OpenCppCoverage.exe",
-            "args": [
-                "--sources",
-                "${workspaceFolder}",
-                "--export_type",
-                "cobertura:${workspaceFolder}\\coverage.xml",
-                "--",
-                "${workspaceFolder}\\build\\Debug\\AnyFSE.exe"
-            ],
-            "dependsOn": [
-                "Build AnyFSE Debug"
-            ],
-            "group": "none"
+            ]
         },
         {
             "type": "shell",
-            "label": "Build AnyFSE.Installer Release",
-            "command": "msbuild.exe",
-            "args": [
-                "AnyFSE.Installer.vcxproj",
-                "-property:Configuration=Release",
-                "-property:Platform=x64"
-            ],
-            "problemMatcher": [
-                "$msCompile"
-            ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            }
-        },
-        {
-            "type": "shell",
-            "label": "Build AnyFSE.Installer Offline",
+            "label": "Build AnyFSE.Installer",
             "command": "msbuild.exe",
             "args": [
                 "AnyFSE.Installer.vcxproj",
@@ -122,7 +76,7 @@
         },
         {
             "type": "shell",
-            "label": "Build AnyFSE.Installer Offline and check with VirusTotal",
+            "label": "Build AnyFSE.Installer and check with VirusTotal",
             "command": "powershell.exe",
             "args": [
                 "-NoLogo",
@@ -138,7 +92,7 @@
                 "isDefault": true
             },
             "dependsOn": [
-                "Build AnyFSE.Installer Offline"
+                "Build AnyFSE.Installer"
             ]
         },
         {
@@ -153,11 +107,7 @@
             ],
             "problemMatcher": [
                 "$msCompile"
-            ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            }
+            ]
         },
         {
             "type": "shell",

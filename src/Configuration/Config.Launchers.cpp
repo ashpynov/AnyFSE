@@ -26,6 +26,29 @@
 #include "Tools/Unicode.hpp"
 #include "App/Launchers.hpp"
 
+#ifdef DEFINE_DETECTORS
+#include <functional>
+#include <tuple>
+#include <utility>
+
+template<typename Function, typename... Args>
+std::function<void(std::list<LauncherConfig>&)> Detector(Function function, Args... args)
+{
+    return [function, arguments = std::make_tuple(std::move(args)...)]
+        (std::list<LauncherConfig>& found)
+    {
+        std::apply(
+            [&](const auto&... values)
+            {
+                std::invoke(function, found, values...);
+            },
+            arguments);
+    };
+}
+#else
+#define Detector(...) {}
+#endif
+
 namespace AnyFSE::Configuration
 {
     static std::list<LauncherConfig> InitSupportedLaunchers()
@@ -43,11 +66,10 @@ namespace AnyFSE::Configuration
             PlayniteFullscreen.ExStyleAlt = WS_EX_APPWINDOW;
             PlayniteFullscreen.ProcessNameAlt = L"Playnite.DesktopApp.exe"; // ProcessNameAlt
             PlayniteFullscreen.ActivationProtocol = L"@";
-
             PlayniteFullscreen.OnBoot = App::Launchers::PlayniteOnBoot;
             PlayniteFullscreen.OnStarted = App::Launchers::PlayniteOnStarted;
             PlayniteFullscreen.OnRestating = App::Launchers::PlayniteSwapLauncher;
-
+            PlayniteFullscreen.OnDetect = Detector(Config::ByInstallPath, PlayniteFullscreen.Type, L"Playnite", L"Playnite.ext");
             result.push_back(PlayniteFullscreen);
         }
         {
@@ -62,12 +84,24 @@ namespace AnyFSE::Configuration
             PlayniteDesktop.ExStyleAlt = WS_EX_APPWINDOW;
             PlayniteDesktop.ProcessNameAlt = L"Playnite.FullscreenApp.exe"; // ProcessNameAlt
             PlayniteDesktop.ActivationProtocol = L"@";
-
             PlayniteDesktop.OnBoot = App::Launchers::PlayniteOnBoot;
             PlayniteDesktop.OnStarted = App::Launchers::PlayniteOnStarted;
             PlayniteDesktop.OnRestating = App::Launchers::PlayniteSwapLauncher;
-
+            PlayniteDesktop.OnDetect = Detector(Config::ByInstallPath, PlayniteDesktop.Type, L"Playnite", L"Playnite.ext");
             result.push_back(PlayniteDesktop);
+        }
+        {
+            LauncherConfig Heronite = {};
+            Heronite.Type = LauncherType::Heronite;
+            Heronite.Name = L"Heronite";
+            Heronite.URL = L"https://heronite.app/";
+            Heronite.StartCommand = L"heronite-rs.exe";
+            Heronite.StartArg = L"--console";
+            Heronite.ExStyle = WS_EX_APPWINDOW;
+            Heronite.ProcessName = L"heronite-rs.exe"; // ProcessName
+            Heronite.ActivationProtocol = L"@";
+            Heronite.OnDetect = Detector(Config::ByInstallPath, Heronite.Type, L"Heronite", L"Heronite");
+            result.push_back(Heronite);
         }
         {
             LauncherConfig SteamBigPicture = {};
@@ -82,6 +116,7 @@ namespace AnyFSE::Configuration
             SteamBigPicture.ClassName = L"SDL_app";
             SteamBigPicture.IsTrayAggressive = true;
             SteamBigPicture.OnRestating = App::Launchers::SteamSwapLauncher;
+            SteamBigPicture.OnDetect = Detector(Config::FindSteam);
             result.push_back(SteamBigPicture);
         }
         {
@@ -106,6 +141,7 @@ namespace AnyFSE::Configuration
             BigBox.StartCommand = L"BigBox.exe";
             BigBox.ExStyle = WS_EX_APPWINDOW;
             BigBox.ProcessName = L"BigBox.exe";
+            BigBox.OnDetect = Detector(Config::FindBigBox);
             result.push_back(BigBox);
         }
         {
@@ -119,6 +155,7 @@ namespace AnyFSE::Configuration
             OneGameLauncher.ClassName = L"Windows.UI.Core.CoreWindow";
             OneGameLauncher.ActivationProtocol = L"@";
             OneGameLauncher.AppUserModelID = L"62269AlexShats.OneGameLauncher_gghb1w55myjr2!App";
+            OneGameLauncher.OnDetect = Detector(Config::ByAppUserModelID, OneGameLauncher.Type, OneGameLauncher.AppUserModelID);
             result.push_back(OneGameLauncher);
         }
         {
@@ -131,6 +168,7 @@ namespace AnyFSE::Configuration
             Shift.ClassName = L"ShiftLauncher";
             Shift.ActivationProtocol = L"@";
             Shift.AppUserModelID = L"HealthyBread.ShiftLauncher_w2r0zaqdfadz2!ShiftLauncher";
+            Shift.OnDetect = Detector(Config::ByAppUserModelID, Shift.Type, Shift.AppUserModelID);
             result.push_back(Shift);
         }
         {
@@ -140,6 +178,7 @@ namespace AnyFSE::Configuration
             PocketDeck.URL = L"https://www.pocketdeckapp.com/";
             PocketDeck.StartCommand = L"PocketDeck.exe";
             PocketDeck.ProcessName = L"PocketDeck.exe";
+            PocketDeck.OnDetect = Detector(Config::FindPocketDeck);
             result.push_back(PocketDeck);
         }
         {
@@ -153,6 +192,7 @@ namespace AnyFSE::Configuration
             RetroBat.ProcessNameAlt = L"retrobat.exe";
 
             RetroBat.OnStarted = App::Launchers::FocusLauncher;
+            RetroBat.OnDetect = Detector(Config::FindRetroBat);
 
             result.push_back(RetroBat);
         }
@@ -177,6 +217,7 @@ namespace AnyFSE::Configuration
             Kodi.StartCommand = L"kodi.exe";
             Kodi.ProcessName = L"kodi.exe";
             Kodi.ClassName = L"Kodi";
+            Kodi.OnDetect = Detector(Config::ByInstallPath, Kodi.Type, L"Kodi", L"");
             result.push_back(Kodi);
         }
         {
@@ -187,6 +228,7 @@ namespace AnyFSE::Configuration
             Cortex.StartCommand = L"RazerCortex.Shell.exe";
             Cortex.ProcessName = L"RazerCortex.Shell.exe";
             Cortex.ClassName = L"RazerCortexMainWnd";
+            Cortex.OnDetect = Detector(Config::ByInstallPath, Cortex.Type, L"Razer Cortex", L"");
             result.push_back(Cortex);
         }
         // {
