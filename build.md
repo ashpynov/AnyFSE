@@ -7,7 +7,7 @@
 
 ## Local builds and signing
 
-Local builds produce unsigned binaries and installers. No certificate, private key, or SignPath account is required.
+Local builds produce unsigned binaries and installers. No certificate or private key is required.
 Build commands and the Visual Studio environment are defined in `.vscode/tasks.json`. The environment wrapper uses
 Visual Studio Installer's `vswhere.exe` to locate Visual Studio 2022 with the C++ toolset, supporting both Community
 on developer machines and Enterprise on GitHub-hosted runners.
@@ -21,7 +21,7 @@ From PowerShell 7, run a configured task with:
 
 The runner reads the current tasks file, executes dependencies in order, and uses the configured Windows shell.
 The installer task builds its runtime dependencies automatically for local builds. CI runs the same task after building
-and optionally signing the components, with `BuildProjectReferences=false` in that step's environment.
+and signing the components, with `BuildProjectReferences=false` in that step's environment.
 
 ## GitHub Actions
 
@@ -29,30 +29,28 @@ and optionally signing the components, with `BuildProjectReferences=false` in th
 Branch pushes, pull requests, and manual dispatch do not start this workflow.
 
 1. `build-binaries`: build all five Release payload binaries, including `unins000.exe`, and upload binaries and symbols.
-2. `sign-binaries`: optional, separate SignPath request for the five binaries.
+2. `sign-binaries`: sign the five binaries with the private PFX certificate.
 3. `build-installer`: download the prepared binaries and symbols, then create the payload and offline installer without rebuilding
    referenced projects.
-4. `sign-installer`: optional, separate SignPath request for the resulting offline installer.
+4. `sign-installer`: sign the resulting offline installer with the same PFX certificate.
 5. `scan-installer`: upload the release installer to VirusTotal and wait for a passing analysis.
 6. `publish-release`: publish the scanned installer as a pre-release with notes from `RELEASE.md` and badges.
 7. `cleanup-artifacts`: delete all Actions artifacts from the current run after all preceding jobs finish, whether they succeed,
    fail, or are skipped. Published release assets are preserved.
 
-**SignPath is disabled by default for build debugging.** No SignPath secrets or variables are needed for unsigned builds.
-Signing is enabled only when the Actions variable `SIGNPATH_ENABLED` is `true`.
-A failed signing job fails the pipeline; it does not fall back to unsigned binaries.
+**Certificate signing is mandatory in CI.** Configure both signing secrets before pushing a version tag.
+A failed signing job stops the pipeline; unsigned outputs are never used as a fallback.
 
 The workflow uses these temporary Actions artifacts, which are deleted at the end of the run:
 
 - `unsigned-binaries`: the five binaries before any signing.
 - `binary-symbols`: runtime PDB files.
-- `unsigned-installer`: offline installer before its own signing; its payload is signed when binary signing was enabled.
-- `installer-archives`: payload ZIP and compressed symbols; the ZIP contains signed binaries when signing was enabled.
-- `signed-binaries` and `signed-installer`: present only when signing was explicitly enabled and completed successfully.
+- `unsigned-installer`: installer before its own signing, containing signed payload binaries.
+- `installer-archives`: payload ZIP containing signed binaries, plus compressed symbols.
+- `signed-binaries` and `signed-installer`: produced by the required signing jobs.
 
 Pushing a tag `v<version>` creates build artifacts and publishes a GitHub
-pre-release after VirusTotal scanning succeeds. While signing is disabled, the unsigned installer is scanned and published
-without an Authenticode signature check. CI replaces the checkout's `AssemblyVersion` with the version from the pushed tag;
+pre-release after signing and VirusTotal scanning succeed. CI replaces the checkout's `AssemblyVersion` with the version from the pushed tag;
 it does not commit that change back to the repository.
 
 ### Release notes and publication
@@ -68,8 +66,7 @@ The `publish-release` job uses those notes as the GitHub Release description and
 and `AnyFSE.<version>.pdb.zip`. The application ZIP is embedded in the installer and is not attached separately.
 Existing releases are not overwritten. Publication runs only for pushed
 version tags after VirusTotal scanning succeeds; ordinary branch pushes do not publish. Releases are marked as pre-releases
-and do not replace the latest stable release. Signing is optional while the pipeline is being debugged. If signing is enabled,
-the signed installer is scanned and published; a signing failure stops publication.
+and do not replace the latest stable release. The signed installer is scanned and published; a signing failure stops publication.
 
 Release descriptions start with two left-aligned badges on one line: a versioned installer download badge and a green
 `VirusTotal | Passed` badge linking to the installer's SHA-256 report. After a blank line, `📦 Download:` provides a direct
@@ -83,36 +80,45 @@ the completed analysis at publication time; follow the report link to see any la
 The final cleanup removes temporary Actions artifacts even when the build, scan, or publication fails. Download published
 installers and symbols from the pre-release's Assets section; cleanup does not delete release attachments or workflow logs.
 
-### Enable SignPath later
+### Configure private certificate signing
 
-Apply to [SignPath Foundation](https://signpath.org/) and configure a project linked to the GitHub repository using
-[SignPath's GitHub integration](https://docs.signpath.io/trusted-build-systems/github). Foundation approval and account setup
-must be completed separately; these repository files do not provision the service.
+Signing uses `scripts/Sign-Files.ps1` and Windows SDK SignTool. Both binaries and the installer are signed using SHA-256,
+with an RFC 3161 timestamp from `http://timestamp.digicert.com`. The certificate is restored into a temporary PFX file outside
+artifact directories and deleted in `finally`, including when signing fails. The certificate is not imported into a persistent
+Windows certificate store. The password is passed to SignTool within the signing step and is never written to workflow files.
 
-Create two artifact configurations using `.github/signpath/binaries.xml` and `.github/signpath/installer.xml`.
-Both use a ZIP root because GitHub's artifact upload wraps the selected files in a ZIP. The first signs all five payload
-PE files; the second signs only the outer installer EXE. The installer embeds the ZIP produced after binary signing.
+You need a PFX/PKCS#12 file containing your code-signing certificate and its private key. A `.cer` file alone cannot sign.
+If the certificate is in Windows, open `certmgr.msc`, locate it under Personal -> Certificates, choose All Tasks -> Export,
+select **Yes, export the private key**, choose PFX, and protect it with a strong password. If the private key cannot be exported,
+this PFX-based workflow cannot use that certificate.
 
-Configure this repository's Actions settings:
+To copy the PFX as Base64, run locally with your actual path:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\Private\AnyFSE-signing.pfx')) | Set-Clipboard
+```
+
+In the GitHub repository, open **Settings -> Secrets and variables -> Actions**. Add:
 
 | Kind | Name | Value |
 | --- | --- | --- |
-| Variable | `SIGNPATH_ENABLED` | Set to `true` to enable signing for pushed version tags; leave unset while debugging |
-| Secret | `VIRUSTOTAL_API_KEY` | VirusTotal API v3 key for release installer scanning |
-| Secret | `SIGNPATH_API_TOKEN` | SignPath token with permission to submit signing requests |
-| Variable | `SIGNPATH_ORGANIZATION_ID` | Organization ID |
-| Variable | `SIGNPATH_PROJECT_SLUG` | Project slug |
-| Variable | `SIGNPATH_SIGNING_POLICY_SLUG` | Signing policy slug |
-| Variable | `SIGNPATH_BINARIES_CONFIGURATION_SLUG` | Slug of the binaries artifact configuration |
-| Variable | `SIGNPATH_INSTALLER_CONFIGURATION_SLUG` | Slug of the installer artifact configuration |
+| Secret | `SIGNING_PFX_BASE64` | The Base64 contents of your PFX, copied by the command above |
+| Secret | `SIGNING_PFX_PASSWORD` | The password used to export the PFX |
+| Secret | `VIRUSTOTAL_API_KEY` | VirusTotal API v3 key for the mandatory installer scan |
 
-Restrict the SignPath policy to the intended repository, workflow, and release tags. Configure its certificate and approval
-rules in SignPath. To publish signed releases, set `SIGNPATH_ENABLED=true`, configure `VIRUSTOTAL_API_KEY`,
-and push a matching version tag. Each signing job waits up to
-one hour for SignPath completion before uploading the signed outputs.
+Create secrets with **New repository secret**.
+Do not commit the PFX, its Base64 contents, or its password. PFX and P12 files are ignored by Git. Base64 is an encoding,
+not encryption. Keep the PFX backup outside the repository. Old `SIGNPATH_*` secrets and variables are no longer used and can
+be removed from GitHub settings.
 
+After configuring the secrets, push a new version tag. The pipeline signs all five binaries before
+embedding them in the installer, signs the outer installer, scans it with VirusTotal, and publishes the pre-release.
+A failed signing command stops publication. Local build tasks remain unsigned.
+
+A self-signed or privately issued certificate does not automatically become trusted on other users' Windows installations;
+those machines need to trust its issuing certificate. The workflow does not install your certificate on users' computers.
 There is no APPX/MSIX archive to build or sign. The manifest Publisher defines the application identity independently of
-Authenticode signing; do not change that identity when enabling SignPath.
+Authenticode signing; do not change that identity when switching the signing certificate.
 
 ## Application identity
 

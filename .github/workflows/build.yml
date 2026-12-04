@@ -14,7 +14,6 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 30
     outputs:
-      artifact-id: ${{ steps.binaries.outputs.artifact-id }}
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -30,7 +29,6 @@ jobs:
         shell: pwsh
         run: ./scripts/Invoke-BuildTask.ps1 -Label 'Build AnyFSE Release'
       - name: Upload unsigned binaries
-        id: binaries
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-binaries
@@ -49,29 +47,22 @@ jobs:
           path: build/Release/*.pdb
 
   sign-binaries:
-    name: Sign binaries (SignPath)
+    name: Sign binaries (PFX)
     needs: build-binaries
-    # Release signing is opt-in while the build pipeline is being debugged.
-    if: vars.SIGNPATH_ENABLED == 'true'
     runs-on: windows-2022
-    timeout-minutes: 90
-    permissions:
-      actions: read
-      contents: read
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Sign binaries
-        uses: signpath/github-action-submit-signing-request@v3
+      - uses: actions/download-artifact@v8
         with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ vars.SIGNPATH_BINARIES_CONFIGURATION_SLUG }}
-          github-artifact-id: ${{ needs.build-binaries.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 3600
-          output-artifact-directory: signed-binaries
+          name: unsigned-binaries
+          path: signed-binaries
+      - name: Sign binaries
+        shell: pwsh
+        env:
+          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: ./scripts/Sign-Files.ps1 -Directory signed-binaries
       - uses: actions/upload-artifact@v7
         with:
           name: signed-binaries
@@ -81,13 +72,9 @@ jobs:
   build-installer:
     name: Build installer
     needs: [build-binaries, sign-binaries]
-    if: >-
-      !cancelled() && needs.build-binaries.result == 'success' &&
-      (needs.sign-binaries.result == 'success' || needs.sign-binaries.result == 'skipped')
     runs-on: windows-2022
     timeout-minutes: 30
     outputs:
-      artifact-id: ${{ steps.installer.outputs.artifact-id }}
       version: ${{ needs.build-binaries.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -99,7 +86,7 @@ jobs:
       - name: Download prepared binaries
         uses: actions/download-artifact@v8
         with:
-          name: ${{ needs.sign-binaries.result == 'success' && 'signed-binaries' || 'unsigned-binaries' }}
+          name: signed-binaries
           path: build/Release
       - name: Download debug symbols
         uses: actions/download-artifact@v8
@@ -112,7 +99,6 @@ jobs:
           BuildProjectReferences: 'false'
         run: ./scripts/Invoke-BuildTask.ps1 -Label 'Build AnyFSE.Installer'
       - name: Upload unsigned installer
-        id: installer
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-installer
@@ -126,30 +112,22 @@ jobs:
           path: build/Release/*.zip
 
   sign-installer:
-    name: Sign installer (SignPath)
-    needs: [build-installer, sign-binaries]
-    if: >-
-      !cancelled() && needs.build-installer.result == 'success' &&
-      needs.sign-binaries.result == 'success'
+    name: Sign installer (PFX)
+    needs: build-installer
     runs-on: windows-2022
-    timeout-minutes: 90
-    permissions:
-      actions: read
-      contents: read
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Sign installer
-        uses: signpath/github-action-submit-signing-request@v3
+      - uses: actions/download-artifact@v8
         with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_CONFIGURATION_SLUG }}
-          github-artifact-id: ${{ needs.build-installer.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 3600
-          output-artifact-directory: signed-installer
+          name: unsigned-installer
+          path: signed-installer
+      - name: Sign installer
+        shell: pwsh
+        env:
+          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: ./scripts/Sign-Files.ps1 -Directory signed-installer -Installer
       - uses: actions/upload-artifact@v7
         with:
           name: signed-installer
@@ -159,21 +137,16 @@ jobs:
   scan-installer:
     name: Scan installer (VirusTotal)
     needs: [build-installer, sign-installer]
-    if: >-
-      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
-      needs.build-installer.result == 'success' &&
-      (needs.sign-installer.result == 'success' || needs.sign-installer.result == 'skipped')
     runs-on: windows-2022
     timeout-minutes: 30
     outputs:
       report-url: ${{ steps.scan.outputs.report-url }}
       sha256: ${{ steps.scan.outputs.sha256 }}
-      installer-artifact: ${{ needs.sign-installer.result == 'success' && 'signed-installer' || 'unsigned-installer' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: ${{ needs.sign-installer.result == 'success' && 'signed-installer' || 'unsigned-installer' }}
+          name: signed-installer
           path: release-assets
       - name: Upload to VirusTotal and wait for analysis
         id: scan
@@ -196,10 +169,6 @@ jobs:
   publish-release:
     name: Publish GitHub pre-release
     needs: [build-installer, scan-installer]
-    if: >-
-      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
-      needs.build-installer.result == 'success' &&
-      needs.scan-installer.result == 'success'
     runs-on: windows-2022
     timeout-minutes: 10
     permissions:
@@ -218,7 +187,7 @@ jobs:
       - name: Download installer
         uses: actions/download-artifact@v8
         with:
-          name: ${{ needs.scan-installer.outputs.installer-artifact }}
+          name: signed-installer
           path: release-assets
       - name: Download payload and symbols
         uses: actions/download-artifact@v8
