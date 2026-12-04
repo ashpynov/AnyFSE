@@ -1,46 +1,61 @@
-# AnyFSE Home Application
- [![LatestVersion](https://img.shields.io/github/v/tag/ashpynov/AnyFSE?label=Latest%20version&style=plastic)](https://apps.microsoft.com/detail/XPFM6KZ5SD704G?referrer=appbadge&mode=full) [![License](https://img.shields.io/github/license/ashpynov/AnyFSE?style=plastic)](LICENCE)
+<h1 align="center"><img src="media\icons\AnyFSE.svg" alt="" width="44" height="51" align="absmiddle" /> AnyFSE
+</h1>
 
-[![Get it from Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/XPFM6KZ5SD704G?referrer=appbadge&mode=full) [<img src="https://raw.githubusercontent.com/rubenpgrady/get-it-on-github/refs/heads/main/get-it-on-github.png" alt="Get it on GitHub" height="45"/>](https://github.com/ashpynov/AnyFSE/releases/latest)
+<p align="center">
+  <a href="https://github.com/ashpynov/AnyFSE"><img alt="GitHub stars"
+         src="https://img.shields.io/github/stars/ashpynov/AnyFSE?style=flat&logo=github&color=yellow" /></a>
+  <a href="https://github.com/ashpynov/AnyFSE/releases/latest"><img alt="Latest release"
+          src="https://img.shields.io/github/v/release/ashpynov/AnyFSE?label=Latest%20version&logo=github" /></a>
+  <a href="https://github.com/ashpynov/AnyFSE/releases"><img alt="Downloads"
+         src="https://img.shields.io/github/downloads/ashpynov/AnyFSE/total?color=2B8CA8&logo=github&label=downloads" /></a>
+  <a href="LICENSE"><img alt="License: MIT"
+         src="https://img.shields.io/github/license/ashpynov/AnyFSE"/></a>
+  <a href="https://discord.gg/hnVwuTzDmk" ><img alt="Discord" src="https://img.shields.io/discord/1429507025485824145?style=social&logo=discord&label=discord" /></a>
+</p>
 
-The AnyFSE Home application aims to give users the ability to use their favorite launchers as Home applications for Gaming Full Screen Experience mode on modern Windows.
+<p align="center">
+  Your favorite launcher. Your XBOX Mode.
+</p>
 
+<p align="center">
+    <a href="https://apps.microsoft.com/detail/XPFM6KZ5SD704G?referrer=appbadge&mode=full"><img alt="Get it from Microsoft Store" height="45"
+        src="https://get.microsoft.com/images/en-us%20dark.svg" /></a>
+    <a href="https://github.com/ashpynov/AnyFSE/releases/latest"><img alt="Get it on GitHub" height="45"
+        src="https://raw.githubusercontent.com/rubenpgrady/get-it-on-github/refs/heads/main/get-it-on-github.png" /></a>
+</p>
 
-AnyFSE can be selected as Home application for full screen experience and will execute users favourite launchers like Playnite, Steam Big Picture mode, LaunchBox, etc. in full screen experience mode (Xbox mode).
+---
 
-Some other launchers potentially can be supported too with minor customizations
+AnyFSE lets you make your favorite launcher the Home App for Xbox Mode on modern Windows.
 
-## Kudos
+Select Playnite, Steam Big Picture, LaunchBox, and other supported launchers as Home App for the new Full Screen Experience.
+
+AnyFSE is a tiny, lightweight app that runs only at launch, keeping memory usage minimal and startup fast and seamless.
+
+## 🙏 Kudos
 
 - Way how to create home app was inspired by @driver1998 work [FullScreenExperienceShell](https://github.com/driver1998/FullScreenExperienceShell). Also thanks to discord user 'silicon' who show me that project.
 - Handling of ASUS Rog Ally buttons inspired by such projects like [Handheld Companion](https://github.com/Valkirie/HandheldCompanion) and [g-helper](https://github.com/seerge/g-helper).
 - Discord users 'Marecki' and 'TwoTracks' who helped me to design and test such features like Xbox Ally support and Steam buttons mapping.
 - All users submitted me Localization files.
 
-## Defender flagging
+## 🚀 Supported Launchers
 
-> [!WARNING]
->
-> **AnyFSE does not collect or share any information (personal or not) or send any telemetry.**
->
-> **But don't take my word for it.** If you have any doubts, don't run the prebuilt binaries. The source code is available for you to review, and you can [build it yourself](build.md).
+- [Playnite Fullscreen & Desktop](https://playnite.link)
+- [Steam Big Picture & Desktop](https://store.steampowered.com/about/)
+- [Heronite](https://heronite.app/)
+- [LaunchBox BigBox](https://www.launchbox-app.com/download)
+- [One Game Launcher](https://ogl.app/)
+- [Shift Game Launcher](https://apps.microsoft.com/detail/9PJW4XLWDJLR)
+- [RetroBat](https://www.retrobat.org/download/)
+- [Armoury Crate SE](https://armoury-crate.com/#download)
+- [Kodi](https://kodi.tv/)
+- [Razer Cortex](https://www.razer.com/cortex)
 
-## Features
+## ✨ Additional Features
 
-- Ability to select one of supported launchers:
-    - [Playnite Fullscreen](https://playnite.link)
-    - [Playnite Desktop](https://playnite.link)
-    - [Steam Big Picture & Desktop](https://store.steampowered.com/about/)
-    - [LaunchBox BigBox](https://www.launchbox-app.com/download)
-    - [One Game Launcher](https://ogl.app/)
-    - [Shift Game Launcher](https://apps.microsoft.com/detail/9PJW4XLWDJLR)
-    - [RetroBat](https://www.retrobat.org/download/)
-    - [Armoury Crate SE](https://armoury-crate.com/#download)
-    - [Kodi](https://kodi.tv/)
-    - [Razer Cortex](https://www.razer.com/cortex)
 - Ability to use a custom executable or other installed native Gaming Home application.
 - Option to run the selected launcher as administrator.
-- Maximized performance during minimal runtime memory and perfomance footprint due to C++ sorce code.
 - Ability to navigate to download pages of supported launchers.
 - User defined video splash during launchers start.
 - Custom startup applications in Fullscreen Experience mode, with an option to run each application as administrator.
@@ -48,7 +63,7 @@ Some other launchers potentially can be supported too with minor customizations
 - ASUS ROG Ally buttons "ArmouryCrate", "Command Center", and "Library" re-mapping including "Mode+" combos.
 - Gamepad friendly navigation in application Settings dialog
 
-## Supported languages
+## 🌐 Supported languages
 
 The settings interface supports the following languages:
 
@@ -61,7 +76,7 @@ The settings interface supports the following languages:
 
 Use the language button in Settings to select your preferred language.
 
-## How it is works
+## 👷 How it is works
 
 If AnyFSE is selected as home application:
 
@@ -75,7 +90,7 @@ Same for cases when AnyFSE executed from gamebar.
 
 In case if ASUS ROG Ally buttons remaping is configured it will start second instance as background app that listen such buttons and execute handlers on keypress.
 
-## ASUS ROG Ally buttons
+## 🎮 ASUS ROG Ally buttons
 
 On ASUS ROG Ally devices AnyFSE can redefine the dedicated system buttons:
 
@@ -90,7 +105,7 @@ For this purpose AnyFSE includes the `AnyFSE ACSE Filter Injector` service. The 
 
 This component is not in the critical path for normal input, launcher startup, or Full Screen Experience operation. It is enabled only when ASUS ROG Ally button remapping is enabled, and it is designed to make the smallest practical change: suppress the conflicting ASUS button events while allowing the rest of the system and device input stack to continue normally.
 
-### ACSE Filter and antivirus detection
+### 💉 ACSE Filter and antivirus detection
 
 - ACSE Filter prevents ASUS Optimization from handling selected ROG Ally buttons when AnyFSE remaps them. It monitors `AsusOptimization.exe` and injects `AnyFSE.ACSEFilterHook.dll` into that process.
 
@@ -105,60 +120,28 @@ This component is not in the critical path for normal input, launcher startup, o
 - In the ACSE Filter source, there is no networking, downloading, credential access, keylogging, file encryption, Defender disabling, or arbitrary payload execution. The DLL path is fixed to AnyFSE.ACSEFilterHook.dll beside the injector executable.
 
 
-## Install, Configure and Uninstall
+## 📃Install and Configure
 
 > [!NOTE]
 > AnyFSE is not implement enabling FSE mode support in windows. It is require either supported Handheld device like ASUS ROG Ally or enabling this mode on other devices using "Enabler" tool e.g. [XboxFullscreenExperienceTool](https://github.com/8bit2qubit/XboxFullscreenExperienceTool).
 
-### How to install
+### 📥 How to install
 
-Launch `AnyFSE.Installer.<version>.exe`, wait for it to finish, then configure AnyFSE from the Start menu entry.
+* Download [latest version](https://github.com/ashpynov/AnyFSE/releases/latest)
 
-For installation or update without installer dialogs, run `AnyFSE.Installer.<version>.exe /s`. This enables Gaming Handheld mode if needed and skips
-the license and configuration pages. `/s` takes precedence over `/autoupdate`; arguments are case-insensitive. The exit code is `0` on success
-and `1` on failure. Errors are recorded in the installer log. Administrator rights are required; Windows may still display a UAC prompt.
+* Launch `AnyFSE.Installer.<version>.exe`, wait for it to finish
 
-Your launcher should be installed additionally.
+* Open start menu, find AnyFSE and run it you will see aplenty of options to configure.
 
-Please note: that AnyFSE work only when it is selected as home application in Settings->Gaming->Full screen experience.
+* Your launcher should be installed additionally. List of supported launchers is in dropdown list.
 
+* After configuration Enter to XBOX Mode via Win+Tab -> XBox Mode and start you launcher in fullscreen expirience.
 
-### How to launch and configure
+### 🛠️ How to re-configure
 
 In start menu find AnyFSE application. Press right mouse key and choose 'Configure' task.
 
-### Cleanup if uninstall was broken
-
-If uninstall failed or left files behind, clean up the remaining pieces manually.
-Run these commands from an elevated Command Prompt.
-
-Remove the identity package:
-
-```cmd
-powershell -Command "Get-AppxPackage *AnyFSE* | Remove-AppxPackage"
-```
-
-Remove the ACSE Filter injector service:
-
-```cmd
-sc stop ACSEFilterInjector
-sc delete ACSEFilterInjector
-```
-
-Delete the installation folder:
-
-```cmd
-rmdir /s /q "%ProgramFiles%\AnyFSE"
-```
-
-Remove the uninstall registration from the registry:
-
-```cmd
-reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\AnyFSE" /f
-```
-
-
-## Splash Videos
+## 🎞️ Splash Videos
 AnyFSE may show shuffled video as splash during your launcher is loading.
 
 To do this, Create folder 'splash' in data folder (c:\ProgramData\AnyFSE) and put there you favourite mp4 or webm videos. Files will be shuffled each time splash screen is shown.
