@@ -38,7 +38,8 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t TaskSchedulerRoot[] = L"\\";
     inline constexpr wchar_t AnyFseTaskGroupSid[] = L"S-1-5-32-544";
     inline constexpr wchar_t AnyFseTaskSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;BU)";
-    inline constexpr wchar_t InstallerExe[] = L"AnyFSE.Installer.exe";
+    inline constexpr wchar_t InstallerExePrefix[] = L"AnyFSE.Installer.";
+    inline constexpr wchar_t InstallerExeSuffix[] = L".exe";
     inline constexpr wchar_t UninstallerExe[] = L"unins000.exe";
     inline constexpr wchar_t UninstallerUpdateArguments[] = L"/s /u /v1";
     inline constexpr wchar_t InjectorExe[] = L"AnyFSE.ACSEFilterInjector.exe";

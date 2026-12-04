@@ -24,8 +24,8 @@ A clear and concise description of what you expected to happen.
 If applicable, add screenshots to help explain your problem.
 
 **Setup (please complete the following information):**
- - Windows version: [e.g. 25H2 build 26220.7653 (use winver.exe tool, if you are using insider build specify it] 
- - Hardware type: [e.g. RogAlly, MSI Claw, PC, Laptop] 
+ - Windows version: [e.g. 25H2 build 26220.7653 (use winver.exe tool, if you are using insider build specify it])
+ - Hardware type: [e.g. RogAlly, MSI Claw, PC, Laptop]
  - Version [e.g. 0.90.7.10]
 
 **Additional context**

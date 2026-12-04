@@ -6,8 +6,8 @@
                 "executable": "cmd.exe",
                 "args": [
                     "/C",
-                    // The path to VsDevCmd.bat depends on the version of Visual Studio you have installed.
-                    "\"C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\Common7\\Tools\\VsDevCmd.bat\"",
+                    // Locate Visual Studio 2022 on both local machines and GitHub-hosted runners.
+                    "\"${workspaceFolder}\\scripts\\Enter-VsDevEnvironment.cmd\"",
                     "&&"
                 ]
             }
@@ -22,7 +22,7 @@
                 "AnyFSE.sln",
                 "-property:Configuration=Release",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
+                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
             ],
             "problemMatcher": [
                 "$msCompile"

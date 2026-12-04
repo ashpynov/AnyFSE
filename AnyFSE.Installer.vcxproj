@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project InitialTargets="BeforeBuild"
-    DefaultTargets="BuildSigned" ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    DefaultTargets="Build" ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
       <Configuration>Debug</Configuration>
@@ -20,10 +20,6 @@
     <AssemblyDescription>AnyFSE Installer</AssemblyDescription>
     <WindowsSdkToolsPath>$(WindowsSdkDir)bin\$(WindowsTargetPlatformVersion)\x64</WindowsSdkToolsPath>
     <MakePriExe>$(WindowsSdkToolsPath)\MakePri.exe</MakePriExe>
-    <SignToolExe>$(WindowsSdkToolsPath)\signtool.exe</SignToolExe>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(VCTargetsPath)'==''" >
-    <VCTargetsPath>C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Microsoft\VC\v170\</VCTargetsPath>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <Import Project="AnyFSE.Version.props" />
@@ -51,12 +47,7 @@
     <PayloadDir>$(MSBuildProjectDirectory)\build\$(Configuration)\staging</PayloadDir>
     <IntDir>$(SolutionDir)build\objs\$(ProjectName)\$(Configuration)\$(Platform)\</IntDir>
     <TargetName>AnyFSE.Installer</TargetName>
-    <OutExe>$(OutDir)$(TargetName).exe</OutExe>
-  </PropertyGroup>
-
-
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)|$(Offline)'=='Release|x64|Offline'">
-  <TargetName>AnyFSE.Installer.Offline.$(AssemblyVersion)-$(BinaryVersionRevision)</TargetName>
+    <TargetName Condition="'$(Configuration)'=='Release'">AnyFSE.Installer.$(AssemblyVersion)</TargetName>
     <OutExe>$(OutDir)$(TargetName).exe</OutExe>
   </PropertyGroup>
 
@@ -68,7 +59,7 @@
       <PreprocessorDefinitions>
         _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;_DEBUG;WIN32;_WINDOWS;UNICODE;_UNICODE;
         VER_VERSION_STR="$(AssemblyVersion)";
-        VER_DISPLAY_VERSION_STR="$(AssemblyVersion).$(BinaryVersionRevision)";
+        VER_DISPLAY_VERSION_STR="$(AssemblyVersion)";
         VER_PRODUCT_NAME="$(AssemblyProduct)";
         VER_COMPANY_NAME="$(AssemblyCompany)";
         MINIZ_NO_DEFLATE_APIS;MINIZ_NO_ZLIB_APIS;
@@ -97,7 +88,7 @@
       <PreprocessorDefinitions>
         _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;NDEBUG;WIN32;_WINDOWS;UNICODE;_UNICODE;
         VER_VERSION_STR="$(AssemblyVersion)";
-        VER_DISPLAY_VERSION_STR="$(AssemblyVersion).$(BinaryVersionRevision)";
+        VER_DISPLAY_VERSION_STR="$(AssemblyVersion)";
         VER_PRODUCT_NAME="$(AssemblyProduct)";
         VER_COMPANY_NAME="$(AssemblyCompany)";
         MINIZ_NO_DEFLATE_APIS;MINIZ_NO_ZLIB_APIS;
@@ -120,7 +111,7 @@
     <ClCompile>
       <PreprocessorDefinitions>
         OFFLINE_INSTALLER;
-        APP_VERSION="$(AssemblyVersion)-$(BinaryVersionRevision)";
+        APP_VERSION="$(AssemblyVersion)";
         %(PreprocessorDefinitions)
       </PreprocessorDefinitions>
     </ClCompile>
@@ -198,7 +189,6 @@
     </ProjectReference>
     <ProjectReference Include="AnyFSE.Uninstaller.vcxproj">
       <Project>{A7343A8C-B93E-48BF-8036-42A11028468F}</Project>
-      <Targets>BuildSigned</Targets>
     </ProjectReference>
   </ItemGroup>
 
@@ -212,7 +202,7 @@
       <RegistrationFiles Include="$(MSBuildProjectDirectory)\AppxManifest.xml;$(MSBuildProjectDirectory)\AppxManifest.template;$(MSBuildProjectDirectory)\CustomCapability.SCCD" />
       <PayloadAssets Include="$(MSBuildProjectDirectory)\Assets\*" />
       <PayloadLocalization Include="$(MSBuildProjectDirectory)\localization\*.json" />
-      <ApplicationDumpFiles Include="$(OutDir)AnyFSE*.pdb" Exclude="$(OutDir)AnyFSE*-*.pdb" />
+      <ApplicationDumpFiles Include="$(OutDir)AnyFSE*.pdb" Exclude="$(OutDir)AnyFSE.Installer*.pdb" />
     </ItemGroup>
     <Error Condition="!Exists('%(ApplicationFiles.Identity)')" Text="Required installer file is missing: %(ApplicationFiles.Identity)" />
     <Error Condition="'@(PayloadLocalization)' == ''" Text="No source localization files were found." />
@@ -230,40 +220,12 @@
     <Exec Command="&quot;$(MakePriExe)&quot; createconfig /cf &quot;$(IntDir)priconfig.xml&quot; /dq en-US /o" />
     <Exec Command="&quot;$(MakePriExe)&quot; new /pr &quot;$(PayloadDir)&quot; /cf &quot;$(IntDir)priconfig.xml&quot; /of &quot;$(PayloadDir)\resources.pri&quot; /o" />
     <ZipDirectory SourceDirectory="$(PayloadDir)" DestinationFile="$(PayloadZip)" Overwrite="true" />
-    <Exec Command="tar -a -cf &quot;$(AssemblyProduct).$(AssemblyVersion)-$(BinaryVersionRevision).pdb.zip&quot; $(PDBFiles)" WorkingDirectory="$(OutDir)" />
+    <Exec Command="tar -a -cf &quot;$(AssemblyProduct).$(AssemblyVersion).pdb.zip&quot; $(PDBFiles)" WorkingDirectory="$(OutDir)" />
   </Target>
 
   <Target Name="CleanInstallerStaging" AfterTargets="Build">
     <RemoveDir Directories="$(PayloadDir)" />
   </Target>
-
-    <!-- Target: Get certificate thumbprint by name -->
-    <Target Name="GetCertificateThumbprint">
-        <Message Text="Finding binary signing certificate: CN=$(BinarySigningCN)" Importance="high" />
-
-        <Exec Command="powershell -NoProfile -Command &quot;try { $cert = Get-ChildItem -Path 'Cert:\CurrentUser\My' -CodeSigningCert -ErrorAction Stop | Where-Object { $_.Subject -eq 'CN=$(BinarySigningCN)' -and $_.HasPrivateKey -and $_.NotBefore -le (Get-Date) -and $_.NotAfter -gt (Get-Date) } | Sort-Object NotAfter -Descending | Select-Object -First 1; if (-not $cert) { throw 'Valid code-signing certificate with private key not found: CN=$(BinarySigningCN)' }; $cert.Thumbprint } catch { Write-Error $_.Exception.Message; exit 1 }&quot;" ContinueOnError="false" ConsoleToMSBuild="true">
-            <Output TaskParameter="ConsoleOutput" PropertyName="CertificateThumbprint" />
-        </Exec>
-
-        <Message Text="Found certificate thumbprint: $(CertificateThumbprint)" Importance="high" />
-    </Target>
-
-    <!-- Target: Sign the EXE -->
-    <Target Name="BuildSigned" DependsOnTargets="Build;GetCertificateThumbprint">
-        <Message Text="Signing EXE with certificate: $(CertificateThumbprint)" Importance="high" />
-
-        <!-- Run SignTool with the found certificate thumbprint -->
-        <Exec Command="&quot;$(SignToolExe)&quot; sign /sha1 &quot;$(CertificateThumbprint)&quot; /fd SHA256 /a &quot;$(OutExe)&quot;" WorkingDirectory="$(MSBuildProjectDirectory)" />
-
-        <Message Text="EXE signed successfully: $(OutExe)" Importance="high" />
-        <PropertyGroup>
-            <NewVersionRevision>$([MSBuild]::Add($(VersionRevision), 1))</NewVersionRevision>
-        </PropertyGroup>
-        <XmlPoke
-            XmlInputPath="$(MSBuildProjectDirectory)/AnyFSE.Version.props"
-            Query="/*/*/*[local-name()='VersionRevision']"
-            Value="$(NewVersionRevision)" />
-    </Target>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

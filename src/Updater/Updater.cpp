@@ -268,21 +268,27 @@ namespace AnyFSE::Updater
     {
         if (!release.contains("assets") || !release["assets"].is_array())
             return {};
-        std::string downloadUrl;
-        for (auto &a : release["assets"])
+        std::string version = release.value("tag_name", "");
+        if (!version.empty() && (version.front() == 'v' || version.front() == 'V'))
+            version.erase(0, 1);
+        if (version.empty())
+            return {};
+
+        const std::string installerName = Unicode::to_string(App::Constants::InstallerExePrefix) + version
+            + Unicode::to_string(App::Constants::InstallerExeSuffix);
+        for (const json &asset : release["assets"])
         {
-            std::string name = a.value("name", "");
-            std::string url = a.value("browser_download_url", "");
+            const std::string name = asset.value("name", "");
+            const std::string url = asset.value("browser_download_url", "");
             if (name.empty() || url.empty())
                 continue;
-            // Prefer exact installer filename AnyFSE.Installer.exe
-            if (!_stricmp(name.c_str(), Unicode::to_string(App::Constants::InstallerExe).c_str()))
+            if (!_stricmp(name.c_str(), installerName.c_str()))
             {
                 log.Debug("Installer at %s", url.c_str());
                 return url;
             }
         }
-        return downloadUrl;
+        return {};
     }
 
 
@@ -434,35 +440,13 @@ namespace AnyFSE::Updater
 
         // Query release by tag
         std::string resp = WinHttpGet(GetRelease(tag, alt), alt);
-        auto j = json::parse(resp);
-
-        // find suitable asset
-        std::string downloadUrl;
-        std::string assetName;
-        if (j.contains("assets") && j["assets"].is_array())
-        {
-            for (auto &a : j["assets"])
-            {
-                std::string name = a.value("name", "");
-                std::string url = a.value("browser_download_url", "");
-                if (name.empty() || url.empty())
-                    continue;
-                // prefer exact AnyFSE.Installer.exe
-                if (!_stricmp(name.c_str(), Unicode::to_string(App::Constants::InstallerExe).c_str()))
-                {
-                    downloadUrl = url;
-                    assetName = name;
-                    break;
-                }
-            }
-        }
+        const json release = json::parse(resp);
+        const std::string downloadUrl = PickAssetDownloadUrl(release);
 
         if (downloadUrl.empty())
             throw std::runtime_error("No downloadable asset found for tag");
 
 
-        // convert assetName to wstring
-        std::wstring wname = Tools::Unicode::to_wstring(assetName);
         std::wstring localPath = Tools::Paths::GetTempPath() + L"\\" + App::Constants::UpdaterTempExePrefix + tag + App::Constants::UpdaterTempExeSuffix;
 
         // download

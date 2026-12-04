@@ -1,0 +1,278 @@
+name: Build AnyFSE
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  build-binaries:
+    name: Build binaries (unsigned)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    outputs:
+      artifact-id: ${{ steps.binaries.outputs.artifact-id }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set build version from tag
+        id: version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $version = ./scripts/Set-ReleaseVersion.ps1 -Tag $env:RELEASE_TAG
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build Release binaries
+        shell: pwsh
+        run: ./scripts/Invoke-BuildTask.ps1 -Label 'Build AnyFSE Release'
+      - name: Upload unsigned binaries
+        id: binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-binaries
+          if-no-files-found: error
+          path: |
+            build/Release/AnyFSE.exe
+            build/Release/AnyFSE.Settings.dll
+            build/Release/AnyFSE.ACSEFilterHook.dll
+            build/Release/AnyFSE.ACSEFilterInjector.exe
+            build/Release/unins000.exe
+      - name: Upload debug symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: binary-symbols
+          if-no-files-found: error
+          path: build/Release/*.pdb
+
+  sign-binaries:
+    name: Sign binaries (SignPath)
+    needs: build-binaries
+    # Release signing is opt-in while the build pipeline is being debugged.
+    if: vars.SIGNPATH_ENABLED == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign binaries
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_BINARIES_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ needs.build-binaries.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-binaries
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-binaries
+          if-no-files-found: error
+          path: signed-binaries/*
+
+  build-installer:
+    name: Build installer
+    needs: [build-binaries, sign-binaries]
+    if: >-
+      !cancelled() && needs.build-binaries.result == 'success' &&
+      (needs.sign-binaries.result == 'success' || needs.sign-binaries.result == 'skipped')
+    runs-on: windows-2022
+    timeout-minutes: 30
+    outputs:
+      artifact-id: ${{ steps.installer.outputs.artifact-id }}
+      version: ${{ needs.build-binaries.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set installer version from tag
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: ./scripts/Set-ReleaseVersion.ps1 -Tag $env:RELEASE_TAG
+      - name: Download prepared binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.sign-binaries.result == 'success' && 'signed-binaries' || 'unsigned-binaries' }}
+          path: build/Release
+      - name: Download debug symbols
+        uses: actions/download-artifact@v8
+        with:
+          name: binary-symbols
+          path: build/Release
+      - name: Build installer
+        shell: pwsh
+        env:
+          BuildProjectReferences: 'false'
+        run: ./scripts/Invoke-BuildTask.ps1 -Label 'Build AnyFSE.Installer'
+      - name: Upload unsigned installer
+        id: installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installer
+          if-no-files-found: error
+          path: build/Release/AnyFSE.Installer.*.exe
+      - name: Upload payload and symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-archives
+          if-no-files-found: error
+          path: build/Release/*.zip
+
+  sign-installer:
+    name: Sign installer (SignPath)
+    needs: [build-installer, sign-binaries]
+    if: >-
+      !cancelled() && needs.build-installer.result == 'success' &&
+      needs.sign-binaries.result == 'success'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign installer
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ needs.build-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-installer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-installer
+          if-no-files-found: error
+          path: signed-installer/*.exe
+
+  scan-installer:
+    name: Scan installer (VirusTotal)
+    needs: [build-installer, sign-installer]
+    if: >-
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.build-installer.result == 'success' &&
+      (needs.sign-installer.result == 'success' || needs.sign-installer.result == 'skipped')
+    runs-on: windows-2022
+    timeout-minutes: 30
+    outputs:
+      report-url: ${{ steps.scan.outputs.report-url }}
+      sha256: ${{ steps.scan.outputs.sha256 }}
+      installer-artifact: ${{ needs.sign-installer.result == 'success' && 'signed-installer' || 'unsigned-installer' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.sign-installer.result == 'success' && 'signed-installer' || 'unsigned-installer' }}
+          path: release-assets
+      - name: Upload to VirusTotal and wait for analysis
+        id: scan
+        shell: pwsh
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          RELEASE_VERSION: ${{ needs.build-installer.outputs.version }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          ./scripts/Test-VirusTotal.ps1 -FilePath "release-assets/AnyFSE.Installer.$version.exe" -ResultPath build/virustotal-result.json
+          $result = Get-Content build/virustotal-result.json -Raw | ConvertFrom-Json
+          "report-url=$($result.reportUrl)" >> $env:GITHUB_OUTPUT
+          "sha256=$($result.sha256)" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v7
+        with:
+          name: virustotal-result
+          if-no-files-found: error
+          path: build/virustotal-result.json
+
+  publish-release:
+    name: Publish GitHub pre-release
+    needs: [build-installer, scan-installer]
+    if: >-
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.build-installer.result == 'success' &&
+      needs.scan-installer.result == 'success'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Export release notes with download and VirusTotal badges
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
+          VIRUSTOTAL_REPORT_URL: ${{ needs.scan-installer.outputs.report-url }}
+        run: >-
+          ./scripts/Export-ReleaseNotes.ps1 -Tag $env:RELEASE_TAG -OutputPath build/release-notes.md
+          -Repository $env:RELEASE_REPOSITORY -VirusTotalReportUrl $env:VIRUSTOTAL_REPORT_URL
+      - name: Download installer
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.scan-installer.outputs.installer-artifact }}
+          path: release-assets
+      - name: Download payload and symbols
+        uses: actions/download-artifact@v8
+        with:
+          name: installer-archives
+          path: release-assets
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ needs.build-installer.outputs.version }}
+          SCANNED_SHA256: ${{ needs.scan-installer.outputs.sha256 }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $assets = @(
+            "release-assets/AnyFSE.Installer.$version.exe"
+            "release-assets/AnyFSE.$version.pdb.zip"
+          )
+          foreach ($asset in $assets) {
+            if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Missing release asset: $asset" }
+          }
+          $installerHash = (Get-FileHash -LiteralPath $assets[0] -Algorithm SHA256).Hash
+          if ($installerHash -ine $env:SCANNED_SHA256) { throw 'Release installer differs from the file scanned by VirusTotal.' }
+          gh release create $env:RELEASE_TAG @assets --verify-tag --prerelease --latest=false --title "AnyFSE $version" --notes-file build/release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed with exit code $LASTEXITCODE." }
+
+  cleanup-artifacts:
+    name: Delete workflow artifacts
+    needs: [build-binaries, sign-binaries, build-installer, sign-installer, scan-installer, publish-release]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Delete all artifacts from this run
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          $artifactIds = @(gh api --paginate "repos/$env:GH_REPO/actions/runs/$env:RUN_ID/artifacts?per_page=100" --jq '.artifacts[].id')
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to list workflow artifacts.' }
+          $failedIds = @()
+          foreach ($artifactId in $artifactIds) {
+            gh api --method DELETE "repos/$env:GH_REPO/actions/artifacts/$artifactId"
+            if ($LASTEXITCODE -ne 0) {
+              $failedIds += $artifactId
+            } else {
+              Write-Host "Deleted workflow artifact $artifactId"
+            }
+          }
+          if ($failedIds.Count -gt 0) { throw "Failed to delete workflow artifacts: $($failedIds -join ', ')" }

@@ -3,24 +3,116 @@
 ## Prerequisites
 
 - Visual Studio 2022 with Desktop development with C++, MSVC toolset `v143`, and Windows SDK `10.0.26100.0`.
-- A valid code-signing certificate with a private key in `Cert:\CurrentUser\My` for the existing EXE/DLL signing targets.
 - Use `.vscode/tasks.json` as the source of truth for build commands, Visual Studio developer environment setup, configuration, and dependencies.
 
-## Binary signing
+## Local builds and signing
 
-EXE/DLL signing uses the exact subject `CN=$(BinarySigningCN)` (currently `CN=Artem Shpynov`), Code Signing usage, a private key, and a current validity period. If several certificates qualify, the certificate with the latest expiry is selected.
+Local builds produce unsigned binaries and installers. No certificate, private key, or SignPath account is required.
+Build commands and the Visual Studio environment are defined in `.vscode/tasks.json`. The environment wrapper uses
+Visual Studio Installer's `vswhere.exe` to locate Visual Studio 2022 with the C++ toolset, supporting both Community
+on developer machines and Enterprise on GitHub-hosted runners.
 
-There is no APPX/MSIX archive to build or sign, and no package certificate to export, copy, or install. The manifest Publisher defines the application identity independently of `BinarySigningCN`.
-
-For local testing, create a binary-signing certificate as the build user:
+From PowerShell 7, run a configured task with:
 
 ```powershell
-New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Artem Shpynov' `
-    -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 4096 `
-    -HashAlgorithm SHA256 -KeyUsage DigitalSignature -NotAfter (Get-Date).AddYears(1)
+.\scripts\Invoke-BuildTask.ps1 -Label 'Build AnyFSE Release'
+.\scripts\Invoke-BuildTask.ps1 -Label 'Build AnyFSE.Installer'
 ```
 
-Keep private keys and any exported PFX files private. The installer does not import the binary-signing certificate.
+The runner reads the current tasks file, executes dependencies in order, and uses the configured Windows shell.
+The installer task builds its runtime dependencies automatically for local builds. CI runs the same task after building
+and optionally signing the components, with `BuildProjectReferences=false` in that step's environment.
+
+## GitHub Actions
+
+`.github/workflows/build.yml` runs only when a version tag such as `v0.90.26` is pushed, using `windows-2022`.
+Branch pushes, pull requests, and manual dispatch do not start this workflow.
+
+1. `build-binaries`: build all five Release payload binaries, including `unins000.exe`, and upload binaries and symbols.
+2. `sign-binaries`: optional, separate SignPath request for the five binaries.
+3. `build-installer`: download the prepared binaries and symbols, then create the payload and offline installer without rebuilding
+   referenced projects.
+4. `sign-installer`: optional, separate SignPath request for the resulting offline installer.
+5. `scan-installer`: upload the release installer to VirusTotal and wait for a passing analysis.
+6. `publish-release`: publish the scanned installer as a pre-release with notes from `RELEASE.md` and badges.
+7. `cleanup-artifacts`: delete all Actions artifacts from the current run after all preceding jobs finish, whether they succeed,
+   fail, or are skipped. Published release assets are preserved.
+
+**SignPath is disabled by default for build debugging.** No SignPath secrets or variables are needed for unsigned builds.
+Signing is enabled only when the Actions variable `SIGNPATH_ENABLED` is `true`.
+A failed signing job fails the pipeline; it does not fall back to unsigned binaries.
+
+The workflow uses these temporary Actions artifacts, which are deleted at the end of the run:
+
+- `unsigned-binaries`: the five binaries before any signing.
+- `binary-symbols`: runtime PDB files.
+- `unsigned-installer`: offline installer before its own signing; its payload is signed when binary signing was enabled.
+- `installer-archives`: payload ZIP and compressed symbols; the ZIP contains signed binaries when signing was enabled.
+- `signed-binaries` and `signed-installer`: present only when signing was explicitly enabled and completed successfully.
+
+Pushing a tag `v<version>` creates build artifacts and publishes a GitHub
+pre-release after VirusTotal scanning succeeds. While signing is disabled, the unsigned installer is scanned and published
+without an Authenticode signature check. CI replaces the checkout's `AssemblyVersion` with the version from the pushed tag;
+it does not commit that change back to the repository.
+
+### Release notes and publication
+
+Keep the current release description in the root `RELEASE.md`. The entire file is used as the release notes, without searching
+for version sections or comparing its contents with the Git tag.
+
+Leave `AssemblyVersion` in `AnyFSE.Version.props` set to `0.0.0`. To release, update `RELEASE.md`, commit the changes,
+and push a version tag such as `v0.90.27`. Before compiling the components and installer, CI sets `AssemblyVersion` in each
+build checkout to `0.90.27`. The same version is passed to the scanning and publication jobs for filenames and release titles.
+
+The `publish-release` job uses those notes as the GitHub Release description and attaches `AnyFSE.Installer.<version>.exe`
+and `AnyFSE.<version>.pdb.zip`. The application ZIP is embedded in the installer and is not attached separately.
+Existing releases are not overwritten. Publication runs only for pushed
+version tags after VirusTotal scanning succeeds; ordinary branch pushes do not publish. Releases are marked as pre-releases
+and do not replace the latest stable release. Signing is optional while the pipeline is being debugged. If signing is enabled,
+the signed installer is scanned and published; a signing failure stops publication.
+
+Release descriptions start with two left-aligned badges on one line: a versioned installer download badge and a green
+`VirusTotal | Passed` badge linking to the installer's SHA-256 report. After a blank line, `📦 Download:` provides a direct
+link to the installer. The download badge shows the versioned EXE's download count. The release notes follow without an extra heading.
+
+Set the Actions secret `VIRUSTOTAL_API_KEY` before enabling publication. The scan waits up to 20 minutes for a completed
+analysis and rejects malicious or suspicious detections, empty engine results, API failures, and timeouts. Its JSON result is
+saved as the `virustotal-result` artifact. Publication verifies that the installer SHA-256 matches that result. `Passed` describes
+the completed analysis at publication time; follow the report link to see any later changes.
+
+The final cleanup removes temporary Actions artifacts even when the build, scan, or publication fails. Download published
+installers and symbols from the pre-release's Assets section; cleanup does not delete release attachments or workflow logs.
+
+### Enable SignPath later
+
+Apply to [SignPath Foundation](https://signpath.org/) and configure a project linked to the GitHub repository using
+[SignPath's GitHub integration](https://docs.signpath.io/trusted-build-systems/github). Foundation approval and account setup
+must be completed separately; these repository files do not provision the service.
+
+Create two artifact configurations using `.github/signpath/binaries.xml` and `.github/signpath/installer.xml`.
+Both use a ZIP root because GitHub's artifact upload wraps the selected files in a ZIP. The first signs all five payload
+PE files; the second signs only the outer installer EXE. The installer embeds the ZIP produced after binary signing.
+
+Configure this repository's Actions settings:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `SIGNPATH_ENABLED` | Set to `true` to enable signing for pushed version tags; leave unset while debugging |
+| Secret | `VIRUSTOTAL_API_KEY` | VirusTotal API v3 key for release installer scanning |
+| Secret | `SIGNPATH_API_TOKEN` | SignPath token with permission to submit signing requests |
+| Variable | `SIGNPATH_ORGANIZATION_ID` | Organization ID |
+| Variable | `SIGNPATH_PROJECT_SLUG` | Project slug |
+| Variable | `SIGNPATH_SIGNING_POLICY_SLUG` | Signing policy slug |
+| Variable | `SIGNPATH_BINARIES_CONFIGURATION_SLUG` | Slug of the binaries artifact configuration |
+| Variable | `SIGNPATH_INSTALLER_CONFIGURATION_SLUG` | Slug of the installer artifact configuration |
+
+Restrict the SignPath policy to the intended repository, workflow, and release tags. Configure its certificate and approval
+rules in SignPath. To publish signed releases, set `SIGNPATH_ENABLED=true`, configure `VIRUSTOTAL_API_KEY`,
+and push a matching version tag. Each signing job waits up to
+one hour for SignPath completion before uploading the signed outputs.
+
+There is no APPX/MSIX archive to build or sign. The manifest Publisher defines the application identity independently of
+Authenticode signing; do not change that identity when enabling SignPath.
 
 ## Application identity
 
@@ -30,7 +122,7 @@ Keep `Identity Name`, `Identity Publisher`, and `Application Id` stable for upgr
 
 The executable does not embed a fixed `msix` identity: the same binary is used by the base package and per-user HomeApp packages with different names. Package activation selects the identity; direct EXE launches do not automatically acquire it.
 
-For a fork, update `AssemblyCompany`, `AssemblyCopyright`, and `BinarySigningCN` in `AnyFSE.Version.props`. Update the manifest display strings separately. Also review release URLs and updater settings.
+For a fork, update `AssemblyCompany` and `AssemblyCopyright` in `AnyFSE.Version.props`. Update the manifest display strings separately. Also review release URLs and updater settings.
 
 After registration, inspect the actual identity with:
 
@@ -41,15 +133,24 @@ Get-AppxPackage -Name 'ArtemShpynov.AnyFSE' |
 
 ## Build the installer
 
-Run `Build AnyFSE.Installer Offline` from `.vscode/tasks.json`. Project references in `AnyFSE.Installer.vcxproj` build the runtime binaries and signed uninstaller before creating the payload; the tasks do not orchestrate these dependencies. Use `Build AnyFSE.Installer Release` for the online installer, or `Build AnyFSE.Installer Debug` for Debug.
+Run `Build AnyFSE.Installer` from `.vscode/tasks.json` for the Release offline installer, or `Build AnyFSE.Installer Debug` for Debug.
+Project references build the unsigned runtime binaries and uninstaller before creating the payload. CI uses the same Release
+task after downloading the components and symbols from earlier jobs. It sets `BuildProjectReferences=false` for the installer
+step to package those outputs without recompiling them. There is no separate installer build task for CI.
 
 Expected outputs under `build\Release`:
 
 - `AnyFSE.<version>.zip`
-- `AnyFSE.<version>-<revision>.pdb.zip`
-- `AnyFSE.Installer.Offline.<version>-<revision>.exe`
+- `AnyFSE.<version>.pdb.zip`
+- `AnyFSE.Installer.<version>.exe`
 
-`AssemblyVersion` and `VersionRevision` in `AnyFSE.Version.props` determine binary and installer versions. After successfully building and signing the installer, `VersionRevision` is incremented for the next build. Both installer variants write `DisplayVersion` using the revision read at the start of the build.
+`AssemblyVersion` in `AnyFSE.Version.props` defaults to `0.0.0` for local builds. CI replaces it with the version from the tag
+before building. This determines binary and installer versions and output filenames. Windows numeric file and product versions
+use a fixed trailing zero (for example, `0.90.27.0`); displayed versions use `0.90.27`.
+
+Release installers are named `AnyFSE.Installer.<version>.exe`, including the installer with an embedded payload. Debug keeps
+`AnyFSE.Installer.exe` for the existing debugger launch configuration. The updater selects the installer whose filename matches
+the release tag's version, stripping its leading `v` (for example, `v0.90.26` selects `AnyFSE.Installer.0.90.26.exe`).
 
 ## Installer payload and registration
 
@@ -86,14 +187,14 @@ $env:VIRUSTOTAL_API_KEY = '<your API key>'
 code .
 ```
 
-Run the `Check AnyFSE.Installer Offline with VirusTotal` task. It builds the offline installer, uploads the newest matching file from
+Run the `Build AnyFSE.Installer and check with VirusTotal` task. It builds the offline installer, uploads the newest matching file from
 `build\Release`, waits for the analysis, and fails if any engine reports it as `malicious` or `suspicious`.
 
 The task uses the public VirusTotal file-upload API. Uploaded files may be shared with VirusTotal partners; do not use it for confidential builds.
 The free public API is rate-limited, so the scan can take several minutes. The script also accepts an explicit file when run manually:
 
 ```powershell
-.\scripts\Test-VirusTotal.ps1 -FilePath .\build\Release\AnyFSE.Installer.Offline.0.90.18-56.exe
+.\scripts\Test-VirusTotal.ps1 -FilePath .\build\Release\AnyFSE.Installer.0.90.26.exe
 ```
 
 ## Disable update checks

@@ -20,7 +20,6 @@ Some other launchers potentially can be supported too with minor customizations
 ## Defender flagging
 
 > [!WARNING]
-> Microsoft Defender may occasionally flag AnyFSE with a `Trojan.Wacatac!ml` detection. I believe these are false positives caused by behavior considered suspicious, such as the process enumeration during launcher start and DLL injection used for ASUS button remapping. See [ACSE Filter and antivirus detection](#acse-filter-and-antivirus-detection) for details.
 >
 > **AnyFSE does not collect or share any information (personal or not) or send any telemetry.**
 >
@@ -105,13 +104,6 @@ This component is not in the critical path for normal input, launcher startup, o
 
 - In the ACSE Filter source, there is no networking, downloading, credential access, keylogging, file encryption, Defender disabling, or arbitrary payload execution. The DLL path is fixed to AnyFSE.ACSEFilterHook.dll beside the injector executable.
 
-The AnyFSE installer registers the application as a Home Application:
-
-- It extracts its bundled archive to Program Files.
-- It temporarily enables Developer Mode for the `Microsoft.appCategory.gamingHome` custom capability.
-- It registers `Program Files\AnyFSE\AppxManifest.xml` directly through Windows `PackageManager`; the EXE and resources remain in that folder.
-- It restores the previous Developer Mode setting afterwards.
-
 
 ## Install, Configure and Uninstall
 
@@ -120,9 +112,9 @@ The AnyFSE installer registers the application as a Home Application:
 
 ### How to install
 
-Launch `AnyFSE.Installer.exe`, wait for it to finish, then configure AnyFSE from the Start menu entry.
+Launch `AnyFSE.Installer.<version>.exe`, wait for it to finish, then configure AnyFSE from the Start menu entry.
 
-For installation or update without installer dialogs, run `AnyFSE.Installer.exe /s`. This enables Gaming Handheld mode if needed and skips
+For installation or update without installer dialogs, run `AnyFSE.Installer.<version>.exe /s`. This enables Gaming Handheld mode if needed and skips
 the license and configuration pages. `/s` takes precedence over `/autoupdate`; arguments are case-insensitive. The exit code is `0` on success
 and `1` on failure. Errors are recorded in the installer log. Administrator rights are required; Windows may still display a UAC prompt.
 

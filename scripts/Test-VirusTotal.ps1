@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string] $FilePath
+    [string] $FilePath,
+    [string] $ResultPath
 )
 
 Set-StrictMode -Version Latest
@@ -28,7 +29,7 @@ if ([string]::IsNullOrWhiteSpace($apiKey)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($FilePath)) {
-    $installer = Get-ChildItem (Join-Path $repositoryRoot 'build\Release') -Filter 'AnyFSE.Installer.Offline.*.exe' -File |
+    $installer = Get-ChildItem (Join-Path $repositoryRoot 'build\Release') -Filter 'AnyFSE.Installer.*.exe' -File |
         Sort-Object LastWriteTimeUtc -Descending |
         Select-Object -First 1
 }
@@ -40,7 +41,7 @@ else {
 }
 
 if ($null -eq $installer) {
-    throw "Offline installer was not found in 'build\Release'."
+    throw "Installer was not found in 'build\Release'."
 }
 
 $sha256 = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -70,6 +71,7 @@ try {
     }
 
     $analysisId = [Uri]::EscapeDataString($upload.data.id)
+    if ([string]::IsNullOrWhiteSpace($analysisId)) { throw 'VirusTotal did not return an analysis ID.' }
     $deadline = [DateTime]::UtcNow.AddMinutes($timeoutMinutes)
 
     do {
@@ -98,6 +100,25 @@ try {
             Where-Object { $_.Value.category -in @('malicious', 'suspicious') } |
             ForEach-Object { Write-Host "$($_.Name): $($_.Value.category) - $($_.Value.result)" }
         throw "VirusTotal found $detections malicious or suspicious result(s)."
+    }
+
+    if (([int]$stats.harmless + [int]$stats.undetected) -le 0) {
+        throw 'VirusTotal returned no successful engine results.'
+    }
+    if ((Get-FileHash $installer.FullName -Algorithm SHA256).Hash -ine $sha256) {
+        throw 'Installer changed during the VirusTotal scan.'
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ResultPath)) {
+        $resultFile = [IO.Path]::GetFullPath($ResultPath)
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $resultFile))
+        $result = [ordered]@{
+            status = 'passed'
+            sha256 = $sha256
+            reportUrl = "https://www.virustotal.com/gui/file/$sha256"
+            analysisId = $upload.data.id
+            stats = $stats
+        }
+        [IO.File]::WriteAllText($resultFile, ($result | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
     }
 
     Write-Host 'VirusTotal check passed.'
