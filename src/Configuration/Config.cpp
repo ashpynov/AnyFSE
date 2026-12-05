@@ -144,7 +144,7 @@ namespace AnyFSE::Configuration
 
     bool Config::IsBackgroundEnabled()
     {
-        return HotkeysEnable || AllyHidEnable || AllyHidModeMouse || AllyControlModeHotkeys;
+        return Launcher.XboxModeChanged || HotkeysEnable || AllyHidEnable || AllyHidModeMouse || AllyControlModeHotkeys;
     }
 
     void Config::LoadExitFSEOnHomeExit()
