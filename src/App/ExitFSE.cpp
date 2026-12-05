@@ -72,7 +72,7 @@ namespace AnyFSE::App::ExitFSE
         log.Debug("Waiting Launcher To Exit");
 
         bool restarted = Launchers::WaitLauncherExit()
-            && Config::Launcher.OnRestating.HasSubscribe()
+            && Config::Launcher.OnRestating
             && App::GamingExperience::IsFullscreenMode()
             && Launchers::HasLauncherProcess();
 

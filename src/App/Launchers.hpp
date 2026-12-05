@@ -30,6 +30,7 @@ namespace AnyFSE::App::Launchers
 {
     void PlayniteOnBoot();
     void PlayniteOnStarted();
+    void GeForceBorderless();
 
     bool WaitLauncherExit();
 

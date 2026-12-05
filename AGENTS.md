@@ -27,6 +27,7 @@
   `namespace c = AnyFSE::App::Constants;` and access constants as `c::Name`.
 - Do not specify *W versions of API.
 - Prefer anonymous namespaces for private helpers and state instead of `static` linkage.
+- Place anonymous namespaces at the top of the file, inside the enclosing named namespace immediately after any static variables.
 - Reuse shared helpers instead of duplicating implementations such as HRESULT checks and COM initialization scopes.
 
 ## COM Code

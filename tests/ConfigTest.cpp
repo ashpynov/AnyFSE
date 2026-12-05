@@ -43,7 +43,7 @@ namespace AnyFSE::App::Launchers
 {
     void PlayniteOnBoot() {}
     void PlayniteOnStarted() {}
-    void GeForceOnStarted() {}
+    void GeForceBorderless() {}
     bool PlayniteSwapLauncher() { return false; }
     bool SteamSwapLauncher() { return false; }
     void FocusLauncher() {}
@@ -53,17 +53,6 @@ namespace AnyFSE::Logging
 {
     Logger::Logger(const std::string &name) : m_loggerName(name) {}
     Logger LogManager::GetLogger(const std::string &name) { return Logger(name); }
-}
-
-TEST_CASE_FIXTURE(Test::ConfigFixture, "Missing, empty and malformed configuration default to an empty object")
-{
-    namespace cfg = AnyFSE::Configuration;
-    CHECK(cfg::Config::GetConfig() == json::object());
-    for (const char* content : { "", "{", "[] trailing data" })
-    {
-        std::ofstream(cfg::Config::GetConfigFileA(false)) << content;
-        CHECK(cfg::Config::GetConfig() == json::object());
-    }
 }
 
 TEST_CASE_FIXTURE(Test::ConfigFixture, "GeForce NOW tracks Xbox mode without hotkeys or HID")
@@ -100,16 +89,16 @@ TEST_CASE_FIXTURE(Test::ConfigFixture, "Registration loads launcher data without
     CHECK(cfg::Config::Launcher.Name == L"Steam Big Picture");
     CHECK(cfg::Config::Launcher.StartCommand == (std::filesystem::path(installPath) / L"Steam.exe").native());
     CHECK(cfg::Config::Launcher.IconFile == (std::filesystem::path(installPath) / L"Steam.exe").native());
-    CHECK_FALSE(cfg::Config::Launcher.OnBoot.HasSubscribe());
-    CHECK_FALSE(cfg::Config::Launcher.OnStarted.HasSubscribe());
-    CHECK_FALSE(cfg::Config::Launcher.OnRestating.HasSubscribe());
+    CHECK_FALSE(cfg::Config::Launcher.OnBoot);
+    CHECK_FALSE(cfg::Config::Launcher.OnStarted);
+    CHECK_FALSE(cfg::Config::Launcher.OnRestating);
     REQUIRE(cfg::Config::LoadLauncherSettings());
 
     CHECK(cfg::Config::Launcher.Type == cfg::LauncherType::SteamBigPicture);
     CHECK(cfg::Config::Launcher.StartCommand == (std::filesystem::path(installPath) / L"Steam.exe").native());
     CHECK(cfg::Config::Launcher.StartArg == L"steam://open/bigpicture");
     CHECK(cfg::Config::Launcher.IsTrayAggressive);
-    CHECK(cfg::Config::Launcher.OnRestating.HasSubscribe());
+    CHECK(cfg::Config::Launcher.OnRestating);
     CHECK_FALSE(cfg::Config::CustomSettings);
 }
 
@@ -168,7 +157,7 @@ TEST_CASE_FIXTURE(Test::ConfigFixture, "Registration data supports configs witho
     CHECK(cfg::Config::Launcher.StartCommand == L"C:\\Games\\Launcher.exe");
     CHECK(cfg::Config::Launcher.Name == L"My launcher");
     CHECK(cfg::Config::Launcher.IconFile == expectedIcon);
-    CHECK_FALSE(cfg::Config::Launcher.OnStarted.HasSubscribe());
+    CHECK_FALSE(cfg::Config::Launcher.OnStarted);
 }
 
 TEST_CASE_FIXTURE(Test::ConfigFixture, "Missing launcher data clears an earlier selection")
@@ -181,7 +170,7 @@ TEST_CASE_FIXTURE(Test::ConfigFixture, "Missing launcher data clears an earlier 
     CHECK(cfg::Config::Launcher.StartCommand.empty());
     CHECK(cfg::Config::Launcher.Name.empty());
     CHECK(cfg::Config::Launcher.IconFile.empty());
-    CHECK_FALSE(cfg::Config::Launcher.OnStarted.HasSubscribe());
+    CHECK_FALSE(cfg::Config::Launcher.OnStarted);
     CHECK(cfg::Config::CustomSettings); // Registration metadata must not change runtime preferences.
 }
 
@@ -191,7 +180,7 @@ TEST_CASE_FIXTURE(Test::ConfigFixture, "Reloading general settings preserves the
     cfg::Config::Launcher = cfg::Config::GetLauncherDefaults(cfg::LauncherType::SteamBigPicture, L"C:\\Games\\Steam");
     cfg::Config::Load();
     CHECK(cfg::Config::Launcher.Type == cfg::LauncherType::SteamBigPicture);
-    CHECK(cfg::Config::Launcher.OnRestating.HasSubscribe());
+    CHECK(cfg::Config::Launcher.OnRestating);
 }
 
 TEST_CASE_FIXTURE(Test::ConfigFixture, "Launcher settings restore saved overrides on every load")

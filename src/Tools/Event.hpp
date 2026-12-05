@@ -43,7 +43,7 @@ namespace AnyFSE::Tools
             void operator -=(const std::function<void()>& callback);
             void Notify();
             void Clear();
-            bool HasSubscribe();
+            operator bool() const noexcept { return !callbacks.empty(); }
 
             Event() {};
             Event(std::function<void()> callback);
