@@ -163,6 +163,47 @@ namespace AnyFSE::App::Launchers
         FocusLauncher();  // Attempt to fix activation of playnite
     }
 
+    void GeForceOnStarted()
+    {
+        HWND hWnd = GetLauncherWindow(true);
+
+        SetWindowLongPtr(hWnd, GWL_STYLE,
+            GetWindowLongPtr(hWnd, GWL_STYLE)& ~(WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME));
+
+        if (!GamingExperience::IsFullscreenMode())
+        {
+            FitLauncherWindowToMonitor(hWnd);
+        }
+        else
+        {
+            SetWindowPos(hWnd, nullptr, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+    }
+
+    void FitLauncherWindowToMonitor(HWND hWnd)
+    {
+        hWnd = hWnd ? hWnd : GetLauncherWindow(true);
+
+        if (!IsWindow(hWnd))
+        {
+            return;
+        }
+
+        HMONITOR monitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO info = {sizeof(MONITORINFO)};
+        if (!GetMonitorInfo(monitor, &info))
+        {
+            return;
+        }
+
+        const RECT& rect = info.rcMonitor;
+        SetWindowPos(hWnd, nullptr,
+            rect.left, rect.top,
+            rect.right - rect.left, rect.bottom - rect.top,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+
     void StartLauncher(bool elevated)
     {
         if (elevated)

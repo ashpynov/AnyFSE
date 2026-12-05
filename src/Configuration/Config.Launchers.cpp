@@ -231,6 +231,18 @@ namespace AnyFSE::Configuration
             Cortex.OnDetect = Detector(Config::ByInstallPath, Cortex.Type, L"Razer Cortex", L"");
             result.push_back(Cortex);
         }
+        {
+            LauncherConfig GeForceNow = {};
+            GeForceNow.Type = LauncherType::GeForceNow;
+            GeForceNow.Name = L"NVIDIA GeForce NOW";
+            GeForceNow.URL = L"https://www.nvidia.com/en-us/geforce-now/download/";
+            GeForceNow.StartCommand = L"GeForceNOW.exe";
+            GeForceNow.ProcessName = L"GeForceNOW.exe";
+            GeForceNow.ClassName = L"CEFCLIENT";
+            GeForceNow.OnDetect = Detector(Config::ByInstallPath, GeForceNow.Type, L"GeForceNOW", L"GeForceNOW");
+            GeForceNow.OnStarted = App::Launchers::GeForceOnStarted;
+            result.push_back(GeForceNow);
+        }
         // {
         //     LauncherConfig Xbox = {};
         //     Xbox.Type = LauncherType::Native;

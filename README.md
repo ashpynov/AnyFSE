@@ -51,6 +51,7 @@ AnyFSE is a tiny, lightweight app that runs only at launch, keeping memory usage
 - [Armoury Crate SE](https://armoury-crate.com/#download)
 - [Kodi](https://kodi.tv/)
 - [Razer Cortex](https://www.razer.com/cortex)
+- [NVIDIA GeForce NOW](https://www.nvidia.com/en-us/geforce-now/download/)
 
 ## ✨ Additional Features
 
