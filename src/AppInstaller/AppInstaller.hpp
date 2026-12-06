@@ -186,6 +186,7 @@ namespace AnyFSE
 
             bool CopyFiles(const std::wstring &sourcePath, const std::wstring &destPath);
             bool RegisterUninstall();
+            bool RegisterProtocol();
             bool IsInjectorServiceRun();
             bool DisableInjectorService();
             bool EnableInjectorService();

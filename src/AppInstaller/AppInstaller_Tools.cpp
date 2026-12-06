@@ -104,6 +104,17 @@ namespace AnyFSE
         return Process::FindFirstByExe(App::Constants::InjectorExe) != 0;
     }
 
+    bool AppInstaller::RegisterProtocol()
+    {
+        const std::wstring executablePath = (std::filesystem::path(Paths::GetInstallPath()) / Constants::AnyFseExe).wstring();
+        const std::wstring command = L"\"" + executablePath + L"\" \"%1\"";
+        const std::wstring icon = L"\"" + executablePath + L"\",0";
+        return Registry::WriteString(Constants::AnyFseProtocolRegKey, L"", Constants::AnyFseProtocolDescription)
+            && Registry::WriteString(Constants::AnyFseProtocolRegKey, Constants::UrlProtocolRegValue, L"")
+            && Registry::WriteString(Constants::AnyFseProtocolIconRegKey, L"", icon)
+            && Registry::WriteString(Constants::AnyFseProtocolCommandRegKey, L"", command);
+    }
+
     bool AppInstaller::DisableInjectorService()
     {
         return Ally::Services::DisableInjectorService();

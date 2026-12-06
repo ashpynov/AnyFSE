@@ -35,9 +35,7 @@
 #include "Tools/Unicode.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Autorun.hpp"
-#include "Tools/Packages.hpp"
 #include "Tools/Elevated.hpp"
-#include "Updater/Version.hpp"
 #include "AppInstaller/ScheduledTask.hpp"
 #include "AppInstaller/StartMenu.hpp"
 
@@ -50,8 +48,6 @@ namespace AnyFSE
     {
         //TODO Move config
         //TODO Remove old base package
-        // Keep the package data directory unlocked while Windows registers the package.
-        // LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::GetLogsPath());
 
         if (!GamingExperience::ApiIsAvailable)
         {
@@ -111,15 +107,8 @@ namespace AnyFSE
             }
 
             SetCurrentProgress(Translate(L"progressInstallPackage"));
-            const std::string installedVersion = Packages::GetPackageVersion(Constants::PackageFamilyName);
-            if (!installedVersion.empty() && Updater::SemVerGreater(Constants::FolderRegistrationVersion, installedVersion))
-            {
-                Packages::RemovePackage(Constants::PackageFamilyName);
-            }
-
             const std::wstring installPath = Paths::GetInstallPath();
-            CopyFiles(path, installPath);
-            CheckSuccess(Packages::InstallPackage((fs::path(installPath) / Constants::AppxManifestFile).wstring(), installPath));
+            CheckSuccess(CopyFiles(path, installPath) && RegisterProtocol());
 
             Config::Save();
 

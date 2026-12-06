@@ -591,6 +591,7 @@ namespace AnyFSE
             throw Logging::Logger::APIError();
 
         Registry::DeleteValue(Constants::HidListenerAutorunKey, Constants::HidListenerAutorunValue);
+        Registry::DeleteKey(Constants::AnyFseProtocolRegKey);
 
         if (mode == UninstallMode::Full)
             App::GamingExperience::RestoreGamingPC();

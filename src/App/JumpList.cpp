@@ -12,6 +12,7 @@
 #include "Tools/Com.hpp"
 #include "Tools/Localization.hpp"
 #include "Tools/Paths.hpp"
+#include "Tools/Registry.hpp"
 
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "ole32.lib")
@@ -24,10 +25,11 @@ namespace AnyFSE::App::JumpList
 
     namespace
     {
-        IShellLink* CreateJumpListItem(const wchar_t* arguments, const std::wstring& title)
+        IShellLink* CreateJumpListItem(const wchar_t* arguments, const std::wstring& title, const wchar_t* iconFile)
         {
             const std::wstring executablePath = Paths::GetExeFileName();
             const std::wstring workingDirectory = std::filesystem::path(executablePath).parent_path().wstring();
+            const std::wstring iconPath = (std::filesystem::path(workingDirectory) / c::AssetsDirectory / iconFile).wstring();
             IShellLink* link = nullptr;
             IPropertyStore* properties = nullptr;
             PROPVARIANT value = {};
@@ -37,7 +39,7 @@ namespace AnyFSE::App::JumpList
                 TRY(link->SetPath(executablePath.c_str()));
                 TRY(link->SetArguments(arguments));
                 TRY(link->SetWorkingDirectory(workingDirectory.c_str()));
-                TRY(link->SetIconLocation(executablePath.c_str(), 0));
+                TRY(link->SetIconLocation(iconPath.c_str(), 0));
                 TRY(link->QueryInterface(IID_PPV_ARGS(&properties)));
                 TRY(InitPropVariantFromString(title.c_str(), &value));
                 TRY(properties->SetValue(PKEY_Title, value));
@@ -57,6 +59,9 @@ namespace AnyFSE::App::JumpList
 
     bool RegisterJumpList()
     {
+        const bool lightTheme = Registry::ReadDWORD(c::PersonalizeRegKey, c::SystemUsesLightThemeRegValue, 1) != 0;
+        const wchar_t* fseIconFile = lightTheme ? c::FullscreenLightIconFile : c::FullscreenIconFile;
+        const wchar_t* settingsIconFile = lightTheme ? c::SettingsLightIconFile : c::SettingsIconFile;
         HRESULT comResult = E_FAIL;
         IObjectCollection* tasks = nullptr;
         IObjectArray* taskArray = nullptr;
@@ -74,8 +79,8 @@ namespace AnyFSE::App::JumpList
             if (comResult != RPC_E_CHANGED_MODE)
                 TRY(comResult);
             TRY(CoCreateInstance(CLSID_EnumerableObjectCollection, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&tasks)));
-            fseItem = CreateJumpListItem(c::EnterFseArgument, Translate(L"jumpListEnterFse"));
-            settingsItem = CreateJumpListItem(c::SettingsArgument, Translate(L"jumpListSettings"));
+            fseItem = CreateJumpListItem(c::EnterFseArgument, Translate(L"jumpListEnterFse"), fseIconFile);
+            settingsItem = CreateJumpListItem(c::SettingsArgument, Translate(L"jumpListSettings"), settingsIconFile);
             TRY(fseItem && settingsItem ? S_OK : E_FAIL);
             TRY(tasks->AddObject(fseItem));
             TRY(tasks->AddObject(settingsItem));

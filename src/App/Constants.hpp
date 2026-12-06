@@ -108,6 +108,12 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t CustomCapabilityFile[] = L"CustomCapability.SCCD";
     inline constexpr wchar_t ResourceIndexFile[] = L"resources.pri";
     inline constexpr wchar_t AssetsDirectory[] = L"Assets";
+    inline constexpr wchar_t FullscreenIconFile[] = L"fullscreen-icon.ico";
+    inline constexpr wchar_t FullscreenLightIconFile[] = L"fullscreen-icon.theme-light.ico";
+    inline constexpr wchar_t SettingsIconFile[] = L"settings-icon.ico";
+    inline constexpr wchar_t SettingsLightIconFile[] = L"settings-icon.theme-light.ico";
+    inline constexpr wchar_t PersonalizeRegKey[] = L"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    inline constexpr wchar_t SystemUsesLightThemeRegValue[] = L"SystemUsesLightTheme";
 
     // Launcher HomeApp package and generated resources.
     inline constexpr wchar_t HomeAppDirectory[] = L"HomeApp";
@@ -126,6 +132,11 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t CodebergReleaseRoot[] = L"https://codeberg.org/ashpynov/AnyFSE/releases/download/v";
     inline constexpr wchar_t UpdaterCommandMessage[] = L"AnyFSE.Updater.Command";
     inline constexpr wchar_t AnyFseProtocolSettings[] = L"anyfse://settings";
+    inline constexpr wchar_t AnyFseProtocolRegKey[] = L"HKEY_LOCAL_MACHINE\\Software\\Classes\\anyfse";
+    inline constexpr wchar_t AnyFseProtocolIconRegKey[] = L"HKEY_LOCAL_MACHINE\\Software\\Classes\\anyfse\\DefaultIcon";
+    inline constexpr wchar_t AnyFseProtocolCommandRegKey[] = L"HKEY_LOCAL_MACHINE\\Software\\Classes\\anyfse\\shell\\open\\command";
+    inline constexpr wchar_t AnyFseProtocolDescription[] = L"URL:AnyFSE Protocol";
+    inline constexpr wchar_t UrlProtocolRegValue[] = L"URL Protocol";
     inline constexpr wchar_t ProtocolSeparator[] = L"://";
     inline constexpr wchar_t AnyFseProtocolHidListener[] = L"anyfse://HidListener";
     inline constexpr wchar_t HidListenerArgument[] = L"/HidListener";
