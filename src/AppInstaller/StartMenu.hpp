@@ -2,64 +2,70 @@
 
 #include <windows.h>
 #include <shlobj.h>
-#include <wrl/client.h>
+#include <propkey.h>
+#include <propvarutil.h>
 #include <filesystem>
-#include <stdexcept>
+#include <exception>
 #include "App/Constants.hpp"
+#include "Logging/LogManager.hpp"
+#include "Tools/Com.hpp"
 #include "Tools/Paths.hpp"
 
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "propsys.lib")
 
 namespace AnyFSE::ToolsEx::StartMenu
 {
     namespace c = App::Constants;
-
-    inline void Check(HRESULT result)
-    {
-        if (FAILED(result))
-            throw std::runtime_error("AnyFSE Start Menu shortcut error: " + std::to_string(static_cast<unsigned long>(result)));
-    }
+    inline Logger log = LogManager::GetLogger("StartMenu");
 
     inline std::filesystem::path GetShortcutPath()
     {
         wchar_t programsPath[MAX_PATH] = {};
-        Check(SHGetFolderPath(nullptr, CSIDL_COMMON_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, programsPath));
+        TRY(SHGetFolderPath(nullptr, CSIDL_COMMON_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, programsPath));
         return std::filesystem::path(programsPath) / c::StartMenuShortcutFile;
     }
 
     inline void Register()
     {
-        struct ComScope
-        {
-            HRESULT result = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
-            ComScope()
-            {
-                if (result != RPC_E_CHANGED_MODE)
-                    Check(result);
-            }
-
-            ~ComScope()
-            {
-                if (SUCCEEDED(result))
-                    CoUninitialize();
-            }
-        } com;
-
-        Microsoft::WRL::ComPtr<IShellLink> link;
-        Check(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)));
+        HRESULT comResult = E_FAIL;
+        IShellLink* link = nullptr;
+        IPropertyStore* properties = nullptr;
+        IPersistFile* file = nullptr;
+        PROPVARIANT appId = {};
         const std::wstring installPath = Paths::GetInstallPath();
         const std::wstring executablePath = (std::filesystem::path(installPath) / c::AnyFseExe).wstring();
-        Check(link->SetPath(executablePath.c_str()));
-        Check(link->SetWorkingDirectory(installPath.c_str()));
-        Check(link->SetIconLocation(executablePath.c_str(), 0));
+        std::filesystem::path shortcutPath;
 
-        Microsoft::WRL::ComPtr<IPersistFile> file;
-        Check(link.As(&file));
-        const std::filesystem::path shortcutPath = GetShortcutPath();
-        std::filesystem::create_directories(shortcutPath.parent_path());
-        Check(file->Save(shortcutPath.c_str(), TRUE));
+        try
+        {
+            comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            if (comResult != RPC_E_CHANGED_MODE)
+                TRY(comResult);
+            TRY(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)));
+            TRY(link->SetPath(executablePath.c_str()));
+            TRY(link->SetWorkingDirectory(installPath.c_str()));
+            TRY(link->SetIconLocation(executablePath.c_str(), 0));
+            TRY(link->QueryInterface(IID_PPV_ARGS(&properties)));
+            TRY(InitPropVariantFromString(c::AppUserModelId, &appId));
+            TRY(properties->SetValue(PKEY_AppUserModel_ID, appId));
+            TRY(properties->Commit());
+            TRY(link->QueryInterface(IID_PPV_ARGS(&file)));
+            shortcutPath = GetShortcutPath();
+            std::filesystem::create_directories(shortcutPath.parent_path());
+            TRY(file->Save(shortcutPath.c_str(), TRUE));
+        }
+        catch (const std::exception& error)
+        {
+            log.Error(error, "Cannot register Start Menu shortcut");
+        }
+
+        PropVariantClear(&appId);
+        FREE(file);
+        FREE(properties);
+        FREE(link);
+        UNITIALIZE(comResult);
     }
 
     inline void Remove()

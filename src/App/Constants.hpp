@@ -19,6 +19,8 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
     inline constexpr wchar_t StartMenuShortcutFile[] = L"AnyFSE.lnk";
+    inline constexpr wchar_t EnterFseArgument[] = L"/FSE";
+    inline constexpr wchar_t SettingsArgument[] = L"/Settings";
     inline constexpr wchar_t AnyFseConfigFile[] = L"AnyFSE.json";
     inline constexpr wchar_t AppLocalStateDirectory[] = L"LocalState";
     inline constexpr wchar_t AppLocalCacheDirectory[] = L"LocalCache";
