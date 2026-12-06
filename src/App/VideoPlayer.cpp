@@ -42,6 +42,22 @@ namespace AnyFSE::App::Window
 {
     Logger log = LogManager::GetLogger("VideoPlayer");
 
+    static const char *MediaEventName(MFP_EVENT_TYPE type)
+    {
+        switch (type)
+        {
+        case MFP_EVENT_TYPE_MEDIAITEM_CREATED: return "MEDIAITEM_CREATED";
+        case MFP_EVENT_TYPE_MEDIAITEM_SET: return "MEDIAITEM_SET";
+        case MFP_EVENT_TYPE_MEDIAITEM_CLEARED: return "MEDIAITEM_CLEARED";
+        case MFP_EVENT_TYPE_PLAY: return "PLAY";
+        case MFP_EVENT_TYPE_PAUSE: return "PAUSE";
+        case MFP_EVENT_TYPE_STOP: return "STOP";
+        case MFP_EVENT_TYPE_PLAYBACK_ENDED: return "PLAYBACK_ENDED";
+        case MFP_EVENT_TYPE_ERROR: return "ERROR";
+        default: return "OTHER";
+        }
+    }
+
     LRESULT CALLBACK SimpleVideoPlayer::VideoWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     {
         auto player = reinterpret_cast<SimpleVideoPlayer*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
@@ -149,11 +165,22 @@ namespace AnyFSE::App::Window
     // IMFPMediaPlayerCallback methods
     void SimpleVideoPlayer::OnMediaPlayerEvent(MFP_EVENT_HEADER *pEventHeader)
     {
+        log.Trace("Media event received: name=%s type=%d hr=0x%08lx state=%d thread=%lu callback=%p player=%p",
+            MediaEventName(pEventHeader->eEventType), static_cast<int>(pEventHeader->eEventType),
+            static_cast<unsigned long>(pEventHeader->hrEvent), static_cast<int>(pEventHeader->eState), GetCurrentThreadId(),
+            static_cast<void *>(this), static_cast<void *>(pEventHeader->pMediaPlayer));
         CriticalSectionLock lock(&m_cs);
+
+        log.Trace("Media event locked: player=%p initialized=%d desired=%d waitForEnd=%d playCount=%d",
+            static_cast<void *>(m_pPlayer), m_bInitialized, static_cast<int>(m_desiredState), m_waitForEnd, m_playCount);
 
         // Ignore queued notifications from a player that has already been closed or replaced.
         if (pEventHeader->pMediaPlayer != m_pPlayer || !m_bInitialized)
+        {
+            log.Trace("Media event ignored: playerMismatch=%d notInitialized=%d",
+                pEventHeader->pMediaPlayer != m_pPlayer, !m_bInitialized);
             return;
+        }
         if (FAILED(pEventHeader->hrEvent))
         {
             log.Error("Video event failed: 0x%08x", pEventHeader->hrEvent);
@@ -167,9 +194,12 @@ namespace AnyFSE::App::Window
             case MFP_EVENT_TYPE_MEDIAITEM_CREATED:
             {
                 MFP_MEDIAITEM_CREATED_EVENT* pEvent = (MFP_MEDIAITEM_CREATED_EVENT*)pEventHeader;
+                log.Trace("MEDIAITEM_CREATED: item=%p", static_cast<void *>(pEvent->pMediaItem));
                 if (pEventHeader->pMediaPlayer && pEvent->pMediaItem)
                 {
+                    log.Trace("SetMediaItem begin");
                     HRESULT hr = pEventHeader->pMediaPlayer->SetMediaItem(pEvent->pMediaItem);
+                    log.Trace("SetMediaItem returned: hr=0x%08lx", static_cast<unsigned long>(hr));
                     if (FAILED(hr))
                     {
                         m_waitForEnd = false;
@@ -182,11 +212,18 @@ namespace AnyFSE::App::Window
             {
                 log.Debug("Video is loaded and ready to play");
                 SIZE screenSize = {}, videoSize = {};
+                log.Trace("GetIdealVideoSize begin");
                 HRESULT idealResult = m_pPlayer->GetIdealVideoSize(nullptr, &screenSize);
+                log.Trace("GetIdealVideoSize returned: hr=0x%08lx size=%ldx%ld",
+                    static_cast<unsigned long>(idealResult), screenSize.cx, screenSize.cy);
+                log.Trace("GetNativeVideoSize begin");
                 HRESULT nativeResult = m_pPlayer->GetNativeVideoSize(&videoSize, nullptr);
+                log.Trace("GetNativeVideoSize returned: hr=0x%08lx size=%ldx%ld",
+                    static_cast<unsigned long>(nativeResult), videoSize.cx, videoSize.cy);
                 if (FAILED(idealResult) || FAILED(nativeResult) || screenSize.cx <= 0 || screenSize.cy <= 0
                     || videoSize.cx <= 0 || videoSize.cy <= 0)
                 {
+                    log.Trace("MEDIAITEM_SET: stop waiting because video dimensions are unavailable");
                     m_waitForEnd = false;
                     ShowVideo(false);
                     return;
@@ -204,7 +241,9 @@ namespace AnyFSE::App::Window
                 rect.right = 1.0f - zx;
                 rect.bottom = 1.0f - zy;
 
-                pEventHeader->pMediaPlayer->SetVideoSourceRect(&rect);
+                log.Trace("SetVideoSourceRect begin");
+                const HRESULT sourceRectResult = pEventHeader->pMediaPlayer->SetVideoSourceRect(&rect);
+                log.Trace("SetVideoSourceRect returned: hr=0x%08lx", static_cast<unsigned long>(sourceRectResult));
                 log.Debug("Video margins applied: %f, %f", zx,zy);
 
                 m_duration = GetDuration(pEventHeader->pMediaPlayer);
@@ -212,7 +251,10 @@ namespace AnyFSE::App::Window
 
                 if (m_desiredState == MFP_MEDIAPLAYER_STATE_PLAYING)
                 {
-                    if (FAILED(pEventHeader->pMediaPlayer->Play()))
+                    log.Trace("MEDIAITEM_SET: Play begin");
+                    const HRESULT playResult = pEventHeader->pMediaPlayer->Play();
+                    log.Trace("MEDIAITEM_SET: Play returned: hr=0x%08lx", static_cast<unsigned long>(playResult));
+                    if (FAILED(playResult))
                     {
                         m_waitForEnd = false;
                         return;
@@ -277,7 +319,9 @@ namespace AnyFSE::App::Window
         , m_playCount(0)
         , m_desiredState(MFP_MEDIAPLAYER_STATE_EMPTY)
     {
-        CoInitializeEx(NULL, COINIT_MULTITHREADED);
+        const HRESULT comResult = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+        log.Trace("Video player constructed: callback=%p thread=%lu CoInitializeEx hr=0x%08lx",
+            static_cast<void *>(this), GetCurrentThreadId(), static_cast<unsigned long>(comResult));
         InitializeCriticalSection(&m_cs);
     }
 
@@ -326,8 +370,14 @@ namespace AnyFSE::App::Window
     {
         CriticalSectionLock lock(&m_cs);
 
+        log.Trace("Load: thread=%lu callback=%p player=%p initialized=%d mute=%d loop=%d pause=%d parent=%p path=%ls",
+            GetCurrentThreadId(), static_cast<void *>(this), static_cast<void *>(m_pPlayer), m_bInitialized,
+            mute, loop, pause, static_cast<void *>(hwndParent), videoFile ? videoFile : L"");
+
         if (m_bInitialized && videoFile && videoFile[0] && m_loadedVideo == videoFile)
         {
+            log.Trace("Load reused existing request: desired=%d waitForEnd=%d playCount=%d",
+                static_cast<int>(m_desiredState), m_waitForEnd, m_playCount);
             log.Debug("Video: %ls is preloaded already", videoFile);
             return S_OK;
         }
@@ -357,7 +407,9 @@ namespace AnyFSE::App::Window
 
         if (!m_pPlayer)
         {
+            log.Trace("MFStartup begin");
             hr = MFStartup(MF_VERSION);
+            log.Trace("MFStartup returned: hr=0x%08lx", static_cast<unsigned long>(hr));
             if (FAILED(hr))
                 return hr;
 
@@ -389,6 +441,7 @@ namespace AnyFSE::App::Window
             if (!m_hwndVideo)
                 return HRESULT_FROM_WIN32(GetLastError());
 
+            log.Trace("MFPCreateMediaPlayer begin: thread=%lu options=0 window=%p", GetCurrentThreadId(), static_cast<void *>(m_hwndVideo));
             hr = MFPCreateMediaPlayer(
                 NULL,
                 FALSE,
@@ -396,6 +449,7 @@ namespace AnyFSE::App::Window
                 this,
                 m_hwndVideo,
                 &m_pPlayer);
+            log.Trace("MFPCreateMediaPlayer returned: hr=0x%08lx player=%p", static_cast<unsigned long>(hr), static_cast<void *>(m_pPlayer));
 
             if (FAILED(hr))
             {
@@ -412,11 +466,14 @@ namespace AnyFSE::App::Window
             }
 
             m_bInitialized = TRUE;
+            log.Trace("Media player initialized: player=%p", static_cast<void *>(m_pPlayer));
         }
         ShowVideo(false);
 
+        log.Trace("CreateMediaItemFromURL begin: async=1 path=%ls", videoFile);
         hr = m_pPlayer->CreateMediaItemFromURL(videoFile, FALSE, 0, NULL);
         m_waitForEnd = SUCCEEDED(hr);
+        log.Trace("CreateMediaItemFromURL returned: hr=0x%08lx waitForEnd=%d", static_cast<unsigned long>(hr), m_waitForEnd);
         if (FAILED(hr))
         {
             log.Error(log.APIError(), "Cant create media item");
@@ -430,6 +487,9 @@ namespace AnyFSE::App::Window
     {
         CriticalSectionLock lock(&m_cs);
 
+        log.Trace("Play requested: thread=%lu player=%p initialized=%d waitForEnd=%d playCount=%d",
+            GetCurrentThreadId(), static_cast<void *>(m_pPlayer), m_bInitialized, m_waitForEnd, m_playCount);
+
         m_desiredState = MFP_MEDIAPLAYER_STATE_PLAYING;
 
         if (!m_pPlayer || !m_bInitialized)
@@ -439,7 +499,9 @@ namespace AnyFSE::App::Window
         }
 
         MFP_MEDIAPLAYER_STATE state = MFP_MEDIAPLAYER_STATE_EMPTY;
+        log.Trace("Play: GetState begin");
         HRESULT hr = m_pPlayer->GetState(&state);
+        log.Trace("Play: GetState returned: hr=0x%08lx state=%d", static_cast<unsigned long>(hr), static_cast<int>(state));
         if (FAILED(hr))
         {
             m_waitForEnd = false;
@@ -451,7 +513,9 @@ namespace AnyFSE::App::Window
             return S_OK;
         }
 
+        log.Trace("Play begin");
         hr = m_pPlayer->Play();
+        log.Trace("Play returned: hr=0x%08lx", static_cast<unsigned long>(hr));
         log.Debug("Show in Play");
         ShowVideo(true);
 
@@ -490,6 +554,9 @@ namespace AnyFSE::App::Window
     void SimpleVideoPlayer::Close()
     {
         CriticalSectionLock lock(&m_cs);
+        log.Trace("Close: thread=%lu player=%p initialized=%d desired=%d waitForEnd=%d playCount=%d",
+            GetCurrentThreadId(), static_cast<void *>(m_pPlayer), m_bInitialized,
+            static_cast<int>(m_desiredState), m_waitForEnd, m_playCount);
         m_desiredState = MFP_MEDIAPLAYER_STATE_EMPTY;
         m_waitForEnd = false;
         if (!m_pPlayer || !m_bInitialized)
@@ -512,6 +579,7 @@ namespace AnyFSE::App::Window
         m_hwndVideo = nullptr;
 
         m_bInitialized = false;
+        log.Trace("Close completed");
     }
 
     void SimpleVideoPlayer::Resize()
@@ -575,7 +643,11 @@ namespace AnyFSE::App::Window
         PROPVARIANT varDuration;
         PropVariantInit(&varDuration);
 
-        if ( SUCCEEDED(player->GetDuration(GUID_NULL, &varDuration)) )
+        log.Trace("GetDuration begin");
+        const HRESULT durationResult = player->GetDuration(GUID_NULL, &varDuration);
+        log.Trace("GetDuration returned: hr=0x%08lx type=%u", static_cast<unsigned long>(durationResult),
+            static_cast<unsigned int>(varDuration.vt));
+        if (SUCCEEDED(durationResult))
         {
             result = (DWORD)(varDuration.hVal.QuadPart / 10000);
         }
