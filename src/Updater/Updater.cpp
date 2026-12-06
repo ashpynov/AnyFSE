@@ -11,6 +11,7 @@
 #include <thread>
 #include <mutex>
 #include <string>
+#include <filesystem>
 
 #include "Updater.hpp"
 #include "Updater/Version.hpp"
@@ -448,6 +449,7 @@ namespace AnyFSE::Updater
 
 
         std::wstring localPath = Tools::Paths::GetTempPath() + L"\\" + App::Constants::UpdaterTempExePrefix + tag + App::Constants::UpdaterTempExeSuffix;
+        std::filesystem::create_directories(Tools::Paths::GetTempPath());
 
         // download
         std::wstring wurl = Tools::Unicode::to_wstring(downloadUrl);

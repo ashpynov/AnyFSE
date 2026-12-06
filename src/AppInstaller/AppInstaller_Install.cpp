@@ -39,6 +39,7 @@
 #include "Tools/Elevated.hpp"
 #include "Updater/Version.hpp"
 #include "AppInstaller/ScheduledTask.hpp"
+#include "AppInstaller/StartMenu.hpp"
 
 namespace AnyFSE
 {
@@ -47,6 +48,8 @@ namespace AnyFSE
 
     bool AppInstaller::OnInstall()
     {
+        //TODO Move config
+        //TODO Remove old base package
         // Keep the package data directory unlocked while Windows registers the package.
         // LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::GetLogsPath());
 
@@ -121,6 +124,7 @@ namespace AnyFSE
             Config::Save();
 
             RegisterUninstall();
+            ToolsEx::StartMenu::Register();
             ToolsEx::ScheduledTask::RegisterAnyFSETask(Tools::Paths::GetInstallPath());
             if (Registry::ReadString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue) == Constants::AppUserModelId)
             {

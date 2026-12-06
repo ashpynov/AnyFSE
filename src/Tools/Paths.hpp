@@ -13,7 +13,6 @@ namespace AnyFSE::Tools::Paths
     std::wstring GetInstallPath();
     std::wstring GetHomeAppPath();
 
-    std::wstring GetAppPath();
     std::wstring GetDataPath();
 }
 

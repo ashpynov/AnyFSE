@@ -237,6 +237,7 @@ namespace AnyFSE::Configuration
 
     void Config::Save()
     {
+        fs::create_directories(Paths::GetConfigPath());
         json config = GetConfig();
 
         config["Launcher"]["Path"]              = Launcher.StartCommand;

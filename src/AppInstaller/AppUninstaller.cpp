@@ -46,6 +46,7 @@
 #include "App/GamingExperience.hpp"
 #include "Ally/Services.hpp"
 #include "AppInstaller/ScheduledTask.hpp"
+#include "AppInstaller/StartMenu.hpp"
 
 
 #pragma comment(lib, "Shell32.lib")
@@ -583,6 +584,8 @@ namespace AnyFSE
 
     void AppUninstaller::Uninstall(UninstallMode mode)
     {
+        //TODO Move config
+        ToolsEx::StartMenu::Remove();
         ToolsEx::ScheduledTask::DeleteAnyFSETask();
         if (!Ally::Services::DisableInjectorService() || !Process::KillAllByName(Constants::AnyFseExe))
             throw Logging::Logger::APIError();

@@ -18,10 +18,10 @@ namespace AnyFSE::App::Constants
     // Product files
     inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
+    inline constexpr wchar_t StartMenuShortcutFile[] = L"AnyFSE.lnk";
     inline constexpr wchar_t AnyFseConfigFile[] = L"AnyFSE.json";
     inline constexpr wchar_t AppLocalStateDirectory[] = L"LocalState";
     inline constexpr wchar_t AppLocalCacheDirectory[] = L"LocalCache";
-    inline constexpr wchar_t AppTempStateDirectory[] = L"TempState";
     inline constexpr const wchar_t* PopupperProcessNames[] = { L"SystemSettings.exe", L"RtkUWP.exe", L"Nahimic3.exe" };
     inline constexpr wchar_t AnyFseTaskName[] = L"AnyFSE";
     inline constexpr wchar_t ElevatedEventPrefix[] = L"Local\\AnyFSE.Task.Command.";
@@ -109,9 +109,10 @@ namespace AnyFSE::App::Constants
 
     // Launcher HomeApp package and generated resources.
     inline constexpr wchar_t HomeAppDirectory[] = L"HomeApp";
+    inline constexpr wchar_t UserDataRootPath[] = L"%LOCALAPPDATA%\\AnyFSE";
     inline constexpr wchar_t DataRootPath[] = L"%PROGRAMDATA%\\AnyFSE";
     inline constexpr wchar_t InstallRootPath[] = L"%PROGRAMFILES%\\AnyFSE";
-    inline constexpr wchar_t PackagesRootPath[] = L"%LOCALAPPDATA%\\Packages";
+    inline constexpr wchar_t TempRootPath[] = L"%LOCALAPPDATA%\\Temp\\AnyFSE";
     inline constexpr wchar_t HomeAppManifestTemplateFile[] = L"AppxManifest.template";
 
     inline constexpr wchar_t AppModelUnlockRegKey[] = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock";

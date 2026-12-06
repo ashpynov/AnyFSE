@@ -38,7 +38,7 @@
   <Applications>
     <Application Id="App" Executable="AnyFSE.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        AppListEntry="default"
+        AppListEntry="none"
         DisplayName="AnyFSE"
         Description="AnyFSE Home application launcher"
         BackgroundColor="transparent"

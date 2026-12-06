@@ -20,22 +20,22 @@ namespace AnyFSE::Tools::Paths
 
     std::wstring GetAppLocalPath()
     {
-        return (fs::path(GetAppPath()) / c::AppLocalStateDirectory).wstring();
+        return ExpandPath(c::UserDataRootPath);
     }
 
     std::wstring GetAppLocalCachePath()
     {
-        return (fs::path(GetAppPath()) / c::AppLocalCacheDirectory).wstring();
+        return ExpandPath(c::UserDataRootPath);
     }
 
     std::wstring GetAppTempPath()
     {
-        return (fs::path(GetAppPath()) / c::AppTempStateDirectory).wstring();
+        return ExpandPath(c::TempRootPath);
     }
 
     std::wstring GetConfigPath()
     {
-        // All launcher identities share the original AnyFSE configuration directory.
+        // All launcher identities share the user's AnyFSE configuration directory.
         return GetAppLocalPath();
     }
 
@@ -79,11 +79,6 @@ namespace AnyFSE::Tools::Paths
     std::wstring GetInstallPath()
     {
         return ExpandPath(c::InstallRootPath);
-    }
-
-    std::wstring GetAppPath()
-    {
-        return (fs::path(ExpandPath(c::PackagesRootPath)) / c::PackageFamilyName).wstring();
     }
 
     std::wstring GetHomeAppPath()
