@@ -25,7 +25,7 @@ namespace Ally::Hid
         , command(Command::Read)
         , address(blockAddress)
         , reserved(0)
-        , length(static_cast<BYTE>(count + sizeof(FeatureReport) - sizeof(payload) - sizeof(reportId)))
+        , length((BYTE)(count + sizeof(FeatureReport) - sizeof(payload) - sizeof(reportId)))
         , payload {}
     {
     }
@@ -55,7 +55,7 @@ namespace Ally::Hid
         : reportId(ReportId)
         , command(Command::Customize)
         , subcommand(Command::SetSticks)
-        , length(static_cast<BYTE>(sizeof(leftStick) + sizeof(rightStick)))
+        , length((BYTE)(sizeof(leftStick) + sizeof(rightStick)))
         , leftStick(left)
         , rightStick(right)
         , reserved {}
@@ -96,11 +96,10 @@ namespace Ally::Hid
             const DWORD result = WaitForSingleObject(handle, request.timeout);
             if (result != WAIT_OBJECT_0 && result != WAIT_ABANDONED)
             {
-                const DWORD error = GetLastError();
                 if (result == WAIT_TIMEOUT)
                     log.Warn("Controller mutex '%ls' timed out after %lu ms", request.name, request.timeout);
                 else
-                    log.Warn(log.APIError(error), "Could not acquire controller mutex '%ls' (wait result %lu)", request.name, result);
+                    log.Warn(log.APIError(), "Could not acquire controller mutex '%ls' (wait result %lu)", request.name, result);
                 CloseHandle(handle);
                 Release();
                 return;
@@ -143,7 +142,7 @@ namespace Ally::Hid
     static std::string ReportBytes(const void* report, size_t size)
     {
         constexpr char hex[] = "0123456789ABCDEF";
-        const BYTE* bytes = static_cast<const BYTE*>(report);
+        const BYTE* bytes = (const BYTE*)report;
         std::string result;
         result.reserve(size * 3);
         for (size_t i = 0; i < size; ++i)

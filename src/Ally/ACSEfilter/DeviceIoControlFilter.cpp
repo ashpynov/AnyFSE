@@ -2,6 +2,7 @@
 
 #include "Config.h"
 #include "DebugLog.h"
+#include "State.hpp"
 
 #include <cstring>
 
@@ -9,6 +10,8 @@ namespace ACSEFilter
 {
     namespace
     {
+        State state;
+
         struct AtkButtonRequest
         {
             DWORD method;
@@ -33,18 +36,17 @@ namespace ACSEFilter
                 return false;
             }
 
-            for (const BYTE code : Config::kSuppressedButtonCodes)
-            {
-                if (request.buttonCode == code)
-                {
-                    buttonCode = request.buttonCode;
-                    return true;
-                }
-            }
-
-            return false;
+            const DWORD option = Config::SuppressionOptionForButton(request.buttonCode);
+            if (!option || !(state.Read() & option)) return false;
+            buttonCode = request.buttonCode;
+            return true;
         }
-    } // namespace
+    }
+
+    bool InitializeFilterState()
+    {
+        return state.Open(FILE_MAP_READ);
+    }
 
     BOOL WINAPI HookDeviceIoControl(
         HANDLE device,

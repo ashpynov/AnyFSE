@@ -279,11 +279,8 @@ namespace FluentDesign
                     SetBkColor(hdc, back);
                     ::SetTextColor(hdc, This->m_theme.GetColorRef(Theme::Colors::Text));
 
-                    static HBRUSH hBrush = nullptr;
-                    if (hBrush)
-                        DeleteObject(hBrush);
-                    hBrush = CreateSolidBrush(back);
-                    return (LRESULT)hBrush;
+                    SetDCBrushColor(hdc, back);
+                    return (LRESULT)GetStockObject(DC_BRUSH);
                 }
 
             case WM_DESTROY:

@@ -49,6 +49,11 @@ namespace AnyFSE::Logging
     bool LogManager::LogToConsole;
     std::wstring LogManager::FilePath;
 
+    const std::wstring &LogManager::Path()
+    {
+        return FilePath;
+    }
+
     void LogManager::DeleteLog()
     {
         if (FilePath.empty())
@@ -158,8 +163,7 @@ namespace AnyFSE::Logging
                  systemTime.wMilliseconds);
 
         // Convert log level to lowercase string
-        string levelText = LogLevelToString(level);
-        transform(levelText.begin(), levelText.end(), levelText.begin(), ::tolower);
+        const string levelText = Unicode::to_lower(LogLevelToString(level));
 
         string prefix = string(timestamp) + ProcessId + "[" + levelText + "] [" + loggerName + "]";
         string consolePrefix = string(consoleTime) + ProcessId + "[" + levelText + "] [" + ApplicationName + "/" + loggerName + "]";

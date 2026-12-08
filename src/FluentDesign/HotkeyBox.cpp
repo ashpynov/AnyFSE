@@ -67,7 +67,7 @@ namespace FluentDesign
         if (hotkey.key)
         {
             const UINT scanCode = MapVirtualKey(hotkey.key, MAPVK_VK_TO_VSC_EX);
-            const LONG keyData = static_cast<LONG>(((scanCode & 0xff) << 16) | ((scanCode & 0xff00) ? (1 << 24) : 0));
+            const LONG keyData = (LONG)(((scanCode & 0xff) << 16) | ((scanCode & 0xff00) ? (1 << 24) : 0));
             wchar_t name[128]{};
             if (scanCode && GetKeyNameText(keyData, name, ARRAYSIZE(name)))
                 labels.emplace_back(name);
@@ -142,7 +142,7 @@ namespace FluentDesign
         UINT_PTR subclassId, DWORD_PTR refData)
     {
         HotkeyBox* control = reinterpret_cast<HotkeyBox*>(refData);
-        const UINT key = static_cast<UINT>(wParam);
+        const UINT key = (UINT)wParam;
         switch (msg)
         {
         case WM_GETDLGCODE:
@@ -166,7 +166,7 @@ namespace FluentDesign
                     else
                         control->UpdateCaption();
                 }
-                else if (!(lParam & (static_cast<LPARAM>(1) << 30)))
+                else if (!(lParam & ((LPARAM)1 << 30)))
                 {
                     if (!control->m_previewModifiers && (key == VK_BACK || key == VK_DELETE))
                         control->Commit({}, key);
@@ -180,7 +180,7 @@ namespace FluentDesign
                 }
                 return 0;
             }
-            if ((key == VK_RETURN || key == VK_SPACE || key == VK_GAMEPAD_A) && !(lParam & (static_cast<LPARAM>(1) << 30)))
+            if ((key == VK_RETURN || key == VK_SPACE || key == VK_GAMEPAD_A) && !(lParam & ((LPARAM)1 << 30)))
             {
                 control->m_activationKey = key;
                 control->BeginRecording();
@@ -237,15 +237,15 @@ namespace FluentDesign
         backgroundRect.Height -= 1;
         Gdiplus::SolidBrush backgroundBrush(m_theme.GetColor(background));
         Gdiplus::Pen backgroundBorder(m_theme.GetColor(Theme::Colors::ComboBorder), m_theme.DpiScaleF(1));
-        Gdiplus::RoundRect(graphics, backgroundRect, static_cast<float>(m_theme.GetSize_FocusCornerSize()), &backgroundBrush, backgroundBorder);
+        Gdiplus::RoundRect(graphics, backgroundRect, (float)m_theme.GetSize_FocusCornerSize(), &backgroundBrush, backgroundBorder);
         Gdiplus::Font font(hdc, m_theme.GetFont_Text());
         Gdiplus::StringFormat format;
         format.SetAlignment(Gdiplus::StringAlignmentNear);
         format.SetLineAlignment(Gdiplus::StringAlignmentCenter);
         format.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
         Gdiplus::SolidBrush textBrush(m_theme.GetColor(enabled ? Theme::Colors::Text : Theme::Colors::TextSecondary));
-        Gdiplus::RectF content(static_cast<float>(rect.left), static_cast<float>(rect.top),
-            static_cast<float>(rect.right - rect.left), static_cast<float>(rect.bottom - rect.top));
+        Gdiplus::RectF content((float)rect.left, (float)rect.top,
+            (float)(rect.right - rect.left), (float)(rect.bottom - rect.top));
         content.Inflate(-m_theme.DpiScaleF(16), -m_theme.DpiScaleF(8));
         if (content.Width <= 0 || content.Height <= 0)
             return;
@@ -275,7 +275,7 @@ namespace FluentDesign
                 total += widths.back();
             }
             const size_t separatorCount = labels.size() - (m_recording ? 0 : 1);
-            total += separatorWidth * static_cast<float>(separatorCount);
+            total += separatorWidth * (float)separatorCount;
             // Keep every key visible for long combinations and small controls.
             const float scale = total > content.Width ? content.Width / total : 1.0f;
             const Gdiplus::GraphicsState saved = graphics.Save();
@@ -303,8 +303,8 @@ namespace FluentDesign
         if (m_recording)
         {
             Gdiplus::Pen accent(m_theme.GetColor(Theme::Colors::EditAccentFocus), m_theme.DpiScaleF(2));
-            graphics.DrawLine(&accent, m_theme.DpiScaleF(8), static_cast<float>(rect.bottom) - m_theme.DpiScaleF(2),
-                static_cast<float>(rect.right) - m_theme.DpiScaleF(8), static_cast<float>(rect.bottom) - m_theme.DpiScaleF(2));
+            graphics.DrawLine(&accent, m_theme.DpiScaleF(8), (float)rect.bottom - m_theme.DpiScaleF(2),
+                (float)rect.right - m_theme.DpiScaleF(8), (float)rect.bottom - m_theme.DpiScaleF(2));
         }
     }
 }

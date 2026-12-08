@@ -88,9 +88,30 @@ namespace Ally::Services
     }
 
     // These methods require an elevated caller.
-    bool CreateInjector()
+    bool QueryState(const wchar_t *name, DWORD &state)
     {
-        const std::wstring injectorExe = std::filesystem::path(Tools::Paths::GetInstallPath()).append(c::InjectorExe).wstring();
+        ServiceHandle manager(OpenSCManager(nullptr, nullptr, SC_MANAGER_CONNECT));
+        if (!manager.value) return false;
+        ServiceHandle service(OpenService(manager.value, name, SERVICE_QUERY_STATUS));
+        if (!service.value) return false;
+        SERVICE_STATUS_PROCESS status = {};
+        if (!QueryStatus(service.value, status)) return false;
+        state = status.dwCurrentState;
+        return true;
+    }
+
+    bool StopInjector()
+    {
+        ServiceHandle manager(OpenSCManager(nullptr, nullptr, SC_MANAGER_CONNECT));
+        if (!manager.value) return false;
+        ServiceHandle service(OpenService(manager.value, c::InjectorServiceName, SERVICE_STOP | SERVICE_QUERY_STATUS));
+        if (!service.value) return GetLastError() == ERROR_SERVICE_DOES_NOT_EXIST;
+        return Stop(service.value);
+    }
+
+    bool CreateInjector(bool start)
+    {
+        const std::wstring injectorExe = (Paths::InstallPath() / c::InjectorExe);
         ServiceHandle manager(OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT | SC_MANAGER_CREATE_SERVICE));
         if (!manager.value) return false;
 
@@ -123,7 +144,7 @@ namespace Ally::Services
         failureActions.cActions = ARRAYSIZE(actions);
         failureActions.lpsaActions = actions;
         if (!ChangeServiceConfig2W(service.value, SERVICE_CONFIG_FAILURE_ACTIONS, &failureActions)) return false;
-        return Start(service.value);
+        return !start || Start(service.value);
     }
 
     bool RemoveInjector()

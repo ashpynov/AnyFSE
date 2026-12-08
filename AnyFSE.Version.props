@@ -1,7 +1,7 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
-    <AssemblyVersion>0.0.0</AssemblyVersion>
+    <AssemblyVersion>0.99.0</AssemblyVersion>
     <AssemblyProduct>AnyFSE</AssemblyProduct>
     <AssemblyCompany>Artem Shpynov</AssemblyCompany>
     <AssemblyDescription>AnyFSE Home application launcher</AssemblyDescription>
@@ -22,6 +22,18 @@
                 ORIGINAL_FILENAME=\"$(TargetName)$(TargetExt)\";
                 %(PreprocessorDefinitions)
             </PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(ConfigurationType)' == 'DynamicLibrary'">ANYFSE_NO_ICON;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
+  </ItemDefinitionGroup>
+  <!-- Keep the C++ standard library and VCRuntime static (/MT, /MTd). Only UCRT is dynamic. -->
+  <PropertyGroup>
+    <UcrtLibrary Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ucrtd.lib</UcrtLibrary>
+    <UcrtLibrary Condition="'$(Configuration)|$(Platform)'=='Release|x64'">ucrt.lib</UcrtLibrary>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(UcrtLibrary)' != ''">
+    <Link>
+      <IgnoreSpecificDefaultLibraries>lib$(UcrtLibrary);%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <AdditionalDependencies>$(UcrtLibrary);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
   </ItemDefinitionGroup>
 </Project>

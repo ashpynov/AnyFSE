@@ -121,14 +121,14 @@ namespace FluentDesign
         COLORREF m_accentColor;
 
         HWND m_hParentWnd;
-        HFONT m_hPrimaryFont;
-        HFONT m_hPrimaryBoldFont;
-        HFONT m_hLargeFont;
-        HFONT m_hSecondaryFont;
-        HFONT m_hGlyphFont;
-        HFONT m_hIconFont;
-        HFONT m_hTitleFont;
-        HFONT m_hGlyphNormalFont;
+        HFONT m_hPrimaryFont = nullptr;
+        HFONT m_hPrimaryBoldFont = nullptr;
+        HFONT m_hLargeFont = nullptr;
+        HFONT m_hSecondaryFont = nullptr;
+        HFONT m_hGlyphFont = nullptr;
+        HFONT m_hIconFont = nullptr;
+        HFONT m_hTitleFont = nullptr;
+        HFONT m_hGlyphNormalFont = nullptr;
 
         HBRUSH m_hDialogBack = nullptr;
 

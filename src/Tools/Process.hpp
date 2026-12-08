@@ -34,14 +34,17 @@ namespace AnyFSE::Tools::Process
     DWORD FindFirstByExe(const std::wstring &processPath);
     DWORD FindFirstByName(const std::wstring& processName);
     DWORD StartProtocol(const std::wstring &command);
-    DWORD StartProcess(const std::wstring &command, const std::wstring &arguments);
+    bool ShowInFolder(const std::wstring &path);
+    // Returns a Win32 error, or the process exit code when wait is true; ERROR_SUCCESS means success.
+    DWORD StartProcess(const std::wstring &command, const std::wstring &arguments, bool wait = false);
     HWND  GetWindow(const std::wstring &processName, DWORD exStyle, const std::wstring &className, const std::wstring &windowTitle, DWORD style=0, DWORD noStyle=0);
     HWND  GetWindow(const std::set<DWORD>& processIds, DWORD exStyle, const std::wstring &className =L"", const std::wstring &windowTitle=L"", DWORD style=0, DWORD noStyle=0);
     size_t FindAllByName(const std::wstring &processName, std::set<DWORD> & result);
-    BOOL EnumWindowsAlt(HWND start, BOOL (*callback)(HWND, LPARAM), LPARAM lParam);
+    BOOL EnumWindowsAlt(HWND start, WNDENUMPROC callback, LPARAM lParam);
     bool BringWindowToForeground(HWND hWnd, int nShowCmd = SW_SHOWDEFAULT);
     std::wstring GetWindowProcessName(HWND hWnd);
     HRESULT Kill(DWORD processId);
+    // Stops matching processes across all users/sessions using the caller's existing privileges and waits for their exit.
     bool KillAllByName(const std::wstring& processName);
 }
 

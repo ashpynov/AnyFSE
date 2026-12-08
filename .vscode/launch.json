@@ -27,11 +27,11 @@
             "preLaunchTask": "Build AnyFSE Debug"
         },
         {
-            "name": "Debug AnyFSE HidListener",
+            "name": "Debug AnyFSE Background",
             "type": "cppvsdbg",
             "request": "launch",
             "program": "AnyFSE.exe",
-            "args": ["/HidListenerJob"],
+            "args": ["/Background"],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}/build/Debug",
             "environment": [],
@@ -75,10 +75,10 @@
             "name": "Debug Uninstaller",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "unins000.exe",
-            "args": ["/s", "/u"],
+            "program": "${workspaceFolder}/build/Debug/unins000.exe",
+            "args": [],
             "stopAtEntry": false,
-            "cwd": "${workspaceFolder}/bin/Debug",
+            "cwd": "${workspaceFolder}/build/Debug",
             "environment": [],
             "preLaunchTask": "Build AnyFSE.Uninstaller Debug"
         }

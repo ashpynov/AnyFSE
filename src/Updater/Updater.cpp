@@ -13,7 +13,7 @@
 #include <string>
 
 #include "Updater.hpp"
-#include "Updater/Version.hpp"
+#include "Tools/Semver.hpp"
 #include "App/Constants.hpp"
 #include "Updater/Updater.hpp"
 #include "Tools/Unicode.hpp"
@@ -50,7 +50,7 @@ namespace AnyFSE::Updater
     {
         return alt
             ? App::Constants::UpdaterUserAgentHeader
-            : std::wstring(App::Constants::UpdaterUserAgentHeader) + App::Constants::UpdaterGitHubAcceptHeader;
+            : std::wstring(App::Constants::UpdaterUserAgentHeader) + L"Accept: application/vnd.github.v3+json\r\n";
     }
 
     const std::wstring GetReleasesLatest(bool alt = true)
@@ -158,7 +158,7 @@ namespace AnyFSE::Updater
     {
         log.Debug("Getting url: %ls", path.c_str());
 
-        HINTERNET hSession = WinHttpOpen(App::Constants::UpdaterSessionUserAgent,
+        HINTERNET hSession = WinHttpOpen(L"AnyFSE-Updater/1.0",
                                          WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                          WINHTTP_NO_PROXY_NAME,
                                          WINHTTP_NO_PROXY_BYPASS, 0);
@@ -234,18 +234,16 @@ namespace AnyFSE::Updater
 
     std::wstring GetModuleVersion()
     {
-        std::wstring modulePath = Tools::Paths::GetExeFileName();
-
-        if (modulePath.empty())
+        if (Paths::ExeFileName().empty())
             return L"0.0.0";
 
         DWORD dummy = 0;
-        DWORD len = GetFileVersionInfoSizeW(modulePath.c_str(), &dummy);
+        DWORD len = GetFileVersionInfoSize(Paths::ExeFileName().c_str(), &dummy);
         if (len == 0)
             return L"0.0.0";
 
         std::vector<char> data(len);
-        if (!GetFileVersionInfoW(modulePath.c_str(), 0, len, data.data()))
+        if (!GetFileVersionInfo(Paths::ExeFileName().c_str(), 0, len, data.data()))
             return L"0.0.0";
 
         VS_FIXEDFILEINFO *vinfo = nullptr;
@@ -274,8 +272,7 @@ namespace AnyFSE::Updater
         if (version.empty())
             return {};
 
-        const std::string installerName = Unicode::to_string(App::Constants::InstallerExePrefix) + version
-            + Unicode::to_string(App::Constants::InstallerExeSuffix);
+        const std::string installerName = "AnyFSE.Installer." + version + ".exe";
         for (const json &asset : release["assets"])
         {
             const std::string name = asset.value("name", "");
@@ -341,7 +338,7 @@ namespace AnyFSE::Updater
 
         std::string curVerUtf8 = Tools::Unicode::to_string(minVersion.empty() ?  GetModuleVersion() : minVersion);
 
-        SemVer current = ParseSemVer(curVerUtf8);
+        Semver::SemVer current = Semver::ParseSemVer(curVerUtf8);
 
         if (!includePreRelease)
         {
@@ -353,8 +350,8 @@ namespace AnyFSE::Updater
                 log.Debug("releases/latest Tag not found");
                 return info; // empty
             }
-            SemVer remote = ParseSemVer(tag);
-            if (SemVerGreater(remote, current))
+            Semver::SemVer remote = Semver::ParseSemVer(tag);
+            if (Semver::SemVerGreater(remote, current))
             {
                 log.Debug("Found latest version %s", tag.c_str());
 
@@ -374,7 +371,7 @@ namespace AnyFSE::Updater
             throw std::runtime_error("Invalid releases response");
         }
 
-        SemVer best = current;
+        Semver::SemVer best = current;
         std::string bestTag;
         std::string bestUrl;
 
@@ -383,8 +380,8 @@ namespace AnyFSE::Updater
             std::string tag = item.value("tag_name", "");
             if (tag.empty())
                 continue;
-            SemVer sv = ParseSemVer(tag);
-            if (SemVerGreater(sv, best))
+            Semver::SemVer sv = Semver::ParseSemVer(tag);
+            if (Semver::SemVerGreater(sv, best))
             {
                 best = sv;
                 bestTag = tag;
@@ -447,7 +444,7 @@ namespace AnyFSE::Updater
             throw std::runtime_error("No downloadable asset found for tag");
 
 
-        std::wstring localPath = Tools::Paths::GetTempPath() + L"\\" + App::Constants::UpdaterTempExePrefix + tag + App::Constants::UpdaterTempExeSuffix;
+        const std::filesystem::path localPath = Paths::TempPath() / (L"AnyFSE." + tag + L".Update.exe");
 
         // download
         std::wstring wurl = Tools::Unicode::to_wstring(downloadUrl);
@@ -574,7 +571,7 @@ namespace AnyFSE::Updater
 
         m_thread = std::thread([tag, silentUpdate]()
         {
-            // Paths::GetTempPath initializes WinRT as MTA on this worker thread.
+            // Paths::TempPath initializes WinRT as MTA on this worker thread.
             const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
             UpdaterState finalState = UpdaterState::NetworkFailed;
             try
@@ -584,7 +581,7 @@ namespace AnyFSE::Updater
             }
             catch (const winrt::hresult_error& error)
             {
-                log.Error("Update failed (HRESULT=0x%08lX): %s", static_cast<HRESULT>(error.code()), winrt::to_string(error.message()).c_str());
+                log.Error("Update failed (HRESULT=0x%08lX): %s", (HRESULT)error.code(), winrt::to_string(error.message()).c_str());
             }
             catch (const std::exception& error)
             {

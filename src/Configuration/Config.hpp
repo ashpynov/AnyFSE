@@ -99,7 +99,7 @@ namespace AnyFSE::Configuration
 
     class Config
     {
-            //static const wstring Root;
+            static json Parse(const std::string& content);
             static std::list<LauncherConfig> LauncherConfigs;
 
             Config() {};
@@ -137,12 +137,15 @@ namespace AnyFSE::Configuration
 
             static std::string GetConfigFileA(bool readOnly = true);
             static void Load();
+            // Reads persisted launcher metadata without loading runtime presets or callbacks.
+            static void LoadLauncherInfo();
+            static bool LoadLauncherSettings();
             static bool LoadLauncherSettings(const nlohmann::json &config, const std::wstring &path, LauncherConfig &out,
                 std::optional<LauncherType> type = std::nullopt);
             static bool LoadLauncherSettings(const std::wstring &path, LauncherConfig &out,
                 std::optional<LauncherType> type = std::nullopt);
             static json GetConfig();
-            static bool IsHidListenerEnabled();
+            static bool IsBackgroundEnabled();
             static void LoadExitFSEOnHomeExit();
             static void Save();
 
@@ -165,6 +168,9 @@ namespace AnyFSE::Configuration
             static LauncherConfig GetLauncherDefaults(LauncherType type, const std::wstring& path);
 
             static LauncherConfig Launcher;
+
+            static bool bBaseLoaded;
+            static bool bLauncherLoaded;
 
             static bool    CustomSettings;
 

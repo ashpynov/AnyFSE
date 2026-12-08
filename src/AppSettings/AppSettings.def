@@ -1,3 +1,4 @@
-LIBRARY "AnyFSE.Settings.dll"
+LIBRARY "AnyFSE.UI.dll"
 EXPORTS
     Main @1
+    ShowWizzard @2

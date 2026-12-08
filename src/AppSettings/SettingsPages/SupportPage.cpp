@@ -29,11 +29,11 @@ namespace AnyFSE::App::AppSettings::Settings::Page
                 Layout::LineHeightSmall, Layout::LinePadding, Layout::LineSmallMargin))
             // .SetMaxColumns(1)
             .AddLinkButton(Translate(L"settingsDiscordCommunity"), L"https://discord.gg/hnVwuTzDmk")
-            .AddLinkButton(Translate(L"settingsNavigateLogsFolder"), Tools::Paths::GetLogsPath() + L"\\")
+            .AddLinkButton(Translate(L"settingsNavigateLogsFolder"), Paths::LogsPath() / L"")
             .AddLinkButton(Translate(L"settingsSourceCodeGithub"), L"https://github.com/ashpynov/AnyFSE/")
-            .AddLinkButton(Translate(L"settingsNavigateConfigFolder"), Tools::Paths::GetConfigPath() + L"\\")
+            .AddLinkButton(Translate(L"settingsNavigateConfigFolder"), Paths::ConfigPath() / L"")
             .AddLinkButton(Translate(L"settingsReportIssueGithub"), L"https://github.com/ashpynov/AnyFSE/issues")
-            .AddLinkButton(Translate(L"settingsNavigateSplashFolder"), Tools::Paths::GetSplashDefaultPath() + L"\\");
+            .AddLinkButton(Translate(L"settingsNavigateSplashFolder"), Paths::SplashDefaultPath() / L"");
 
         support.SetState(FluentDesign::SettingsLine::Opened);
 

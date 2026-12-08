@@ -19,7 +19,6 @@
     <RootNamespace>AnyFSE</RootNamespace>
     <AssemblyDescription>AnyFSE Installer</AssemblyDescription>
     <WindowsSdkToolsPath>$(WindowsSdkDir)bin\$(WindowsTargetPlatformVersion)\x64</WindowsSdkToolsPath>
-    <MakePriExe>$(WindowsSdkToolsPath)\MakePri.exe</MakePriExe>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <Import Project="AnyFSE.Version.props" />
@@ -72,7 +71,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <UACExecutionLevel>AsInvoker</UACExecutionLevel>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <DelayLoadDLLs>api-ms-win-gaming-experience-l1-1-0.dll</DelayLoadDLLs>
       <!-- <AdditionalDependencies>Shell32.lib;Ole32.lib;User32.lib;ComCtl32.lib;Advapi32.lib</AdditionalDependencies> -->
@@ -100,7 +99,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <UACExecutionLevel>AsInvoker</UACExecutionLevel>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <DelayLoadDLLs>api-ms-win-gaming-experience-l1-1-0.dll</DelayLoadDLLs>
@@ -118,47 +117,36 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
-    <ClCompile Include="src\AppInstaller\AppInstaller.cpp" />
-    <ClCompile Include="src\AppInstaller\AppInstaller_Install.cpp" />
-    <ClCompile Include="src\AppInstaller\AppInstaller_Page.cpp" />
-    <ClCompile Include="src\AppInstaller\AppInstaller_Tools.cpp" />
-    <ClCompile Include="src\AppInstaller\Admin.cpp" />
-    <ClCompile Include="src\AppInstaller\Zip.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller.cpp" />
+    <ClCompile Include="src\Installer\Wizzard.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Install.cpp" />
+    <ClCompile Include="src\Installer\UninstallCleanup.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Migrate.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Tools.cpp" />
+    <ClCompile Include="src\Installer\Admin.cpp" />
+    <ClCompile Include="src\Options\Options.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\Zip.cpp" />
     <ClCompile Include="src\Tools\miniz\miniz.c" />
-    <ClCompile Include="src\FluentDesign\Theme.cpp" />
-    <ClCompile Include="src\FluentDesign\FluentControl.cpp" />
-    <ClCompile Include="src\FluentDesign\Align.cpp" />
-    <ClCompile Include="src\FluentDesign\Theme_Colors.cpp" />
-    <ClCompile Include="src\FluentDesign\Button.cpp" />
-    <ClCompile Include="src\FluentDesign\CheckBox.cpp" />
-    <ClCompile Include="src\FluentDesign\Static.cpp" />
-    <ClCompile Include="src\FluentDesign\TextBox.cpp" />
-    <ClCompile Include="src\FluentDesign\Popup.cpp" />
     <ClCompile Include="src\Tools\Packages.cpp" />
+    <ClCompile Include="src\Tools\HomeApp.cpp" />
+    <ClCompile Include="src\Tools\PriIndexer.cpp" />
     <ClCompile Include="src\Tools\Event.cpp" />
     <ClCompile Include="src\Tools\Registry.cpp" />
-    <ClCompile Include="src\Tools\Autorun.cpp" />
     <ClCompile Include="src\Configuration\Config.cpp" />
-    <ClCompile Include="src\Configuration\Config.Launchers.cpp" />
-    <ClCompile Include="src\App\Launchers.cpp" />
     <ClCompile Include="src\Tools\Elevated.cpp" />
-    <ClCompile Include="src\Tools\WindowClosedEvent.cpp" />
+    <ClCompile Include="src\App\Task\Task.Handlers.DeviceForm.cpp" />
     <ClCompile Include="src\Tools\Unicode.cpp" />
     <ClCompile Include="src\Tools\Window.cpp" />
     <ClCompile Include="src\Tools\Process.cpp" />
-    <ClCompile Include="src\AppInstaller\ScheduledTask.cpp" />
+    <ClCompile Include="src\Installer\ScheduledTask.cpp" />
     <ClCompile Include="src\Tools\Icon.cpp" />
     <ClCompile Include="src\Tools\Paths.cpp" />
-    <ClCompile Include="src\Tools\Localization.cpp" />
     <ClCompile Include="src\Logging\*.cpp" />
     <ClCompile Include="src\App\GamingExperience.cpp" />
     <ClCompile Include="src\Ally\Services.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="Localization\*.json" />
-  </ItemGroup>
-  <ItemGroup>
-    <ResourceCompile Include="src\AppInstaller\Installer.rc">
+    <ResourceCompile Include="src\Installer\Installer.rc">
         <PreprocessorDefinitions Condition="'$(Offline)'=='Offline'">
             OFFLINE_INSTALLER;
             BUILD_ARCHIVE=\"$(OutDir.Replace('\', '\\'))$(AssemblyProduct).$(AssemblyVersion).zip\";
@@ -178,7 +166,7 @@
     <ProjectReference Include="AnyFSE.vcxproj">
       <Project>{9D1A8C46-5C52-4E5A-B0EE-123456789ABC}</Project>
     </ProjectReference>
-    <ProjectReference Include="AnyFSE.Settings.vcxproj">
+    <ProjectReference Include="AnyFSE.UI.vcxproj">
       <Project>{7F3A9B1C-82D4-4E5F-91A6-B8C7D2E4F619}</Project>
     </ProjectReference>
     <ProjectReference Include="AnyFSE.ACSEFilterHook.vcxproj">
@@ -195,17 +183,19 @@
   <Target Name="CreateInstallerArchives" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences">
     <ItemGroup>
       <ApplicationFiles Include="$(OutDir)AnyFSE.exe" />
-      <ApplicationFiles Include="$(OutDir)AnyFSE.Settings.dll" />
+      <ApplicationFiles Include="$(OutDir)AnyFSE.UI.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterHook.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterInjector.exe" />
       <ApplicationFiles Include="$(OutDir)unins000.exe" />
       <RegistrationFiles Include="$(MSBuildProjectDirectory)\AppxManifest.xml;$(MSBuildProjectDirectory)\AppxManifest.template;$(MSBuildProjectDirectory)\CustomCapability.SCCD" />
       <PayloadAssets Include="$(MSBuildProjectDirectory)\Assets\*" />
       <PayloadLocalization Include="$(MSBuildProjectDirectory)\localization\*.json" />
-      <ApplicationDumpFiles Include="$(OutDir)AnyFSE*.pdb" Exclude="$(OutDir)AnyFSE.Installer*.pdb" />
+      <ApplicationDumpFiles Include="$(OutDir)%(ApplicationFiles.Filename).pdb" Condition="Exists('$(OutDir)%(ApplicationFiles.Filename).pdb')" />
     </ItemGroup>
     <Error Condition="!Exists('%(ApplicationFiles.Identity)')" Text="Required installer file is missing: %(ApplicationFiles.Identity)" />
     <Error Condition="'@(PayloadLocalization)' == ''" Text="No source localization files were found." />
+    <Exec Condition="'$(SELF_SIGN)' == 'true' And '$(GITHUB_ACTIONS)' != 'true'"
+          Command="pwsh.exe -NoProfile -File &quot;$(MSBuildProjectDirectory)\scripts\Sign-Files.ps1&quot; -Directory &quot;$(OutDir).&quot; -Subject &quot;CN=$(AssemblyCompany)&quot;" />
     <RemoveDir Directories="$(PayloadDir)" />
     <MakeDir Directories="$(PayloadDir)" />
     <Copy SourceFiles="@(ApplicationFiles)" DestinationFolder="$(PayloadDir)" />
@@ -217,14 +207,18 @@
       <PDBFiles>@(ApplicationDumpFiles-&gt;'&quot;%(Filename)%(Extension)&quot;', ' ')</PDBFiles>
     </PropertyGroup>
     <MakeDir Directories="$(IntDir)" />
-    <Exec Command="&quot;$(MakePriExe)&quot; createconfig /cf &quot;$(IntDir)priconfig.xml&quot; /dq en-US /o" />
-    <Exec Command="&quot;$(MakePriExe)&quot; new /pr &quot;$(PayloadDir)&quot; /cf &quot;$(IntDir)priconfig.xml&quot; /of &quot;$(PayloadDir)\resources.pri&quot; /o" />
     <ZipDirectory SourceDirectory="$(PayloadDir)" DestinationFile="$(PayloadZip)" Overwrite="true" />
+
+
     <Exec Command="tar -a -cf &quot;$(AssemblyProduct).$(AssemblyVersion).pdb.zip&quot; $(PDBFiles)" WorkingDirectory="$(OutDir)" />
   </Target>
 
   <Target Name="CleanInstallerStaging" AfterTargets="Build">
     <RemoveDir Directories="$(PayloadDir)" />
+  </Target>
+
+  <Target Name="SignInstaller" AfterTargets="Build" Condition="'$(SELF_SIGN)' == 'true' And '$(GITHUB_ACTIONS)' != 'true'">
+    <Exec Command="pwsh.exe -NoProfile -File &quot;$(MSBuildProjectDirectory)\scripts\Sign-Files.ps1&quot; -Directory &quot;$(OutDir).&quot; -Installer -InstallerName &quot;$(TargetName)$(TargetExt)&quot; -Subject &quot;CN=$(AssemblyCompany)&quot;" />
   </Target>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

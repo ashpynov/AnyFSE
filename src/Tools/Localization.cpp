@@ -6,6 +6,7 @@
 #include <cwctype>
 #include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <string>
@@ -13,6 +14,7 @@
 #include <vector>
 #include <set>
 
+#include "App/Constants.hpp"
 #include "Tools/Unicode.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/nlohmann/adl_serializer_wstring.hpp"
@@ -20,59 +22,13 @@
 
 namespace AnyFSE::Tools::Localization
 {
-    bool Initialize(const std::wstring &code);
-    std::vector<LocaleInfo> EnumerateLocales();
-
     namespace
     {
         std::map<std::wstring, std::wstring> g_dictionary;
+        std::map<std::wstring, std::string> g_wizzardLocales;
         std::mutex g_lock;
         std::wstring g_forcedLocale;
         std::wstring g_currentLocale = L"en_US";
-
-        BOOL CALLBACK EnumLocalizationResNameProc(HMODULE hModule, LPCWSTR lpszType, LPWSTR lpszName, LONG_PTR lParam)
-        {
-            auto *locales = reinterpret_cast<ResourceLocales *>(lParam);
-            if (!locales || IS_INTRESOURCE(lpszName))
-            {
-                return TRUE;
-            }
-
-            HRSRC hResource = FindResourceW(hModule, lpszName, lpszType);
-            if (!hResource)
-            {
-                return TRUE;
-            }
-
-            HGLOBAL hGlobal = LoadResource(hModule, hResource);
-            if (!hGlobal)
-            {
-                return TRUE;
-            }
-
-            DWORD size = SizeofResource(hModule, hResource);
-            const void *ptr = LockResource(hGlobal);
-            if (!ptr || !size)
-            {
-                return TRUE;
-            }
-
-            std::wstring code = lpszName;
-            if (code.size() >= 2 && code.front() == L'"' && code.back() == L'"')
-            {
-                code = code.substr(1, code.size() - 2);
-            }
-            std::transform(code.begin(), code.end(), code.begin(), towupper);
-            (*locales)[code] = std::string(static_cast<const char *>(ptr), static_cast<size_t>(size));
-            return TRUE;
-        }
-
-        ResourceLocales LoadResourceLocalesFromModule(HMODULE hModule)
-        {
-            ResourceLocales locales;
-            EnumResourceNamesW(hModule, L"LOCALIZATION", EnumLocalizationResNameProc, reinterpret_cast<LONG_PTR>(&locales));
-            return locales;
-        }
 
         std::wstring GetUserDefaultLocaleCode()
         {
@@ -93,21 +49,28 @@ namespace AnyFSE::Tools::Localization
             return localeCode;
         }
 
+        bool ReadFileUtf8(const std::wstring &filePath, std::string &content)
+        {
+            std::ifstream file(filePath, std::ios::binary);
+            if (!file.is_open())
+            {
+                return false;
+            }
+            content.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+            return true;
+        }
+
         std::wstring GetPreferedLocale()
         {
             namespace fs = std::filesystem;
 
-            const fs::path configPath = fs::path(Paths::GetConfigPath()) / L"AnyFSE.json";
-            std::error_code ec;
-            if (!fs::exists(configPath, ec))
-            {
-                return L"";
-            }
-
+            const fs::path configPath = Paths::ConfigPath() / App::Constants::AnyFseConfigFile;
             try
             {
-                std::ifstream file(configPath);
-                const auto config = nlohmann::json::parse(file);
+                std::string content;
+                if (!ReadFileUtf8(configPath.native(), content))
+                    return L"";
+                const nlohmann::json config = nlohmann::json::parse(content);
                 return config.value(nlohmann::json::json_pointer("/Locale"), std::wstring());
             }
             catch (...)
@@ -121,17 +84,6 @@ namespace AnyFSE::Tools::Localization
             std::lock_guard<std::mutex> guard(g_lock);
             g_forcedLocale = localeCode;
             return g_forcedLocale;
-        }
-
-        bool ReadFileUtf8(const std::wstring &filePath, std::string &content)
-        {
-            std::ifstream file(filePath, std::ios::binary);
-            if (!file.is_open())
-            {
-                return false;
-            }
-            content.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-            return true;
         }
 
         bool LoadLanguageJsonToMap(const nlohmann::json &parsed, std::map<std::wstring, std::wstring> &out)
@@ -149,30 +101,6 @@ namespace AnyFSE::Tools::Localization
                 }
 
                 out[Unicode::to_wstring(key)] = Unicode::to_wstring(value.get<std::string>());
-            }
-
-            return true;
-        }
-
-        bool LoadLanguageFileToMap(const std::wstring &filePath, std::map<std::wstring, std::wstring> &out)
-        {
-            std::string content;
-            if (!ReadFileUtf8(filePath, content))
-            {
-                return false;
-            }
-
-            try
-            {
-                const auto parsed = nlohmann::json::parse(content);
-                if (!LoadLanguageJsonToMap(parsed, out))
-                {
-                    return false;
-                }
-            }
-            catch (...)
-            {
-                return false;
             }
 
             return true;
@@ -196,6 +124,12 @@ namespace AnyFSE::Tools::Localization
             return true;
         }
 
+        bool LoadLanguageFileToMap(const std::wstring &filePath, std::map<std::wstring, std::wstring> &out)
+        {
+            std::string content;
+            return ReadFileUtf8(filePath, content) && LoadLanguageContentToMap(content, out);
+        }
+
         bool LoadLanguageFile(const std::wstring &filePath)
         {
             std::map<std::wstring, std::wstring> parsed;
@@ -211,14 +145,14 @@ namespace AnyFSE::Tools::Localization
         }
 
         bool MergeLocaleFromMap(
-            const ResourceLocales &resourceLocales,
+            const std::map<std::wstring, std::string>& locales,
             const std::wstring &code)
         {
             std::wstring upperCode = code;
             std::transform(upperCode.begin(), upperCode.end(), upperCode.begin(), towupper);
 
-            const auto it = resourceLocales.find(upperCode);
-            if (it == resourceLocales.end())
+            const auto it = locales.find(upperCode);
+            if (it == locales.end())
             {
                 return false;
             }
@@ -236,11 +170,11 @@ namespace AnyFSE::Tools::Localization
             return true;
         }
 
-        bool InitializeFromResourceLocales(const ResourceLocales &resourceLocales, const std::wstring &code)
+        bool InitializeFromMap(const std::map<std::wstring, std::string>& locales, const std::wstring &code)
         {
             SetPreferredLocale(!code.empty() ? code : GetPreferedLocale());
 
-            if (resourceLocales.empty())
+            if (locales.empty())
             {
                 return Initialize(code);
             }
@@ -249,13 +183,14 @@ namespace AnyFSE::Tools::Localization
             g_dictionary.clear();
             g_currentLocale = L"en_US";
 
-            MergeLocaleFromMap(resourceLocales, L"en_US");
+            if (!MergeLocaleFromMap(locales, L"en_US"))
+                return false;
 
             std::wstring localeFileName = !g_forcedLocale.empty() ? g_forcedLocale : GetUserDefaultLocaleCode();
 
             if (!localeFileName.empty() && _wcsicmp(localeFileName.c_str(), L"en_US") != 0)
             {
-                if (MergeLocaleFromMap(resourceLocales, localeFileName))
+                if (MergeLocaleFromMap(locales, localeFileName))
                 {
                     g_currentLocale = localeFileName;
                 }
@@ -264,9 +199,9 @@ namespace AnyFSE::Tools::Localization
             return true;
         }
 
-        std::vector<LocaleInfo> EnumerateResourceLocales(const ResourceLocales &resourceLocales)
+        std::vector<LocaleInfo> EnumerateFromMap(const std::map<std::wstring, std::string>& locales)
         {
-            if (resourceLocales.empty())
+            if (locales.empty())
             {
                 return EnumerateLocales();
             }
@@ -274,7 +209,7 @@ namespace AnyFSE::Tools::Localization
             std::vector<LocaleInfo> result;
             std::set<std::wstring> seen;
 
-            for (const auto &[code, content] : resourceLocales)
+            for (const auto &[code, content] : locales)
             {
                 std::wstring upperCode = code;
                 std::transform(upperCode.begin(), upperCode.end(), upperCode.begin(), towupper);
@@ -321,12 +256,12 @@ namespace AnyFSE::Tools::Localization
         g_dictionary.clear();
         g_currentLocale = L"en_US";
 
-        const fs::path programDataPath = fs::path(Paths::GetDataPath()) / L"Localization";
-        const fs::path exeAssetsPath = fs::path(Paths::GetExePath()) / L"Localization";
+        const fs::path programDataPath = Paths::DataPath() / L"Localization";
+        const fs::path exeAssetsPath = Paths::ExePath() / L"Localization";
 
         // Base language: first existing source wins (ProgramData has priority).
-        LoadLanguageFile((programDataPath / L"en_US.json").wstring()) ||
-        LoadLanguageFile((exeAssetsPath / L"en_US.json").wstring());
+        LoadLanguageFile(programDataPath / L"en_US.json") ||
+        LoadLanguageFile(exeAssetsPath / L"en_US.json");
 
 
         std::wstring localeFileName = !g_forcedLocale.empty() ? g_forcedLocale : GetUserDefaultLocaleCode();
@@ -336,8 +271,8 @@ namespace AnyFSE::Tools::Localization
             if (_wcsicmp(localeFileName.c_str(), L"en_US") != 0)
             {
                 const bool loaded =
-                    LoadLanguageFile((programDataPath / (localeFileName + L".json")).wstring()) ||
-                    LoadLanguageFile((exeAssetsPath / (localeFileName + L".json")).wstring());
+                    LoadLanguageFile(programDataPath / (localeFileName + L".json")) ||
+                    LoadLanguageFile(exeAssetsPath / (localeFileName + L".json"));
                 if (loaded)
                 {
                     g_currentLocale = localeFileName;
@@ -348,14 +283,38 @@ namespace AnyFSE::Tools::Localization
         return true;
     }
 
-    bool InitializeFromLocales(const std::wstring &code)
+    bool InitializeWizzard(const std::wstring &code)
     {
-        return InitializeFromResourceLocales(LoadResourceLocales(), code);
+        if (g_wizzardLocales.empty())
+        {
+            HMODULE module = nullptr;
+            constexpr DWORD flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+            if (!GetModuleHandleEx(flags, (LPCWSTR)&g_wizzardLocales, &module))
+                return false;
+            wchar_t path[MAX_PATH];
+            const DWORD size = GetModuleFileName(module, path, MAX_PATH);
+            if (!size || size >= MAX_PATH)
+                return false;
+            const std::filesystem::path folder = std::filesystem::path(path).parent_path() / App::Constants::LocalizationDirectory;
+            std::error_code error;
+            for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder, error))
+            {
+                if (entry.path().extension() != L".json" || !entry.is_regular_file(error))
+                    continue;
+
+                std::string content;
+                if (ReadFileUtf8(entry.path().native(), content))
+                    g_wizzardLocales.emplace(Unicode::to_upper(entry.path().stem().native()), std::move(content));
+            }
+        }
+        if (!g_wizzardLocales.count(L"EN_US"))
+            return false;
+        return InitializeFromMap(g_wizzardLocales, code);
     }
 
-    ResourceLocales LoadResourceLocales()
+    std::vector<LocaleInfo> EnumerateWizzardLocales()
     {
-        return LoadResourceLocalesFromModule(GetModuleHandleW(NULL));
+        return EnumerateFromMap(g_wizzardLocales);
     }
 
     std::vector<LocaleInfo> EnumerateLocales()
@@ -380,7 +339,7 @@ namespace AnyFSE::Tools::Localization
                 }
 
                 LocaleInfo info;
-                info.code = entry.path().stem().wstring();
+                info.code = entry.path().stem();
                 if (seen.find(info.code) != seen.end())
                 {
                     continue;
@@ -388,7 +347,7 @@ namespace AnyFSE::Tools::Localization
 
                 info.language = info.code;
                 std::map<std::wstring, std::wstring> parsed;
-                if (LoadLanguageFileToMap(entry.path().wstring(), parsed))
+                if (LoadLanguageFileToMap(entry.path(), parsed))
                 {
                     const auto it = parsed.find(L"language");
                     if (it != parsed.end() && !it->second.empty())
@@ -403,8 +362,8 @@ namespace AnyFSE::Tools::Localization
         };
 
         // ProgramData has priority for duplicates.
-        scan(fs::path(Paths::GetDataPath()) / L"Localization");
-        scan(fs::path(Paths::GetExePath()) / L"localization");
+        scan(Paths::DataPath() / L"Localization");
+        scan(Paths::ExePath() / L"localization");
 
         std::sort(result.begin(), result.end(), [](const LocaleInfo &a, const LocaleInfo &b)
         {
@@ -412,11 +371,6 @@ namespace AnyFSE::Tools::Localization
         });
 
         return result;
-    }
-
-    std::vector<LocaleInfo> EnumerateResourceLocales()
-    {
-        return EnumerateResourceLocales(LoadResourceLocales());
     }
 
     std::wstring GetCurrentLocale()
@@ -450,7 +404,7 @@ namespace AnyFSE::Tools::Localization
             return format;
         }
 
-        std::wstring formatted(static_cast<size_t>(len), L'\0');
+        std::wstring formatted((size_t)len, L'\0');
         _vsnwprintf_s(formatted.data(), formatted.size() + 1, _TRUNCATE, format.c_str(), args);
         return formatted;
     }

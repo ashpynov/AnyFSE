@@ -176,11 +176,13 @@ namespace FluentDesign
                 int currentShift = currentPos - m_pressedPos;
                 m_pressedPath += abs(currentShift);
 
-                if (m_isChecked)
-                    m_thumbShift = min(max(-m_theme.DpiScale(Layout_ItemWidth-Layout_ItemHeight-1), currentShift), 0);
-                else
-                    m_thumbShift = min(max(0, currentShift), m_theme.DpiScale(Layout_ItemWidth-Layout_ItemHeight-1));
-                InvalidateRect(hWnd, NULL, TRUE);
+                const int travel = m_theme.DpiScale(Layout_ItemWidth - Layout_ItemHeight - 1);
+                const int shift = m_isChecked ? min(max(-travel, currentShift), 0) : min(max(0, currentShift), travel);
+                if (shift != m_thumbShift)
+                {
+                    m_thumbShift = shift;
+                    InvalidateRect(hWnd, NULL, FALSE);
+                }
             }
             break;
 
@@ -204,11 +206,11 @@ namespace FluentDesign
             {
                 m_buttonPressed = false;
                 ReleaseCapture();
+                InvalidateRect(hWnd, NULL, FALSE);
                 int treshhold = m_theme.DpiScale(Layout_ItemWidth - Layout_ItemHeight - 1) / 2;
                 if (m_pressedPath < treshhold || abs(m_thumbShift) > treshhold)
                 {
                     m_isChecked = !m_isChecked;
-                    InvalidateRect(hWnd, NULL, TRUE);
                     OnChanged.Notify();
                 }
             }

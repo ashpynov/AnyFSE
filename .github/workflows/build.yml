@@ -35,7 +35,7 @@ jobs:
           if-no-files-found: error
           path: |
             build/Release/AnyFSE.exe
-            build/Release/AnyFSE.Settings.dll
+            build/Release/AnyFSE.UI.dll
             build/Release/AnyFSE.ACSEFilterHook.dll
             build/Release/AnyFSE.ACSEFilterInjector.exe
             build/Release/unins000.exe
@@ -156,7 +156,7 @@ jobs:
           RELEASE_VERSION: ${{ needs.build-installer.outputs.version }}
         run: |
           $version = $env:RELEASE_VERSION
-          ./scripts/Test-VirusTotal.ps1 -FilePath "release-assets/AnyFSE.Installer.$version.exe" -ResultPath build/virustotal-result.json
+          ./scripts/Check-VirusTotal.ps1 -FilePath "release-assets/AnyFSE.Installer.$version.exe" -ResultPath build/virustotal-result.json
           $result = Get-Content build/virustotal-result.json -Raw | ConvertFrom-Json
           "report-url=$($result.reportUrl)" >> $env:GITHUB_OUTPUT
           "sha256=$($result.sha256)" >> $env:GITHUB_OUTPUT

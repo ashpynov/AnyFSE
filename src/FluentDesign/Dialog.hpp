@@ -1,3 +1,5 @@
+#pragma once
+
 #include <string>
 #include "Theme.hpp"
 
@@ -40,7 +42,8 @@ namespace FluentDesign
             INT_PTR InstanceDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
             static INT_PTR CALLBACK DialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
-            INT_PTR Show(HWND hParent);
+            INT_PTR Show(HWND hParent, DWORD style = 0, DWORD extendedStyle = 0);
+            void DrawDialog(HDC hdc, RECT clientRect);
 
             Dialog(){}
 

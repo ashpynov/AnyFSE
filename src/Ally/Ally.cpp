@@ -8,6 +8,7 @@
 #include "Ally/Handlers.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
+#include "Tools/Elevated.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Registry.hpp"
@@ -19,11 +20,16 @@
 #include "App/GamingExperience.hpp"
 #include "Ally/Controller.hpp"
 #include "Ally/Profile.hpp"
+#include "Ally/ACSEfilter/Config.h"
+#include "Ally/ACSEfilter/State.hpp"
 
 using namespace AnyFSE::App;
 
 namespace Ally
 {
+    static Logger log = LogManager::GetLogger("Background");
+
+#ifndef ANYFSE_SETTINGS
     struct ControlModeHotkey
     {
         int id;
@@ -33,8 +39,6 @@ namespace Ally
         const char* combination;
     };
 
-    static Logger log = LogManager::GetLogger("HIDListener");
-    static const wchar_t *HidListenerClass = L"HIDListener";
     static constexpr int HotkeyEnterFSEWithReboot = (int)GamingExperience::ConfirmationMode::Reboot;
     static constexpr int HotkeyEnterFSENow = (int)GamingExperience::ConfirmationMode::Now;
     static constexpr UINT ControlModeModifiers = MOD_WIN | MOD_ALT | MOD_CONTROL | MOD_NOREPEAT;
@@ -96,6 +100,7 @@ namespace Ally
 
         return rebootRegistered || nowRegistered || profileRegistered;
     }
+#endif
 
     bool IsSupported()
     {
@@ -235,6 +240,7 @@ namespace Ally
         return false;
     }
 
+#ifndef ANYFSE_SETTINGS
     void Load()
     {
         Config::Load();
@@ -330,7 +336,7 @@ namespace Ally
         if (IsServiceEvent(key))
             return;
 
-        const EventCode doubleKey = static_cast<EventCode>(key + Double);
+        const EventCode doubleKey = (EventCode)(key + Double);
         if (pressedKey != Unknown)
         {
             const bool twice = key == pressedKey && ButtonBind[doubleKey];
@@ -353,6 +359,12 @@ namespace Ally
         }
         if (ButtonBind[key])
             ButtonBind[key]();
+    }
+
+    static void ReleaseMode(bool &modePressed, Controller &controller)
+    {
+        modePressed = false;
+        controller.Stop();
     }
 
     void OnInput(bool hidEnabled, HANDLE hDevice, HRAWINPUT rawInput, bool* pbModePressed, Controller& controller,
@@ -399,8 +411,7 @@ namespace Ally
             {
                 if (*pbModePressed)
                 {
-                    *pbModePressed = false;
-                    controller.Stop();
+                    ReleaseMode(*pbModePressed, controller);
                 }
             }
             else if (*pbModePressed &&
@@ -437,7 +448,7 @@ namespace Ally
                 INPUT input {};
                 input.type = INPUT_MOUSE;
                 input.mi.dwFlags = MOUSEEVENTF_WHEEL;
-                input.mi.mouseData = static_cast<DWORD>(id == HotkeyScrollUp ? WHEEL_DELTA : -WHEEL_DELTA);
+                input.mi.mouseData = (DWORD)(id == HotkeyScrollUp ? WHEEL_DELTA : -WHEEL_DELTA);
                 if (SendInput(1, &input, sizeof(input)) != 1)
                     log.Warn("Could not send cursor scroll input: error %lu", GetLastError());
                 break;
@@ -493,8 +504,12 @@ namespace Ally
         }
     }
 
-    DWORD WINAPI HIDListener(LPVOID lpParam)
+    DWORD WINAPI Background(LPVOID lpParam)
     {
+        SetACSEFilterOptions(Config::AllyHidEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
+        if (FindWindow(Constants::BackgroundWindowClass, NULL) != NULL)
+            return 0;
+
         bool hidEnabled = (Config::AllyHidEnable || Config::AllyHidModeMouse) && Ally::IsSupported();
         if (!hidEnabled && !Config::HotkeysEnable && !(Config::AllyControlModeHotkeys && Ally::IsSupported()))
         {
@@ -502,11 +517,6 @@ namespace Ally
         }
 
         HANDLE hDevice = hidEnabled ? Ally::FindHIDDevice() : NULL;
-
-        if (FindWindow(HidListenerClass,NULL) != NULL)
-        {
-            return -1;
-        }
 
         AnyFSE::Tools::EnablePowerEfficencyMode(true);
         if (hidEnabled)
@@ -518,10 +528,10 @@ namespace Ally
         WNDCLASS wc = {0};
         wc.lpfnWndProc = DefWindowProc;
         wc.hInstance = GetModuleHandle(NULL);
-        wc.lpszClassName = HidListenerClass;
+        wc.lpszClassName = Constants::BackgroundWindowClass;
         RegisterClass(&wc);
 
-        HWND hwnd = CreateWindow(HidListenerClass, NULL, 0, 0, 0, 0, 0, NULL, NULL, GetModuleHandle(NULL), NULL);
+        HWND hwnd = CreateWindow(Constants::BackgroundWindowClass, NULL, 0, 0, 0, 0, 0, NULL, NULL, GetModuleHandle(NULL), NULL);
         if (!hwnd)
         {
             return -1;
@@ -568,7 +578,7 @@ namespace Ally
                 // Ignore scroll notifications still queued after the registrations were released.
                 if ((msg.wParam == HotkeyScrollUp || msg.wParam == HotkeyScrollDown) && !controller.HasScrollHotkeys())
                     break;
-                OnHotkey(static_cast<int>(msg.wParam));
+                OnHotkey((int)msg.wParam);
                 break;
             case WM_USER:
                 OnUser(hwnd, hidEnabled, hDevice, rid, bModePressed, controller, pressedKey);
@@ -578,7 +588,7 @@ namespace Ally
             DispatchMessage(&msg);
         }
         FinishPress(hwnd, pressedKey, false);
-        controller.Stop();
+        ReleaseMode(bModePressed, controller);
         UnregisterHotKey(hwnd, HotkeyEnterFSEWithReboot);
         UnregisterHotKey(hwnd, HotkeyEnterFSENow);
         for (const ControlModeHotkey& hotkey : controlModeHotkeys)
@@ -587,39 +597,34 @@ namespace Ally
         log.Trace("Exit HID and hotkey sink thread");
         return 0;
     }
+#endif
+
+    bool SetACSEFilterOptions(DWORD options)
+    {
+        ACSEFilter::State state;
+        for (int attempt = 0; !state.Open(FILE_MAP_WRITE); ++attempt)
+        {
+            const DWORD error = GetLastError();
+            // A service starting at logon may not have published the mapping yet.
+            if (error == ERROR_FILE_NOT_FOUND && attempt < 20 && IsInjectorEnabled())
+            {
+                Sleep(100);
+                continue;
+            }
+            if (error != ERROR_FILE_NOT_FOUND)
+                log.Warn("Could not open ACSE filter state: error %lu", error);
+            SetLastError(error);
+            return false;
+        }
+        state.Write(options);
+        return true;
+    }
 
     void EnableACSEInjector(bool bEnable)
     {
-        bEnable &= IsNativeHandlerEnabled();
-
-        if (IsInjectorEnabled() == bEnable )
-        {
-            return;
-        }
-
-        const std::wstring injectorExe = std::filesystem::path(AnyFSE::Tools::Paths::GetInstallPath()).append(Constants::InjectorExe).wstring();
-        SHELLEXECUTEINFOW execute = {};
-        execute.cbSize = sizeof(execute);
-        execute.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-        execute.lpFile = injectorExe.c_str();
-        execute.lpParameters = bEnable ? Constants::CreateServiceArgument : Constants::RemoveServiceArgument;
-        execute.nShow = SW_HIDE;
-        if (!ShellExecuteExW(&execute))
-        {
-            log.Error(log.APIError(), "Could not launch injector service operation");
-            return;
-        }
-        if (!execute.hProcess)
-        {
-            log.Error("Injector service operation returned no process handle");
-            return;
-        }
-        DWORD exitCode = ERROR_GEN_FAILURE;
-        if (WaitForSingleObject(execute.hProcess, INFINITE) != WAIT_OBJECT_0 || !GetExitCodeProcess(execute.hProcess, &exitCode))
-            log.Error(log.APIError(), "Could not obtain injector service operation result");
-        else if (exitCode != ERROR_SUCCESS)
-            log.Error("Injector service operation failed: %lu", exitCode);
-        CloseHandle(execute.hProcess);
+        if (!Elevated::SetInjectorEnabled(bEnable))
+            log.Error("Could not apply injector service settings");
+        SetACSEFilterOptions(bEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
     }
 
     bool IsNativeHandlerEnabled()
@@ -632,9 +637,9 @@ namespace Ally
         return 0 != Process::FindFirstByExe(Constants::InjectorExe);
     }
 
-    bool UpdateHidListener()
+    bool UpdateBackground()
     {
-        HWND hWnd = FindWindow(Ally::HidListenerClass, L"");
+        HWND hWnd = FindWindow(Constants::BackgroundWindowClass, L"");
         if (hWnd)
         {
             if (PostMessage(hWnd, WM_USER, 0, 0))
@@ -644,12 +649,12 @@ namespace Ally
         return false;
     }
 
-    bool EnsureListener()
+    bool EnsureBackground()
     {
         if (Ally::CheckListener())
         {
             log.Debug("Background HID/hotkey listener is not running; starting it\n");
-            Process::StartProtocol(Constants::AnyFseProtocolHidListener);
+            Elevated::StartBackground();
         }
         return false;
     }
@@ -658,13 +663,14 @@ namespace Ally
     {
         return (Config::HotkeysEnable ||
             ((Config::AllyHidEnable || Config::AllyHidModeMouse || Config::AllyControlModeHotkeys) && Ally::IsSupported()))
-            && FindWindow(HidListenerClass, NULL) == NULL;
+            && FindWindow(Constants::BackgroundWindowClass, NULL) == NULL;
     }
 
+#ifndef ANYFSE_SETTINGS
     bool SetupListener()
     {
         DWORD threadId = 0;
-        hHidThread = CreateThread(NULL, 0, HIDListener, NULL, 0, &threadId);
+        hHidThread = CreateThread(NULL, 0, Background, NULL, 0, &threadId);
         return hHidThread != NULL;
     }
 
@@ -676,4 +682,5 @@ namespace Ally
         }
         return true;
     }
+#endif
 }

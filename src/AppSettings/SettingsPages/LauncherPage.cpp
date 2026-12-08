@@ -1,7 +1,9 @@
 #include <filesystem>
 #include <windows.h>
 #include "Tools/Registry.hpp"
+#include "Tools/Paths.hpp"
 #include "Tools/Elevated.hpp"
+#include "Tools/Admin.hpp"
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
 #include "Tools/Event.hpp"
@@ -66,7 +68,8 @@ namespace AnyFSE::App::AppSettings::Settings::Page
                 Translate(L"settingsStartLauncherAsAdministratorDescription"),
                 m_asAdminToggle,
                 Layout::LineHeight, Layout::LinePadding, 0)
-            .SetIcon(L'\xE7EF');
+            .SetIcon(L'\xE7EF')
+            .Show(Admin::IsAdminGroupUser());
 
         m_dialog.AddSettingsLine(settingPageList, top,
                 Translate(L"settingsAllowGamepadGameBar"),
@@ -255,7 +258,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             log.Debug("Saving AnyFSE as launcher");
             Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, fseOnStartup);
             if (!Config::IsAnyFSEConfigured())
-                Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, c::AppUserModelId);
+                Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId());
         }
 
         std::wstring savedLauncher = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
@@ -312,14 +315,14 @@ namespace AnyFSE::App::AppSettings::Settings::Page
 
     void LauncherPage::OnRestoreGamingPC()
     {
-        Elevated::Call(c::ElevatedRestoreGamingPC);
+        Elevated::RestoreGamingPC();
         UpdateHomeAppSelection();
     }
 
     void LauncherPage::OnEnableHomeAppSelection()
     {
         m_enableHomeAppSelectionButton.Enable(false);
-        Elevated::Call(c::ElevatedEnableGamingHandheld);
+        Elevated::EnableGamingHandheld();
         m_enableHomeAppSelectionButton.Enable(true);
         UpdateHomeAppSelection();
     }
@@ -342,7 +345,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
 
     void LauncherPage::UpdateRestoreGamingPC()
     {
-        if (Registry::ValueExists(c::DeviceFormRegKey, c::DeviceFormBackupRegValue))
+        if (Admin::IsAdminGroupUser() && Registry::ValueExists(c::DeviceFormRegKey, c::DeviceFormBackupRegValue))
         {
             m_pBrowseLine->OnLink = delegate(OnRestoreGamingPC);
             m_pBrowseLine->SetDescription(Translate(L"settingsRestoreXboxPcMode"));
@@ -409,7 +412,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
     void LauncherPage::UpdateControls()
     {
         const auto defaultsPath = m_config.Type == LauncherType::Custom || m_config.Type == LauncherType::Native
-            ? m_currentLauncherPath : std::filesystem::path(m_currentLauncherPath).parent_path().wstring();
+            ? m_currentLauncherPath : std::filesystem::path(m_currentLauncherPath).parent_path().native();
         Config::GetLauncherDefaults(m_config.Type, defaultsPath, m_defaultConfig);
 
         if (m_defaultConfig.Type == LauncherType::None)
@@ -466,7 +469,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         }
 
         m_pAsAdminLine->Enable(enabledAnyFSE && !m_config.StartCommand.empty()
-            && m_config.StartCommand.find(c::ProtocolSeparator) == std::wstring::npos);
+            && m_config.StartCommand.find(L"://") == std::wstring::npos);
         if (!m_pAsAdminLine->IsEnabled())
         {
             m_asAdminToggle.SetCheck(false);
@@ -493,7 +496,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
     void LauncherPage::OnLauncherChanged()
     {
         const int index = m_launcherCombo.GetSelectedIndex();
-        if (index < 0 || static_cast<size_t>(index) >= m_launcherChoices.size())
+        if (index < 0 || (size_t)index >= m_launcherChoices.size())
             return;
 
         const auto selected = m_launcherChoices[index];
@@ -527,7 +530,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         {
             const auto defaultsPath = m_config.Type == LauncherType::Custom || m_config.Type == LauncherType::Native
                 ? m_currentLauncherPath
-                : std::filesystem::path(m_currentLauncherPath).parent_path().wstring();
+                : std::filesystem::path(m_currentLauncherPath).parent_path().native();
 
             LauncherConfig launcher = Config::GetLauncherDefaults(m_config.Type, defaultsPath);
             Config::UpdatePortableLauncher(launcher);
@@ -543,7 +546,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             const auto& launcher = choice.Launcher;
             m_launcherCombo.AddItem(launcher.Name, choice.Installed ? launcher.IconFile : L"\xE118", L"");
         }
-        m_launcherCombo.SelectItem(static_cast<int>(selectedIndex));
+        m_launcherCombo.SelectItem((int)selectedIndex);
     }
 
     void LauncherPage::UpdateCustomSettings()

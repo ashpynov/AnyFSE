@@ -317,6 +317,8 @@ namespace FluentDesign
     Theme::~Theme()
     {
         // TODO: unsubclass parent wnd
+        if (m_hDialogBack)
+            DeleteObject(m_hDialogBack);
         FreeFonts();
         Gdiplus::GdiplusShutdown(m_gdiplusToken);
     };

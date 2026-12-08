@@ -23,11 +23,14 @@
 
 
 #pragma once
+#include <windows.h>
 
 namespace Ally::Services
 {
     // The caller must already have permission to manage services.
-    bool CreateInjector();
+    bool QueryState(const wchar_t *name, DWORD &state);
+    bool StopInjector();
+    bool CreateInjector(bool start = true);
     bool RemoveInjector();
     bool EnableAsusOptimization();
     bool EnableInjectorService();

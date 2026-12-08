@@ -37,6 +37,7 @@
 #include "Tools/Elevated.hpp"
 #include "Tools/Notification.hpp"
 #include "Tools/Registry.hpp"
+#include "Tools/Paths.hpp"
 #include "Tools/Localization.hpp"
 #include "Tools/Unicode.hpp"
 
@@ -45,7 +46,7 @@
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
 #include "App/ExitFSE.hpp"
-#include "App/MainWindow.hpp"
+#include "App/SplashWindow/SplashWindow.hpp"
 #include "App/Launchers.hpp"
 #include "App/JumpList.hpp"
 #include "Ally/Ally.hpp"
@@ -58,11 +59,11 @@
 namespace AnyFSE::App
 {
     static Logger log = LogManager::GetLogger("App");
+    static constexpr char LibraryEntryPoint[] = "Main";
 
-    int CallLibrary(const WCHAR * library, HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
+    int CallLibrary(const WCHAR * library, HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLine, int nCmdShow)
     {
         HMODULE hModuleDll = NULL;
-        static MainFunc *Main = nullptr;
 
         int result = INT_MIN;
         do
@@ -73,7 +74,7 @@ namespace AnyFSE::App
                 break;
             }
 
-            MainFunc Main = (MainFunc)GetProcAddress(hModuleDll, "Main");
+            MainFunc Main = (MainFunc)GetProcAddress(hModuleDll, LibraryEntryPoint);
             if( !Main )
             {
                 break;
@@ -108,7 +109,8 @@ namespace AnyFSE::App
     int ShowSettings()
     {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        return CallLibrary(Constants::AnyFseSettingsDll, GetModuleHandle(NULL), NULL, NULL, 0);;
+        const std::filesystem::path libraryPath = Paths::ExePath() / Constants::AnyFseUiDll;
+        return CallLibrary(libraryPath.c_str(), GetModuleHandle(NULL), NULL, NULL, 0);
     }
 
     void InitCustomControls()
@@ -170,7 +172,7 @@ namespace AnyFSE::App
         if (Launchers::HasStartupApps(true))
         {
             log.Trace("Trigger elevated startup apps");
-            if (!Elevated::ElevatedStartupApps())
+            if (!Elevated::LaunchStartupApps())
             {
                 log.Error("Failed to launch elevated startup applications");
             }

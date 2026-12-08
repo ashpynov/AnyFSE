@@ -78,7 +78,7 @@ namespace AnyFSE::Tools::Unicode
     std::string to_upper(const std::string &str)
     {
         std::string sstr = str;
-        std::transform(sstr.begin(), sstr.end(), sstr.begin(), [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+        std::transform(sstr.begin(), sstr.end(), sstr.begin(), [](unsigned char ch) { return (char)std::toupper(ch); });
         return sstr;
     }
 }

@@ -24,9 +24,11 @@
 #include <filesystem>
 #include "Config.hpp"
 #include "Tools/Unicode.hpp"
+#include "Tools/nlohmann/json.hpp"
+#include "Tools/nlohmann/adl_serializer_wstring.hpp"
 #include "App/Launchers.hpp"
 
-#ifdef DEFINE_DETECTORS
+#ifdef ANYFSE_SETTINGS
 #include <functional>
 #include <tuple>
 #include <utility>
@@ -250,7 +252,7 @@ namespace AnyFSE::Configuration
             return LauncherType::None;
 
         const auto command = Unicode::to_lower(startCommand);
-        const auto filename = Unicode::to_lower(std::filesystem::path(startCommand).filename().wstring());
+        const auto filename = Unicode::to_lower(std::filesystem::path(startCommand).filename());
         const auto arguments = Unicode::to_lower(startArg);
         LauncherType fallback = LauncherType::Custom;
 
@@ -303,15 +305,64 @@ namespace AnyFSE::Configuration
             out.StartCommand = path;
             out.IsCustom = true;
             out.Name = GetApplicationName(path);
-            out.ProcessName = std::filesystem::path(path).filename().wstring();
+            out.ProcessName = std::filesystem::path(path).filename();
         }
 
         // Only file-based presets use an installation directory. Custom commands and native IDs are already complete.
         if (!path.empty() && recognized && type != LauncherType::Native
             && out.StartCommand.find(L"://") == std::wstring::npos)
-            out.StartCommand = (std::filesystem::path(path) / out.StartCommand).wstring();
+            out.StartCommand = (std::filesystem::path(path) / out.StartCommand);
         if (out.IconFile.empty())
             out.IconFile = out.AppUserModelID.empty() ? out.StartCommand : L"@" + out.AppUserModelID;
         return recognized;
     }
+
+    bool Config::LoadLauncherSettings()
+    {
+        bLauncherLoaded = false;
+        const json config = GetConfig();
+        const std::wstring launcher = config.value(json::json_pointer("/Launcher/Path"), std::wstring());
+        CustomSettings = config.value(json::json_pointer("/Launcher/CustomSettings"), Launcher.IsCustom);
+        bLauncherLoaded = LoadLauncherSettings(config, launcher, Launcher);
+        return bLauncherLoaded;
+    }
+
+    bool Config::LoadLauncherSettings(const json& config, const std::wstring &path, LauncherConfig& out, std::optional<LauncherType> type)
+    {
+        const bool sameLauncher = path == config.value(json::json_pointer("/Launcher/StartCommand"), path);
+        const auto arguments = sameLauncher ? config.value(json::json_pointer("/Launcher/StartArg"), std::wstring()) : std::wstring();
+        const auto configuredType = GetConfiguredLauncher(path, arguments);
+        const auto launcherType = type.value_or(configuredType);
+        const auto defaultsPath = launcherType == LauncherType::Custom || launcherType == LauncherType::Native
+            ? path : std::filesystem::path(path).parent_path().native();
+        GetLauncherDefaults(launcherType, defaultsPath, out);
+
+        if (sameLauncher && out.Type == configuredType)
+            out.Name = config.value(json::json_pointer("/Launcher/Name"), out.Name);
+
+        if ((out.Type == Custom || config.value(json::json_pointer("/Launcher/CustomSettings"), out.IsCustom))
+            && sameLauncher && out.Type == configuredType)
+        {
+            out.StartCommand    = config.value(json::json_pointer("/Launcher/StartCommand"),   out.StartCommand);
+            out.StartArg        = config.value(json::json_pointer("/Launcher/StartArg"),       out.StartArg);
+            //out.ExStyle         = config.value(json::json_pointer("/Launcher/ExStyle"),        out.ExStyle);
+            //out.NoStyle         = config.value(json::json_pointer("/Launcher/NoStyle"),        out.NoStyle);
+            out.ProcessName     = config.value(json::json_pointer("/Launcher/ProcessName"),    out.ProcessName);
+            out.ClassName       = config.value(json::json_pointer("/Launcher/ClassName"),      out.ClassName);
+            out.WindowTitle     = config.value(json::json_pointer("/Launcher/WindowTitle"),    out.WindowTitle);
+            //out.ExStyleAlt      = config.value(json::json_pointer("/Launcher/ExStyleAlt"),     out.ExStyleAlt);
+            //out.NoStyleAlt      = config.value(json::json_pointer("/Launcher/NoStyleAlt"),     out.NoStyleAlt);
+            out.ProcessNameAlt  = config.value(json::json_pointer("/Launcher/ProcessNameAlt"), out.ProcessNameAlt);
+            out.ClassNameAlt    = config.value(json::json_pointer("/Launcher/ClassNameAlt"),   out.ClassNameAlt);
+            out.WindowTitleAlt  = config.value(json::json_pointer("/Launcher/WindowTitleAlt"), out.WindowTitleAlt);
+            out.IconFile        = config.value(json::json_pointer("/Launcher/IconFile"),       out.IconFile);
+        }
+        return true;
+    }
+
+    bool Config::LoadLauncherSettings(const std::wstring& path, LauncherConfig& out, std::optional<LauncherType> type)
+    {
+        return LoadLauncherSettings(GetConfig(), path, out, type);
+    }
+
 }

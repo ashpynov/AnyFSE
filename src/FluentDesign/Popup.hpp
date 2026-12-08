@@ -82,6 +82,8 @@ namespace FluentDesign
         int m_nPopupContentHeight = 0;
         int m_itemPressed = -1;
 
+        void InvalidateItem(HWND hWnd, int index) const;
+
     public:
         Popup(Theme &theme)
             : FluentControl(theme)

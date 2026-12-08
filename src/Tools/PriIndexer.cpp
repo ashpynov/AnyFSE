@@ -10,8 +10,10 @@
 #include <fstream>
 #include <limits>
 #include <map>
+#include <string_view>
 #include <stdexcept>
 #include "Unicode.hpp"
+#include "App/Constants.hpp"
 
 static constexpr char FileMagic[] = "mrm_pri2";
 static constexpr char DecisionSection[] = "[mrm_decn_info]";
@@ -27,6 +29,17 @@ static constexpr std::uint32_t FileEnd = 0xdefffade;
 static constexpr std::uint32_t CrcPolynomial = 0xedb88320;
 static constexpr std::uint16_t MaxEntries = 0x7ffe;
 static constexpr std::uint16_t AlternateFormPriority = 100;
+static constexpr std::uint16_t TargetSizePriority = 300;
+static constexpr std::uint16_t ThemePriority = 350;
+static constexpr std::uint16_t ScalePriority = 200;
+static constexpr wchar_t QualifierSeparators[] = L"._";
+static constexpr wchar_t TargetSizeTag[] = L"targetsize";
+static constexpr wchar_t ScaleTag[] = L"scale";
+static constexpr wchar_t ThemeTag[] = L"theme";
+static constexpr wchar_t AlternateFormTag[] = L"altform";
+static constexpr wchar_t LightTheme[] = L"LIGHT";
+static constexpr wchar_t DarkTheme[] = L"DARK";
+static constexpr wchar_t PngExtension[] = L".png";
 
 namespace AnyFSE::Tools::PriIndexer
 {
@@ -36,14 +49,14 @@ namespace AnyFSE::Tools::PriIndexer
     {
         if (value > (std::numeric_limits<std::uint16_t>::max)())
             throw std::length_error("PRI 16-bit field overflow");
-        return static_cast<std::uint16_t>(value);
+        return (std::uint16_t)value;
     }
 
     static std::uint32_t U32(std::size_t value)
     {
         if (value > (std::numeric_limits<std::uint32_t>::max)())
             throw std::length_error("PRI 32-bit field overflow");
-        return static_cast<std::uint32_t>(value);
+        return (std::uint32_t)value;
     }
 
     struct Buffer
@@ -53,8 +66,8 @@ namespace AnyFSE::Tools::PriIndexer
         void Word(std::size_t value)
         {
             const std::uint16_t word = U16(value);
-            Byte(static_cast<std::uint8_t>(word));
-            Byte(static_cast<std::uint8_t>(word >> 8));
+            Byte((std::uint8_t)word);
+            Byte((std::uint8_t)(word >> 8));
         }
         void Dword(std::size_t value)
         {
@@ -66,14 +79,14 @@ namespace AnyFSE::Tools::PriIndexer
         void Text(const std::wstring &text)
         {
             for (const wchar_t character : text)
-                Word(static_cast<std::uint16_t>(character));
+                Word((std::uint16_t)character);
             Word(0);
         }
         void Tag(const char *text, std::size_t size)
         {
             std::size_t index = 0;
             while (index < size && text[index])
-                Byte(static_cast<std::uint8_t>(text[index++]));
+                Byte((std::uint8_t)(text[index++]));
             while (index++ < size)
                 Byte(0);
         }
@@ -82,17 +95,94 @@ namespace AnyFSE::Tools::PriIndexer
         {
             const std::uint32_t dword = U32(value);
             for (std::size_t index = 0; index < 4; ++index)
-                Data.at(offset + index) = static_cast<std::uint8_t>(dword >> (index * 8));
+                Data.at(offset + index) = (std::uint8_t)(dword >> (index * 8));
         }
+    };
+
+    struct Qualifier
+    {
+        std::uint16_t Name;
+        std::wstring Value;
+        std::uint16_t Priority;
+        std::uint16_t DefaultScore = 0;
+    };
+
+    struct Candidate
+    {
+        std::wstring Path;
+        std::vector<Qualifier> Qualifiers;
+        std::uint16_t Set = 0;
     };
 
     struct Resource
     {
         std::wstring Name;
-        std::array<std::wstring, 3> Paths;
-        std::vector<std::uint16_t> Forms;
+        std::vector<Candidate> Candidates;
         std::uint16_t Decision = 0;
     };
+
+    PngResource Parse(const std::filesystem::path &relativePath)
+    {
+        PngResource resource;
+        resource.Path = relativePath.generic_wstring();
+        const std::wstring stem = relativePath.stem();
+        std::wstring name;
+        std::size_t offset = 0;
+        for (std::size_t pos = stem.find_first_of(QualifierSeparators); pos != std::wstring::npos; )
+        {
+            const std::size_t start = pos;
+            pos = stem.find_first_of(QualifierSeparators, start + 1);
+            const std::wstring_view part = std::wstring_view(stem).substr(start + 1, pos - start - 1);
+            const std::size_t dash = part.find(L'-');
+            if (dash == std::wstring_view::npos)
+                continue;
+
+            const std::wstring tag = Unicode::to_lower(std::wstring(part.substr(0, dash)));
+            if (tag != TargetSizeTag && tag != ScaleTag && tag != ThemeTag && tag != AlternateFormTag)
+                continue;
+
+            name.append(stem, offset, start - offset);
+            offset = start + 1 + part.size();
+            const std::wstring value = Unicode::to_upper(std::wstring(part.substr(dash + 1)));
+            if (tag == TargetSizeTag || tag == ScaleTag)
+            {
+                if (value.empty() || value.find_first_not_of(L"0123456789") != std::wstring::npos)
+                    throw std::invalid_argument("Invalid numeric PNG qualifier");
+                const int number = std::stoi(value);
+                int &destination = tag == TargetSizeTag ? resource.TargetSize : resource.Scale;
+                if (number <= 0 || destination)
+                    throw std::invalid_argument("Invalid or repeated PNG size qualifier");
+                if (tag == ScaleTag && (number < 50 || number > 1000))
+                    throw std::invalid_argument("PNG scale must be between 50 and 1000 percent");
+                destination = number;
+            }
+            else
+            {
+                std::wstring &destination = tag == ThemeTag ? resource.Theme : resource.AltForm;
+                if (!destination.empty())
+                    throw std::invalid_argument("Repeated PNG qualifier");
+                if (tag == ThemeTag && value != LightTheme && value != DarkTheme)
+                    throw std::invalid_argument("Invalid PNG theme qualifier");
+                if (tag == AlternateFormTag && (value.empty() || value.size() > 16))
+                    throw std::invalid_argument("Invalid PNG alternate form qualifier");
+                destination = value;
+            }
+        }
+        name.append(stem, offset, std::wstring::npos);
+        if (resource.TargetSize && resource.Scale)
+            throw std::invalid_argument("A PNG candidate cannot have both TargetSize and Scale");
+        resource.Name = (relativePath.parent_path() / (name + relativePath.extension().native())).generic_wstring();
+        return resource;
+    }
+
+    static std::uint16_t ScaleDefaultScore(int scale)
+    {
+        // MakePri's Scale-100 fallback: prefer downscaling up to 2x, then penalize larger ratios.
+        if (scale == 100) return 1000;
+        if (scale < 100) return (std::uint16_t)(500.0 + (scale - 50) * 5.0);
+        if (scale <= 200) return (std::uint16_t)(1000.0 - (scale - 100) * 2.5);
+        return (std::uint16_t)(500.0 - (scale - 200) * 0.3125);
+    }
 
     static std::vector<Resource> Prepare(const std::vector<PngResource> &resources)
     {
@@ -101,11 +191,30 @@ namespace AnyFSE::Tools::PriIndexer
         {
             const std::wstring name = std::filesystem::path(input.Name).generic_wstring();
             std::filesystem::path path(input.Path);
-            const std::size_t form = static_cast<std::size_t>(input.Form);
             Resource &resource = grouped[Unicode::to_lower(name)];
             if (resource.Name.empty())
                 resource.Name = name;
-            resource.Paths[form] = path.make_preferred().wstring();
+            if (input.TargetSize < 0 || input.Scale < 0 || (input.TargetSize && input.Scale))
+                throw std::invalid_argument("Invalid PNG size qualifiers");
+            if (input.Scale && (input.Scale < 50 || input.Scale > 1000))
+                throw std::invalid_argument("PNG scale must be between 50 and 1000 percent");
+            Candidate candidate;
+            candidate.Path = path.make_preferred();
+            // WinCore qualifier-name atoms and default scores match MakePri's defaults.
+            if (input.Scale)
+                candidate.Qualifiers.push_back({ 2, std::to_wstring(input.Scale), ScalePriority,
+                    ScaleDefaultScore(input.Scale) });
+            if (input.TargetSize)
+                candidate.Qualifiers.push_back({ 4, std::to_wstring(input.TargetSize), TargetSizePriority,
+                    (std::uint16_t)(input.TargetSize == 256 ? 1000 : 500) });
+            if (!input.Theme.empty())
+                candidate.Qualifiers.push_back({ 6, Unicode::to_upper(input.Theme), ThemePriority,
+                    (std::uint16_t)(Unicode::to_upper(input.Theme) == DarkTheme ? 1000 : 0) });
+            const std::wstring altForm = !input.AltForm.empty() ? Unicode::to_upper(input.AltForm)
+                : input.Form == AlternateForm::Unplated ? Unplated : input.Form == AlternateForm::LightUnplated ? LightUnplated : L"";
+            if (!altForm.empty())
+                candidate.Qualifiers.push_back({ 7, altForm, AlternateFormPriority });
+            resource.Candidates.push_back(std::move(candidate));
         }
         std::vector<Resource> result;
         for (const std::pair<const std::wstring, Resource> &entry : grouped)
@@ -230,8 +339,8 @@ namespace AnyFSE::Tools::PriIndexer
             nameNodes.Word(nodes[node.Parent].Index);
             nameNodes.Word(node.Path.size());
             nameNodes.Word(node.Name.empty() ? 0 : Unicode::to_upper(node.Name).front());
-            nameNodes.Byte(static_cast<std::uint8_t>(node.Name.size()));
-            nameNodes.Byte(static_cast<std::uint8_t>((node.Scope ? 0x10 : 0) | (offset >> 16)));
+            nameNodes.Byte((std::uint8_t)node.Name.size());
+            nameNodes.Byte((std::uint8_t)((node.Scope ? 0x10 : 0) | (offset >> 16)));
             nameNodes.Word(offset & 0xffff);
             nameNodes.Word(node.Payload);
             if (node.Scope)
@@ -281,65 +390,99 @@ namespace AnyFSE::Tools::PriIndexer
 
     static Buffer Decisions(std::vector<Resource> &resources)
     {
-        std::array<std::uint16_t, 3> formSets{};
-        std::vector<std::wstring> forms(1);
-        for (const std::size_t form : { std::size_t(1), std::size_t(2) })
+        std::vector<Qualifier> qualifiers{ { 0, L"", 0 } }; // qualifier 0: always true
+        std::map<std::pair<std::uint16_t, std::wstring>, std::uint16_t> qualifierIndexes;
+        std::vector<std::vector<std::uint16_t>> sets(1);
+        std::map<std::vector<std::uint16_t>, std::uint16_t> setIndexes{ { {}, 0 } };
+        for (Resource &resource : resources)
         {
-            const bool used = std::any_of(resources.begin(), resources.end(), [form](const Resource &r) { return !r.Paths[form].empty(); });
-            if (used)
+            for (Candidate &candidate : resource.Candidates)
             {
-                formSets[form] = U16(forms.size());
-                forms.push_back(form == 1 ? Unplated : LightUnplated);
+                std::sort(candidate.Qualifiers.begin(), candidate.Qualifiers.end(),
+                    [](const Qualifier &left, const Qualifier &right) { return left.Priority > right.Priority; });
+            }
+            std::stable_sort(resource.Candidates.begin(), resource.Candidates.end(), [](const Candidate &left, const Candidate &right)
+            {
+                if (left.Qualifiers.size() != right.Qualifiers.size()) return left.Qualifiers.size() > right.Qualifiers.size();
+                for (std::size_t index = 0; index < left.Qualifiers.size(); ++index)
+                {
+                    if (left.Qualifiers[index].Priority != right.Qualifiers[index].Priority)
+                        return left.Qualifiers[index].Priority > right.Qualifiers[index].Priority;
+                    if (left.Qualifiers[index].Value != right.Qualifiers[index].Value)
+                        return left.Qualifiers[index].Value > right.Qualifiers[index].Value;
+                }
+                return left.Path < right.Path;
+            });
+            std::vector<std::uint16_t> usedSets;
+            for (Candidate &candidate : resource.Candidates)
+            {
+                std::vector<std::uint16_t> references;
+                for (const Qualifier &qualifier : candidate.Qualifiers)
+                {
+                    const std::pair<std::uint16_t, std::wstring> key{ qualifier.Name, qualifier.Value };
+                    const std::pair<std::map<std::pair<std::uint16_t, std::wstring>, std::uint16_t>::iterator, bool> added =
+                        qualifierIndexes.emplace(key, U16(qualifiers.size()));
+                    if (added.second) qualifiers.push_back(qualifier);
+                    references.push_back(added.first->second);
+                }
+                const std::pair<std::map<std::vector<std::uint16_t>, std::uint16_t>::iterator, bool> added =
+                    setIndexes.emplace(references, U16(sets.size()));
+                if (added.second) sets.push_back(references);
+                candidate.Set = added.first->second;
+                if (std::find(usedSets.begin(), usedSets.end(), candidate.Set) != usedSets.end())
+                    throw std::invalid_argument("Duplicate PNG resource candidate qualifiers");
+                usedSets.push_back(candidate.Set);
             }
         }
+
+        // Qualifier sets and decisions share the same 16-bit reference pool.
         std::vector<std::uint16_t> references{ 0 };
-        Buffer sets;
-        sets.Word(0); sets.Word(0);
-        for (std::size_t index = 1; index < forms.size(); ++index)
+        Buffer setData;
+        for (const std::vector<std::uint16_t> &set : sets)
         {
-            sets.Word(references.size()); sets.Word(1);
-            references.push_back(U16(index));
+            setData.Word(set.empty() ? 0 : references.size()); setData.Word(set.size());
+            references.insert(references.end(), set.begin(), set.end());
         }
         Buffer decisions;
         decisions.Word(0); decisions.Word(0); // decision 0: empty
-        decisions.Word(0); decisions.Word(1); // decision 1: default
-        std::map<std::vector<std::uint16_t>, std::uint16_t> indexes{ { { 0 }, 1 } };
+        decisions.Word(0); decisions.Word(1); // decision 1: neutral fallback
+        std::map<std::vector<std::uint16_t>, std::uint16_t> decisionIndexes{ { { 0 }, 1 } };
         std::size_t decisionCount = 2;
         for (Resource &resource : resources)
         {
-            // Distinct AlternateForm values are mutually exclusive. Keep default last.
-            if (!resource.Paths[2].empty()) resource.Forms.push_back(formSets[2]);
-            if (!resource.Paths[1].empty()) resource.Forms.push_back(formSets[1]);
-            resource.Forms.push_back(0);
-            const std::map<std::vector<std::uint16_t>, std::uint16_t>::const_iterator found = indexes.find(resource.Forms);
-            if (found != indexes.end()) resource.Decision = found->second;
-            else
+            std::vector<std::uint16_t> candidates;
+            for (const Candidate &candidate : resource.Candidates) candidates.push_back(candidate.Set);
+            const std::pair<std::map<std::vector<std::uint16_t>, std::uint16_t>::iterator, bool> added =
+                decisionIndexes.emplace(candidates, U16(decisionCount));
+            if (added.second)
             {
-                resource.Decision = U16(decisionCount++);
-                indexes.emplace(resource.Forms, resource.Decision);
-                decisions.Word(references.size()); decisions.Word(resource.Forms.size());
-                references.insert(references.end(), resource.Forms.begin(), resource.Forms.end());
+                ++decisionCount;
+                decisions.Word(references.size()); decisions.Word(candidates.size());
+                references.insert(references.end(), candidates.begin(), candidates.end());
             }
+            resource.Decision = added.first->second;
         }
-        Buffer qualifiers;
+
+        Buffer qualifierData;
         Buffer baseQualifiers;
         Buffer literals;
         literals.Text(L"");
-        for (std::size_t index = 0; index < forms.size(); ++index)
+        for (std::size_t index = 0; index < qualifiers.size(); ++index)
         {
-            qualifiers.Word(index); qualifiers.Word(index ? AlternateFormPriority : 0);
-            qualifiers.Word(0); qualifiers.Word(0);
+            const Qualifier &qualifier = qualifiers[index];
+            qualifierData.Word(index); qualifierData.Word(qualifier.Priority);
+            qualifierData.Word(qualifier.DefaultScore); qualifierData.Word(0);
             baseQualifiers.Word(index ? 2 : 0); // WinCore qualifier-name pool
-            baseQualifiers.Word(index ? 7 : 0); // AlternateForm
+            baseQualifiers.Word(qualifier.Name);
             baseQualifiers.Word(0); baseQualifiers.Word(index ? 10 : 1); // Match / True operators
             baseQualifiers.Dword(index ? literals.Data.size() / 2 : 0);
-            if (index) literals.Text(forms[index]);
+            if (index) literals.Text(qualifier.Value);
         }
         Buffer result;
-        result.Word(forms.size()); result.Word(forms.size()); result.Word(forms.size());
+        result.Word(qualifiers.size()); result.Word(qualifiers.size()); result.Word(sets.size());
         result.Word(decisionCount); result.Word(references.size()); result.Word(literals.Data.size() / 2);
-        result.Append(decisions.Data); result.Append(sets.Data);
-        result.Append(qualifiers.Data); result.Append(baseQualifiers.Data);
+        result.Append(decisions.Data); result.Append(setData.Data);
+        result.Append(qualifierData.Data); result.Append(baseQualifiers.Data);
         for (const std::uint16_t reference : references) result.Word(reference);
         result.Append(literals.Data);
         return result;
@@ -354,15 +497,13 @@ namespace AnyFSE::Tools::PriIndexer
         for (const Resource &resource : resources)
         {
             items.Word(resource.Decision); items.Word(candidateCount);
-            const std::array<std::size_t, 3> order{ 2, 1, 0 };
-            for (const std::size_t form : order)
+            for (const Candidate &candidate : resource.Candidates)
             {
-                if (resource.Paths[form].empty()) continue;
                 values.Byte(0); // inline UTF-16 path
                 values.Byte(0); // first (and only) resource value type
-                values.Word((resource.Paths[form].size() + 1) * 2);
+                values.Word((candidate.Path.size() + 1) * 2);
                 values.Dword(paths.Data.size());
-                paths.Text(resource.Paths[form]);
+                paths.Text(candidate.Path);
                 ++candidateCount;
             }
         }
@@ -419,13 +560,27 @@ namespace AnyFSE::Tools::PriIndexer
         return result.Data;
     }
 
+    void IndexAssets(const std::filesystem::path &output, const std::wstring &packageName)
+    {
+        std::filesystem::remove(output);
+        const std::filesystem::path root = output.parent_path();
+        const std::filesystem::path assets = root / App::Constants::AssetsDirectory;
+        std::vector<PngResource> resources;
+        for (const std::filesystem::directory_entry &entry : std::filesystem::recursive_directory_iterator(assets))
+        {
+            if (entry.is_regular_file() && Unicode::to_lower(entry.path().extension()) == PngExtension)
+                resources.push_back(Parse(entry.path().lexically_relative(root)));
+        }
+        Write(output, packageName, resources);
+    }
+
     void Write(const std::filesystem::path &output, const std::wstring &packageName, const std::vector<PngResource> &resources)
     {
         const Bytes data = Build(packageName, resources);
         std::ofstream stream;
         stream.exceptions(std::ios::failbit | std::ios::badbit);
         stream.open(output, std::ios::binary | std::ios::trunc);
-        stream.write(reinterpret_cast<const char *>(data.data()), static_cast<std::streamsize>(data.size()));
+        stream.write(reinterpret_cast<const char *>(data.data()), (std::streamsize)data.size());
         stream.close();
     }
 }
