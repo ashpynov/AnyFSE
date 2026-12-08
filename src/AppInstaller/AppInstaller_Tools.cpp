@@ -82,16 +82,15 @@ namespace AnyFSE
 
     bool AppInstaller::RegisterUninstall()
     {
-        const std::wstring installPath = Tools::Paths::GetInstallPath();
-        const std::wstring uninstallPath = (std::filesystem::path(installPath) / App::Constants::UninstallerExe).wstring();
-        const DWORD estimatedSizeKb = static_cast<DWORD>((GetDirectorySize(installPath) + 1023) / 1024);
+        const std::wstring uninstallPath = Paths::InstallPath() / App::Constants::UninstallerExe;
+        const DWORD estimatedSizeKb = static_cast<DWORD>((GetDirectorySize(Paths::InstallPath()) + 1023) / 1024);
 
         return
             Registry::WriteString(registryPath, L"DisplayName", Unicode::to_wstring(VER_PRODUCT_NAME)) &&
-            Registry::WriteString(registryPath, L"DisplayVersion", Unicode::to_wstring(VER_DISPLAY_VERSION_STR)) &&
+            Registry::WriteString(registryPath, App::Constants::UninstallDisplayVersionRegValue, Unicode::to_wstring(VER_DISPLAY_VERSION_STR)) &&
             Registry::WriteString(registryPath, L"Publisher", Unicode::to_wstring(VER_COMPANY_NAME)) &&
-            Registry::WriteString(registryPath, L"InstallLocation", installPath) &&
-            Registry::WriteString(registryPath, L"DisplayIcon", installPath + L"\\" + Unicode::to_wstring(VER_PRODUCT_NAME) + L".exe") &&
+            Registry::WriteString(registryPath, L"InstallLocation", Paths::InstallPath()) &&
+            Registry::WriteString(registryPath, L"DisplayIcon", Paths::InstallPath() / App::Constants::AnyFseExe) &&
             Registry::WriteString(registryPath, L"UninstallString", uninstallPath) &&
             Registry::WriteString(registryPath, L"QuietUninstallString", uninstallPath + L" /s") &&
             Registry::WriteDWORD(registryPath, L"EstimatedSize", estimatedSizeKb) &&

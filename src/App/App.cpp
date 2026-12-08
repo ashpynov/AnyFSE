@@ -109,7 +109,7 @@ namespace AnyFSE::App
     int ShowSettings()
     {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        const std::filesystem::path libraryPath = std::filesystem::path(Paths::GetExePath()) / Constants::AnyFseSettingsDll;
+        const std::filesystem::path libraryPath = Paths::ExePath() / Constants::AnyFseSettingsDll;
         return CallLibrary(libraryPath.c_str(), GetModuleHandle(NULL), NULL, NULL, 0);
     }
 

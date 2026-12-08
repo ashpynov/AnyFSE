@@ -91,8 +91,14 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
         {
             AnyFSE::AppUninstaller().Uninstall(options.mode);
         }
+        catch (const std::exception &error)
+        {
+            LogManager::GetLogger("Uninstaller").Error(error, "Uninstallation failed");
+            return 1;
+        }
         catch (...)
         {
+            LogManager::GetLogger("Uninstaller").Error("Uninstallation failed");
             return 1;
         }
         return 0;
@@ -115,7 +121,6 @@ namespace AnyFSE
     {
         m_hInstance = hInstance;
         m_mode = mode;
-        // LogManager::Initialize("AnyFSE/Uninstaller");
 
         Tools::Localization::InitializeFromLocales();
 
@@ -438,6 +443,17 @@ namespace AnyFSE
             .GetHwnd()
         );
 
+        page.push_back(m_logButton.Create(m_hDialog,
+            rc.left - m_theme.DpiScale(Layout_ImageWidth + Layout_Margins * 2),
+            rc.bottom - m_theme.DpiScale(Layout_ButtonHeight),
+            m_theme.DpiScale(Layout_ButtonWidth * 2), m_theme.DpiScale(Layout_ButtonHeight))
+            .SetText(Translate(L"showLogBtn"))
+            .SetLinkStyle()
+            .GetHwnd());
+        m_logButton.SetSize(m_theme.DpiScale(Layout_ButtonWidth * 2), m_theme.DpiScale(Layout_ButtonHeight));
+        m_logButton.OnChanged = []() { Process::ShowInFolder(LogManager::Path()); };
+        m_logButton.Show(false);
+
         PopulateLanguageMenu();
         m_languageButton.Show(false);
 
@@ -460,7 +476,8 @@ namespace AnyFSE
         if (suspendRedraw)
             SendMessage(m_hDialog, WM_SETREDRAW, FALSE, 0);
 
-        m_imageStatic.LoadIcon(icon.empty() ? Tools::Paths::GetExeFileName() : icon, 128);
+        m_logButton.Show(false);
+        m_imageStatic.LoadIcon(icon.empty() ? Paths::ExeFileName().native() : icon, 128);
 
         m_captionStatic.SetText(caption);
         m_textStatic.SetText(text);
@@ -506,7 +523,7 @@ namespace AnyFSE
 
     bool AppUninstaller::DeleteFiles(const std::wstring& dir)
     {
-        std::wstring moduleName = Unicode::to_lower(Paths::GetExeFileName());
+        std::wstring moduleName = Unicode::to_lower(Paths::ExeFileName());
         fs::path path(dir);
 
         std::list<std::wstring> to_delete;
@@ -514,12 +531,12 @@ namespace AnyFSE
         {
             for (const auto & entry : fs::directory_iterator(path))
             {
-                std::wstring p = entry.path().wstring();
+                std::wstring p = entry.path();
                 if (p == L"." || p == L".." || Unicode::to_lower(p) == moduleName)
                 {
                     continue;
                 }
-                to_delete.push_back(entry.path().wstring());
+                to_delete.push_back(entry.path());
             }
         }
         for (auto& p : to_delete)
@@ -543,6 +560,9 @@ namespace AnyFSE
                  caption,
                  text,
                  Translate(L"closeBtn"), delegate(OnCancel));
+        std::error_code error;
+        m_logButton.SetText(Translate(L"showLogBtn"));
+        m_logButton.Show(!LogManager::Path().empty() && fs::is_regular_file(LogManager::Path(), error));
     }
 
     void AppUninstaller::UpdateDialogTitle()
@@ -583,7 +603,11 @@ namespace AnyFSE
 
     void AppUninstaller::Uninstall(UninstallMode mode)
     {
-        ToolsEx::ScheduledTask::DeleteAnyFSETask();
+        LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::UserTempPath());
+        log.Info("Starting uninstallation, mode %d", static_cast<int>(mode));
+
+        ToolsEx::ScheduledTask::Delete(Constants::AnyFseTaskName);
+        ToolsEx::ScheduledTask::Delete(Constants::SystemHelperTaskName);
         const bool serviceStopped = Ally::Services::DisableInjectorService();
         const DWORD serviceError = serviceStopped ? ERROR_SUCCESS : GetLastError();
         const std::wstring processNames = std::wstring(Constants::AnyFseExe) + L";" + Constants::InjectorExe;
@@ -597,7 +621,7 @@ namespace AnyFSE
             App::GamingExperience::RestoreGamingPC();
 
         if (mode == UninstallMode::Downgrade)
-            Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Paths::GetAppUserModelId());
+            Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Paths::AppUserModelId());
 
         if (mode == UninstallMode::Downgrade)
             Packages::RemovePackagesByNamePrefix(Constants::HomeAppPackageNamePrefix, Constants::PackagePublisherId);
@@ -610,14 +634,18 @@ namespace AnyFSE
             Packages::RemovePackageForAllUsers(Constants::LegacyPackageFamilyName);
         }
 
-        const bool removeDir = DeleteFiles(Paths::GetInstallPath());
+        const bool removeDir = DeleteFiles(Paths::InstallPath());
 
         Registry::DeleteKey(Constants::UninstallAnyFseRegKey);
 
         // When replacing this version, the installer owns cleanup after this process exits.
         // Never queue deletion of a path that will contain the new version.
         if (mode == UninstallMode::Full)
-            AutoDeleteSelf(Tools::Paths::GetInstallPath(), removeDir);
+            AutoDeleteSelf(Tools::Paths::InstallPath(), removeDir);
+
+        log.Info("Uninstallation completed");
+        if (mode == UninstallMode::Full)
+            LogManager::DeleteLog();
     }
 
     void AppUninstaller::OnUninstall()
@@ -628,6 +656,7 @@ namespace AnyFSE
         }
         catch(const std::exception& e)
         {
+            log.Error(e, "Uninstallation failed");
             ShowErrorPage(Translate(L"uninstallationErrorCaption"), Unicode::to_wstring(e.what()));
             return;
         }
@@ -637,12 +666,11 @@ namespace AnyFSE
     bool AppUninstaller::AutoDeleteSelf(const std::wstring& path, bool deleteFolder)
     {
         bool scheduled = true;
-        const std::wstring executablePath = Paths::GetExeFileName();
 
         // Windows cannot remove a running executable. Ask Session Manager to
         // delete it during the next boot instead of dropping and hiding a
         // command script in the user's temporary directory.
-        if (!MoveFileExW(executablePath.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT))
+        if (!MoveFileEx(Paths::ExeFileName().c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT))
         {
             log.Error(log.APIError(), "Unable to schedule the uninstaller for deletion");
             scheduled = false;

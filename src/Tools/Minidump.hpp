@@ -14,21 +14,16 @@ namespace AnyFSE::Tools
 {
     inline bool WriteMiniDump(EXCEPTION_POINTERS* pExceptionInfo)
     {
-        std::wstring modulePath = Tools::Paths::GetExeFileName();
-        if (modulePath.empty())
+        if (Paths::ExeFileName().empty())
         {
             return false;
         }
 
-        std::wstring exeName = std::filesystem::path(modulePath)
-                                   .filename()
-                                   .replace_extension(L"")
-                                   .wstring();
+        std::wstring exeName = Paths::ExeFileName().filename().replace_extension(L"");
 
         // ensure dumps directory exists: <exeDir>\dumps
-        std::wstring dumpsDir = Tools::Paths::GetDumpsPath();
         try {
-            std::filesystem::create_directories(dumpsDir);
+            std::filesystem::create_directories(Paths::DumpsPath());
         } catch (const std::filesystem::filesystem_error&) {
             return false;
         }
@@ -44,9 +39,9 @@ namespace AnyFSE::Tools
             exeName.c_str(), tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
             tm.tm_hour, tm.tm_min, tm.tm_sec);
 
-        std::wstring fullPath = dumpsDir + L"\\" + filename;
+        const std::filesystem::path fullPath = Paths::DumpsPath() / filename;
 
-        HANDLE hFile = CreateFileW(fullPath.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        HANDLE hFile = CreateFile(fullPath.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         bool wrote = false;
         if (hFile != INVALID_HANDLE_VALUE)
         {
@@ -72,11 +67,11 @@ namespace AnyFSE::Tools
         std::wstring msg;
         if (wrote)
         {
-            msg = L"The application has crashed. A minidump was written to:\r\n" + fullPath;
+            msg = L"The application has crashed. A minidump was written to:\r\n" + fullPath.native();
         }
         else
         {
-            msg = L"The application has crashed. Failed to write minidump. Attempted path:\r\n" + fullPath;
+            msg = L"The application has crashed. Failed to write minidump. Attempted path:\r\n" + fullPath.native();
         }
         MessageBoxW(NULL, msg.c_str(), L"Application Error", MB_OK | MB_ICONERROR);
 

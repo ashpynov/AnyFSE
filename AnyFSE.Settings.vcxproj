@@ -104,6 +104,7 @@
         <ClCompile Include="src\Configuration\*.cpp" />
         <ClCompile Include="src\Logging\*.cpp" />
         <ClCompile Include="src\Tools\*.cpp" />
+        <ClCompile Include="src\AppRegister\*.cpp" />
         <ClCompile Include="src\FluentDesign\*.cpp" />
         <ClCompile Include="src\Updater\Updater.cpp" />
     </ItemGroup>

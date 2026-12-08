@@ -4,6 +4,7 @@
 
 namespace AnyFSE::ToolsEx::ScheduledTask
 {
-    void RegisterAnyFSETask(const std::wstring &installPath);
-    void DeleteAnyFSETask();
+    void Register(const std::wstring &taskName, const std::wstring &installPath, const std::wstring &arguments, bool runAsSystem = false);
+    void Delete(const std::wstring &taskName);
+    bool Exists(const std::wstring &taskName);
 }

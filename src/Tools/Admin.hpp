@@ -21,32 +21,16 @@
 // SOFTWARE.
 //
 
-#include "Admin.hpp"
 
-namespace AnyFSE::ToolsEx::Admin
+#pragma once
+
+#include <windows.h>
+
+
+namespace AnyFSE::Tools::Admin
 {
-    BOOL IsRunningAsAdministrator()
-    {
-        BOOL fRet = FALSE;
-        HANDLE hToken = NULL;
-
-        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken))
-        {
-            TOKEN_ELEVATION Elevation;
-            DWORD cbSize = sizeof(TOKEN_ELEVATION);
-
-            if (GetTokenInformation(hToken, TokenElevation, &Elevation, sizeof(Elevation), &cbSize))
-            {
-                fRet = Elevation.TokenIsElevated;
-            }
-        }
-
-        if (hToken)
-        {
-            CloseHandle(hToken);
-        }
-
-        return fRet;
-    }
-
+    BOOL IsRunningAsAdministrator();
+    bool IsAdminGroupUser();
 }
+
+namespace Admin = AnyFSE::Tools::Admin;

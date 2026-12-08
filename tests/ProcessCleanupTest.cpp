@@ -1,3 +1,4 @@
+#include "doctest.h"
 // Test cross-user cleanup failures and privilege restoration without terminating real processes.
 #include <windows.h>
 #include <shellapi.h>
@@ -109,36 +110,33 @@ namespace AnyFSE::Logging
     void Logger::Warn(const std::exception &, const char *, ...) {}
 }
 
-static void Require(bool condition, const char *message)
+static void CheckCleanup(const std::string &name)
 {
-    if (!condition) throw std::runtime_error(message);
+    scenario = name;
+    alive = { 11, 22 };
+    attempted.clear();
+    debugEnabled = restored = false;
+    if (scenario == "empty") alive.clear();
+    const bool succeeded = AnyFSE::Tools::Process::KillAllByName(L"anyfse.EXE");
+    const DWORD error = GetLastError();
+    const bool denied = scenario == "denied" || scenario == "terminate-denied";
+    const bool enumerationFailed = scenario == "snapshot-failed" || scenario == "enumeration-failed";
+    const bool expectedFailure = denied || enumerationFailed || scenario == "timeout";
+    REQUIRE_MESSAGE((succeeded != expectedFailure), "Wrong cleanup result");
+    REQUIRE_MESSAGE((error == (denied || enumerationFailed ? ERROR_ACCESS_DENIED : scenario == "timeout" ? ERROR_TIMEOUT : ERROR_SUCCESS)),
+        "Wrong cleanup error code");
+    REQUIRE_MESSAGE((!debugEnabled && (restored || scenario == "no-privilege")), "Debug privilege was not restored");
+    if (enumerationFailed) REQUIRE_MESSAGE((attempted.empty()), "Used an incomplete process snapshot");
+    else if (expectedFailure) REQUIRE_MESSAGE((attempted.count(11) && alive.count(22)), "Did not try the other user's process");
+    else REQUIRE_MESSAGE((alive.empty()), "A user's process remained running");
 }
 
-int main(int argc, char **argv)
-{
-    try
-    {
-        Require(argc == 2, "Expected a scenario");
-        scenario = argv[1];
-        if (scenario == "empty") alive.clear();
-        const bool succeeded = AnyFSE::Tools::Process::KillAllByName(L"anyfse.EXE");
-        const DWORD error = GetLastError();
-        const bool denied = scenario == "denied" || scenario == "terminate-denied";
-        const bool enumerationFailed = scenario == "snapshot-failed" || scenario == "enumeration-failed";
-        const bool expectedFailure = denied || enumerationFailed || scenario == "timeout";
-        Require(succeeded != expectedFailure, "Wrong cleanup result");
-        Require(error == (denied || enumerationFailed ? ERROR_ACCESS_DENIED : scenario == "timeout" ? ERROR_TIMEOUT : ERROR_SUCCESS),
-            "Wrong cleanup error code");
-        Require(!debugEnabled && (restored || scenario == "no-privilege"), "Debug privilege was not restored");
-        if (enumerationFailed) Require(attempted.empty(), "Used an incomplete process snapshot");
-        else if (expectedFailure) Require(attempted.count(11) && alive.count(22), "Did not try the other user's process");
-        else Require(alive.empty(), "A user's process remained running");
-        std::cout << scenario << ": passed\n";
-        return 0;
-    }
-    catch (const std::exception &error)
-    {
-        std::cerr << error.what() << '\n';
-        return 1;
-    }
-}
+TEST_CASE("Process cleanup / success") { CheckCleanup("success"); }
+TEST_CASE("Process cleanup / denied") { CheckCleanup("denied"); }
+TEST_CASE("Process cleanup / terminate-denied") { CheckCleanup("terminate-denied"); }
+TEST_CASE("Process cleanup / timeout") { CheckCleanup("timeout"); }
+TEST_CASE("Process cleanup / gone") { CheckCleanup("gone"); }
+TEST_CASE("Process cleanup / snapshot-failed") { CheckCleanup("snapshot-failed"); }
+TEST_CASE("Process cleanup / enumeration-failed") { CheckCleanup("enumeration-failed"); }
+TEST_CASE("Process cleanup / no-privilege") { CheckCleanup("no-privilege"); }
+TEST_CASE("Process cleanup / empty") { CheckCleanup("empty"); }

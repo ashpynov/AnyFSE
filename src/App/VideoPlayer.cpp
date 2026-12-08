@@ -531,7 +531,7 @@ namespace AnyFSE::App::Window
         m_mutedLoop = false;
 
         namespace fs = std::filesystem;
-        std::wstring timings = fs::path(path).filename().replace_extension().extension().wstring();
+        std::wstring timings = fs::path(path).filename().replace_extension().extension();
         if (timings.size() < 2 )
         {
             return;

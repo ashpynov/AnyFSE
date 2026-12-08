@@ -57,7 +57,7 @@ namespace AnyFSE::Tools::HomeApp
             log.Warn(error, "Cannot extract Launcher image; using the AnyFSE PNG asset");
         }
 
-        const fs::path defaultsRoot = fs::path(Paths::GetInstallPath()) / Constants::AssetsDirectory;
+        const fs::path defaultsRoot = Paths::InstallPath() / Constants::AssetsDirectory;
         for (const HomeAppLogo &logo : HomeAppLogos)
         {
             const fs::path destination = assetsRoot / logo.FileName;
@@ -65,7 +65,7 @@ namespace AnyFSE::Tools::HomeApp
             {
                 try
                 {
-                    Icon::SaveLogo(*source, logo.LogoSize, destination.wstring(), logo.CanvasSize);
+                    Icon::SaveLogo(*source, logo.LogoSize, destination, logo.CanvasSize);
                     continue;
                 }
                 catch (const std::exception &error)
@@ -104,7 +104,7 @@ namespace AnyFSE::Tools::HomeApp
 
     void Register(const Configuration::LauncherConfig &launcher)
     {
-        const std::wstring packageName = std::wstring(Constants::HomeAppPackageNamePrefix) + Paths::GetUserId();
+        const std::wstring packageName = std::wstring(Constants::HomeAppPackageNamePrefix) + Paths::UserId();
         const std::wstring packageFamilyName = packageName + L"_" + Constants::PackagePublisherId;
 
         if (launcher.Type == LauncherType::Native || launcher.Type == LauncherType::None)
@@ -113,22 +113,20 @@ namespace AnyFSE::Tools::HomeApp
             return;
         }
 
-        const fs::path installRoot(Paths::GetInstallPath());
-        const fs::path homeAppPackageRoot(Paths::GetHomeAppPath());
-        const fs::path homeAppAssetsRoot = homeAppPackageRoot / Constants::AssetsDirectory;
-        const fs::path manifestPath = homeAppPackageRoot / Constants::AppxManifestFile;
+        const fs::path homeAppAssetsRoot = Paths::HomeAppPath() / Constants::AssetsDirectory;
+        const fs::path manifestPath = Paths::HomeAppPath() / Constants::AppxManifestFile;
         const std::wstring displayName = launcher.Name.empty() ? Constants::AnyFseTaskName : launcher.Name;
 
         Packages::RemovePackage(packageFamilyName, true);
         fs::create_directories(homeAppAssetsRoot);
-        Packages::CreateLink(homeAppPackageRoot / Constants::AnyFseExe, installRoot / Constants::AnyFseExe);
-        Packages::WriteManifest(installRoot / Constants::HomeAppManifestTemplateFile, manifestPath, packageName, displayName);
+        Packages::CreateLink(Paths::InstallPath(), Constants::AnyFseExe, Paths::HomeAppPath());
+        Packages::WriteManifest(Paths::InstallPath() / Constants::HomeAppManifestTemplateFile, manifestPath, packageName, displayName);
         GenerateLogos(launcher, homeAppAssetsRoot);
-        GenerateResourceIndex(homeAppPackageRoot, packageName);
-        fs::copy_file(installRoot / Constants::CustomCapabilityFile, homeAppPackageRoot / Constants::CustomCapabilityFile,
+        GenerateResourceIndex(Paths::HomeAppPath(), packageName);
+        fs::copy_file(Paths::InstallPath() / Constants::CustomCapabilityFile, Paths::HomeAppPath() / Constants::CustomCapabilityFile,
             fs::copy_options::overwrite_existing);
 
-        if (!Packages::InstallPackage(manifestPath.wstring(), homeAppPackageRoot.wstring()))
+        if (!Packages::InstallPackage(manifestPath, Paths::HomeAppPath()))
             throw std::runtime_error("HomeApp package registration failed");
 
         const std::wstring appUserModelId = packageFamilyName + L"!" + Constants::PackageApplicationId;

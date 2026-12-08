@@ -472,7 +472,7 @@ namespace AnyFSE::App::Window
         m_currentVideo = L"";
 
         namespace fs = std::filesystem;
-        std::wstring mediaPath = Config::SplashVideoPath.empty() ? Tools::Paths::GetSplashDefaultPath() : Config::SplashVideoPath;
+        const fs::path mediaPath = Config::SplashVideoPath.empty() ? Paths::SplashDefaultPath() : fs::path(Config::SplashVideoPath);
 
         std::vector<fs::path> videoFiles;
 
@@ -480,7 +480,7 @@ namespace AnyFSE::App::Window
         {
             if (fs::exists(mediaPath) && fs::is_regular_file(mediaPath))
             {
-                videoFiles.push_back(fs::path(mediaPath));
+                videoFiles.push_back(mediaPath);
             }
             else
             {
@@ -527,6 +527,6 @@ namespace AnyFSE::App::Window
             return;
         }
 
-        m_currentVideo = videoFiles[GetTickCount64() % videoFiles.size()].wstring().c_str();
+        m_currentVideo = videoFiles[GetTickCount64() % videoFiles.size()];
     }
 }

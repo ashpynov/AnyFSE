@@ -1,4 +1,32 @@
 {
+    "testMate.cpp.test.advancedExecutables": [
+        {
+            "pattern": "build/tests/*.tests.exe",
+            "cwd": "${workspaceFolder}/build/tests",
+            "runTask": { "before": ["Build tests"] },
+            "waitForBuildProcess": true,
+            "doctest": {
+                "testGrouping": {
+                    "groupByLabel": {
+                        "label": "AnyFSE",
+                        "groupByLabel": {
+                            "label": "${filename`^([A-Za-z]+).*`$1`}",
+                            "description": ""
+                        }
+                    }
+                }
+            }
+        }
+    ],
+    "testMate.cpp.debug.configTemplate": {
+        "type": "cppvsdbg",
+        "request": "launch",
+        "program": "${exec}",
+        "args": "${argsArray}",
+        "cwd": "${cwd}",
+        "environment": "${envObjArray}",
+        "stopAtEntry": false
+    },
     "explorer.fileNesting.enabled": true,
     "explorer.fileNesting.patterns": {
         "*.cpp": "${basename}.h, ${basename}.hpp, ${basename}.tpp, ${basename}.cpp, ${basename}_*.cpp",

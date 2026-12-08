@@ -24,6 +24,7 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <tlhelp32.h>
 #include <psapi.h>
 #include <string>
@@ -32,13 +33,17 @@
 #include <set>
 #include <sstream>
 #include <filesystem>
+#include <memory>
 
 #include "Logging/LogManager.hpp"
 #include "Tools/Unicode.hpp"
+#include "Tools/Com.hpp"
 #include "Process.hpp"
 
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "shell32.lib")
 
 namespace AnyFSE::Tools::Process
 {
@@ -93,8 +98,8 @@ namespace AnyFSE::Tools::Process
     {
         std::filesystem::path path(processPath);
 
-        return _wcsicmp(L".exe", path.extension().wstring().c_str())
-            ? 0 : FindFirstByName(path.filename().wstring());
+        return _wcsicmp(L".exe", path.extension().c_str())
+            ? 0 : FindFirstByName(path.filename());
     }
 
     HWND FindAppWindow(HANDLE hProcess)
@@ -213,6 +218,34 @@ namespace AnyFSE::Tools::Process
     {
         HINSTANCE hInstance = ShellExecuteW(NULL, L"open", ptorocol.c_str(), NULL, NULL, SW_SHOWNORMAL);
         return (INT_PTR)hInstance > 32 ? 1 : 0;
+    }
+
+    struct ItemIdListDeleter
+    {
+        typedef PIDLIST_ABSOLUTE pointer;
+        void operator()(pointer item) const { CoTaskMemFree(item); }
+    };
+
+    bool ShowInFolder(const std::wstring &path)
+    {
+        try
+        {
+            Com::Scope com;
+            PIDLIST_ABSOLUTE rawItem = nullptr;
+            std::unique_ptr<ITEMIDLIST, ItemIdListDeleter> item;
+            HRESULT result = S_OK;
+
+            result = SHParseDisplayName(path.c_str(), nullptr, &rawItem, 0, nullptr);
+            item.reset(rawItem);
+            TRY(result);
+            TRY(SHOpenFolderAndSelectItems(item.get(), 0, nullptr, 0));
+            return true;
+        }
+        catch (const std::exception &error)
+        {
+            log.Error(error, "Cannot show file in folder");
+            return false;
+        }
     }
 
     DWORD StartProcess(const std::wstring &command, const std::wstring &arguments)
@@ -466,7 +499,7 @@ namespace AnyFSE::Tools::Process
                 QueryFullProcessImageName(hProcess, NULL, processPath, &size);
                 CloseHandle(hProcess);
                 std::filesystem::path path(processPath);
-                return path.filename().wstring();
+                return path.filename();
             }
         }
         return std::wstring();

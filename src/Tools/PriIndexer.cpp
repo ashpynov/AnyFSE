@@ -125,7 +125,7 @@ namespace AnyFSE::Tools::PriIndexer
     {
         PngResource resource;
         resource.Path = relativePath.generic_wstring();
-        const std::wstring stem = relativePath.stem().wstring();
+        const std::wstring stem = relativePath.stem();
         static const std::wregex pattern(FilenameQualifierPattern, std::regex_constants::icase);
         std::wstring name;
         std::size_t offset = 0;
@@ -162,7 +162,7 @@ namespace AnyFSE::Tools::PriIndexer
         name.append(stem, offset, std::wstring::npos);
         if (resource.TargetSize && resource.Scale)
             throw std::invalid_argument("A PNG candidate cannot have both TargetSize and Scale");
-        resource.Name = (relativePath.parent_path() / (name + relativePath.extension().wstring())).generic_wstring();
+        resource.Name = (relativePath.parent_path() / (name + relativePath.extension().native())).generic_wstring();
         return resource;
     }
 
@@ -190,7 +190,7 @@ namespace AnyFSE::Tools::PriIndexer
             if (input.Scale && (input.Scale < 50 || input.Scale > 1000))
                 throw std::invalid_argument("PNG scale must be between 50 and 1000 percent");
             Candidate candidate;
-            candidate.Path = path.make_preferred().wstring();
+            candidate.Path = path.make_preferred();
             // WinCore qualifier-name atoms and default scores match MakePri's defaults.
             if (input.Scale)
                 candidate.Qualifiers.push_back({ 2, std::to_wstring(input.Scale), ScalePriority,
@@ -551,14 +551,15 @@ namespace AnyFSE::Tools::PriIndexer
         return result.Data;
     }
 
-    void WriteAssets(const std::filesystem::path &output, const std::wstring &packageName)
+    void IndexAssets(const std::filesystem::path &output, const std::wstring &packageName)
     {
+        std::filesystem::remove(output);
         const std::filesystem::path root = output.parent_path();
         const std::filesystem::path assets = root / App::Constants::AssetsDirectory;
         std::vector<PngResource> resources;
         for (const std::filesystem::directory_entry &entry : std::filesystem::recursive_directory_iterator(assets))
         {
-            if (entry.is_regular_file() && Unicode::to_lower(entry.path().extension().wstring()) == PngExtension)
+            if (entry.is_regular_file() && Unicode::to_lower(entry.path().extension()) == PngExtension)
                 resources.push_back(Parse(entry.path().lexically_relative(root)));
         }
         Write(output, packageName, resources);

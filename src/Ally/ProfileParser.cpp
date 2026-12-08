@@ -53,7 +53,7 @@ namespace Ally::ProfileParser
         }
         catch (const std::exception& error)
         {
-            throw std::runtime_error(Unicode::to_string(path.wstring()) + ": " + error.what());
+            throw std::runtime_error(Unicode::to_string(path) + ": " + error.what());
         }
     }
 
@@ -265,7 +265,7 @@ namespace Ally::ProfileParser
         catch (const std::exception& error)
         {
             log.Warn("Could not load controller profile %lu (%s): %s",
-                static_cast<DWORD>(mode), Unicode::to_string(source.wstring()).c_str(), error.what());
+                static_cast<DWORD>(mode), Unicode::to_string(source).c_str(), error.what());
             return false;
         }
     }

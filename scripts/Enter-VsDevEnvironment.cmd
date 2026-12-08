@@ -11,5 +11,5 @@ if not defined ANYFSE_VSINSTALL (
     echo Visual Studio 2022 with the C++ toolset was not found. 1>&2
     exit /b 1
 )
-call "%ANYFSE_VSINSTALL%\Common7\Tools\VsDevCmd.bat"
+call "%ANYFSE_VSINSTALL%\Common7\Tools\VsDevCmd.bat" %*
 exit /b %errorlevel%

@@ -234,18 +234,16 @@ namespace AnyFSE::Updater
 
     std::wstring GetModuleVersion()
     {
-        std::wstring modulePath = Tools::Paths::GetExeFileName();
-
-        if (modulePath.empty())
+        if (Paths::ExeFileName().empty())
             return L"0.0.0";
 
         DWORD dummy = 0;
-        DWORD len = GetFileVersionInfoSizeW(modulePath.c_str(), &dummy);
+        DWORD len = GetFileVersionInfoSize(Paths::ExeFileName().c_str(), &dummy);
         if (len == 0)
             return L"0.0.0";
 
         std::vector<char> data(len);
-        if (!GetFileVersionInfoW(modulePath.c_str(), 0, len, data.data()))
+        if (!GetFileVersionInfo(Paths::ExeFileName().c_str(), 0, len, data.data()))
             return L"0.0.0";
 
         VS_FIXEDFILEINFO *vinfo = nullptr;
@@ -447,7 +445,8 @@ namespace AnyFSE::Updater
             throw std::runtime_error("No downloadable asset found for tag");
 
 
-        std::wstring localPath = Tools::Paths::GetTempPath() + L"\\" + App::Constants::UpdaterTempExePrefix + tag + App::Constants::UpdaterTempExeSuffix;
+        const std::filesystem::path localPath = Paths::TempPath()
+            / (App::Constants::UpdaterTempExePrefix + tag + App::Constants::UpdaterTempExeSuffix);
 
         // download
         std::wstring wurl = Tools::Unicode::to_wstring(downloadUrl);
@@ -574,7 +573,7 @@ namespace AnyFSE::Updater
 
         m_thread = std::thread([tag, silentUpdate]()
         {
-            // Paths::GetTempPath initializes WinRT as MTA on this worker thread.
+            // Paths::TempPath initializes WinRT as MTA on this worker thread.
             const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
             UpdaterState finalState = UpdaterState::NetworkFailed;
             try

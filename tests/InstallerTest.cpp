@@ -1,0 +1,376 @@
+#include "doctest.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include "App/Constants.hpp"
+#include "Tools/Admin.hpp"
+#include "AppInstaller/InstallMode.hpp"
+#include "AppRegister/AppRegister.hpp"
+#include "Configuration/Config.hpp"
+#include "Logging/LogManager.hpp"
+#include "Tools/Autorun.hpp"
+#include "Tools/Elevated.hpp"
+#include "Tools/Packages.hpp"
+#include "Tools/Paths.hpp"
+#include "Tools/PriIndexer.hpp"
+#include "Tools/Process.hpp"
+#include "Tools/Registry.hpp"
+
+namespace Test
+{
+    namespace fs = std::filesystem;
+    namespace c = AnyFSE::App::Constants;
+
+    // The only real filesystem operation is creating this empty directory under build/tests.
+    const fs::path Fixture = fs::path(__FILE__).parent_path().parent_path() / L"build/tests/installer";
+    const fs::path InstallRoot = Fixture / L"install";
+    const fs::path PackageRoot = Fixture / L"package";
+    const std::wstring PackageName = L"AnyFSE.InstallerTest";
+    const std::wstring FamilyName = PackageName + L"_test";
+    const std::wstring AppUserModelId = FamilyName + L"!App";
+
+    struct Link
+    {
+        fs::path source;
+        fs::path file;
+        fs::path destination;
+    };
+
+    struct State
+    {
+        std::vector<std::string> events;
+        std::string failAt;
+        std::string throwAt;
+        DWORD developerMode = 0;
+        bool registrationVisible = true;
+        std::wstring homeApp;
+        std::vector<Link> links;
+        fs::path manifestSource;
+        fs::path manifestDestination;
+        std::wstring manifestIdentity;
+        fs::path index;
+        std::wstring indexIdentity;
+        fs::path installedManifest;
+        fs::path externalLocation;
+        std::wstring verifiedFamily;
+        bool verifiedAllUsers = false;
+        std::wstring homeAppKey;
+        std::wstring homeAppValue;
+        std::wstring protocol;
+        bool homeRegistrationAsSystem = true;
+    };
+
+    State state;
+
+    void Reset()
+    {
+        state = State{};
+        SetLastError(ERROR_SUCCESS);
+    }
+
+    bool Step(const std::string &name)
+    {
+        state.events.push_back(name);
+        if (state.throwAt == name)
+            throw std::runtime_error("Simulated failure: " + name);
+        return state.failAt != name;
+    }
+}
+
+// These substitutes link against the real registration and Developer Mode implementations.
+// They never access HKLM, launch processes/tasks, create links or register Windows packages.
+namespace AnyFSE::Tools::Paths
+{
+    const std::filesystem::path &InstallPath() { return Test::InstallRoot; }
+    const std::filesystem::path &PackagePath() { return Test::PackageRoot; }
+    std::wstring PackageName() { return Test::PackageName; }
+    std::wstring PackageFamilyName() { return Test::FamilyName; }
+    std::wstring AppUserModelId() { return Test::AppUserModelId; }
+}
+
+namespace AnyFSE::Configuration
+{
+    void Config::Load() { Test::Step("config.load"); }
+    void Config::Save() { Test::Step("config.save"); }
+}
+
+namespace AnyFSE::Tools::Registry
+{
+    DWORD ReadDWORD(const std::wstring &, const std::wstring &, DWORD) { return Test::state.developerMode; }
+    bool WriteDWORD(const std::wstring &, const std::wstring &, DWORD value, DWORD)
+    {
+        if (!Test::Step("devmode.write"))
+            return false;
+        Test::state.developerMode = value;
+        SetLastError(ERROR_SUCCESS);
+        return true;
+    }
+    std::wstring ReadString(const std::wstring &, const std::wstring &, const std::wstring &)
+    {
+        Test::Step("home.read");
+        return Test::state.homeApp;
+    }
+    bool WriteString(const std::wstring &key, const std::wstring &value, const std::wstring &data)
+    {
+        Test::state.homeAppKey = key;
+        Test::state.homeAppValue = value;
+        if (!Test::Step("home.write"))
+            return false;
+        Test::state.homeApp = data;
+        return true;
+    }
+}
+
+namespace AnyFSE::Tools::Admin
+{
+    BOOL IsRunningAsAdministrator() { return FALSE; }
+}
+
+namespace AnyFSE::Tools::Elevated
+{
+    bool Call(const std::wstring &name, bool runAsSystem, DWORD)
+    {
+        if (name == App::Constants::SystemDevModeEnable || name == App::Constants::SystemDevModeDisable)
+        {
+            const bool enable = name == App::Constants::SystemDevModeEnable;
+            if (!Test::Step(enable ? "devmode.enable" : "devmode.disable"))
+                return false;
+            Test::state.developerMode = enable ? 1 : 0;
+            // Successful cleanup can replace a preceding operation's Win32 error.
+            SetLastError(ERROR_SUCCESS);
+            return true;
+        }
+        Test::state.homeRegistrationAsSystem = runAsSystem;
+        return Test::Step("home.register");
+    }
+}
+
+namespace AnyFSE::Tools::Packages
+{
+    void CreateLink(const std::filesystem::path &source, const std::filesystem::path &file, const std::filesystem::path &destination)
+    {
+        Test::state.links.push_back({source, file, destination});
+        Test::Step(file == App::Constants::AnyFseExe ? "link.exe" : "link.assets");
+    }
+    void WriteManifest(const std::filesystem::path &source, const std::filesystem::path &destination,
+        const std::wstring &identity, const std::wstring &)
+    {
+        Test::state.manifestSource = source;
+        Test::state.manifestDestination = destination;
+        Test::state.manifestIdentity = identity;
+        Test::Step("manifest");
+    }
+    bool InstallPackage(const std::wstring &manifest, const std::wstring &externalLocation)
+    {
+        Test::state.installedManifest = manifest;
+        Test::state.externalLocation = externalLocation;
+        return Test::Step("package.install");
+    }
+    bool IsPackageInstalled(const std::wstring &family, bool allUsers)
+    {
+        Test::state.verifiedFamily = family;
+        Test::state.verifiedAllUsers = allUsers;
+        Test::Step("package.verify");
+        return Test::state.registrationVisible;
+    }
+    bool RemovePackage(const std::wstring &, bool) { return Test::Step("package.remove"); }
+}
+
+namespace AnyFSE::Tools::PriIndexer
+{
+    void IndexAssets(const std::filesystem::path &output, const std::wstring &identity)
+    {
+        Test::state.index = output;
+        Test::state.indexIdentity = identity;
+        Test::Step("index");
+    }
+}
+
+namespace AnyFSE::Tools::Autorun
+{
+    void UpdateHidListenerRegistration() { Test::Step("autorun"); }
+}
+
+namespace AnyFSE::Tools::Process
+{
+    DWORD StartProtocol(const std::wstring &command)
+    {
+        Test::state.protocol = command;
+        return Test::Step("listener") ? 1 : 0;
+    }
+}
+
+namespace AnyFSE::Logging
+{
+    Logger::Logger(const std::string &name) : m_loggerName(name) {}
+    Logger LogManager::GetLogger(const std::string &name) { return Logger(name); }
+    void Logger::Error(const std::exception &, const char *, ...) { Test::state.events.push_back("cleanup.error"); }
+}
+
+namespace app = AnyFSE::App;
+namespace installer = AnyFSE::Installer;
+namespace c = AnyFSE::App::Constants;
+
+TEST_CASE("Installer selects installation, update and registration without changing the machine")
+{
+    struct Scenario
+    {
+        bool registered;
+        bool helper;
+        bool autoUpdate;
+        installer::InstallMode expected;
+    };
+    const Scenario scenarios[] = {
+        {false, false, false, installer::InstallMode::Install},
+        {false, false, true, installer::InstallMode::Update},
+        {false, true, false, installer::InstallMode::RegisterOnly},
+        {false, true, true, installer::InstallMode::RegisterOnly},
+        {true, false, false, installer::InstallMode::Update},
+        {true, false, true, installer::InstallMode::Update},
+        {true, true, false, installer::InstallMode::Update},
+        {true, true, true, installer::InstallMode::Update}
+    };
+    for (const Scenario &scenario : scenarios)
+    {
+        CAPTURE(scenario.registered);
+        CAPTURE(scenario.helper);
+        CAPTURE(scenario.autoUpdate);
+        CHECK(installer::SelectInstallMode(scenario.registered, scenario.helper, scenario.autoUpdate, L"1.2.3", L"1.2.3") == scenario.expected);
+    }
+}
+
+TEST_CASE("Registration-only mode requires the exact installer version in the Uninstall entry")
+{
+    for (bool autoUpdate : {false, true})
+    {
+        CAPTURE(autoUpdate);
+        CHECK(installer::SelectInstallMode(false, true, autoUpdate, L"1.2.3", L"1.2.3") == installer::InstallMode::RegisterOnly);
+        for (const wchar_t *installedVersion : {L"", L"1.2.2", L"1.2.4", L"1.2.3.0", L"1.2.3-beta"})
+        {
+            CAPTURE(installedVersion);
+            CHECK(installer::SelectInstallMode(false, true, autoUpdate, installedVersion, L"1.2.3") == installer::InstallMode::Update);
+        }
+        CHECK(installer::SelectInstallMode(false, true, autoUpdate, L"", L"") == installer::InstallMode::Update);
+    }
+}
+
+TEST_CASE("Registration uses the shared installation and current user's package without removing packages")
+{
+    Test::Reset();
+    REQUIRE(app::Register());
+    const std::vector<std::string> expected = {
+        "config.load", "devmode.enable", "link.exe", "link.assets", "manifest", "index", "package.install",
+        "package.verify", "devmode.disable", "config.save", "home.read", "autorun", "listener"
+    };
+    CHECK(Test::state.events == expected);
+    REQUIRE(Test::state.links.size() == 2);
+    CHECK(Test::state.links[0].source == Test::InstallRoot);
+    CHECK(Test::state.links[0].file == c::AnyFseExe);
+    CHECK(Test::state.links[0].destination == Test::PackageRoot);
+    CHECK(Test::state.links[1].source == Test::InstallRoot);
+    CHECK(Test::state.links[1].file == c::AssetsDirectory);
+    CHECK(Test::state.links[1].destination == Test::PackageRoot);
+    CHECK(Test::state.manifestSource == Test::InstallRoot / c::AppxManifestFile);
+    CHECK(Test::state.manifestDestination == Test::PackageRoot / c::AppxManifestFile);
+    CHECK(Test::state.manifestIdentity == Test::PackageName);
+    CHECK(Test::state.index == Test::PackageRoot / c::ResourceIndexFile);
+    CHECK(Test::state.indexIdentity == Test::PackageName);
+    CHECK(Test::state.installedManifest == Test::state.manifestDestination);
+    CHECK(Test::state.externalLocation == Test::PackageRoot);
+    CHECK(Test::state.verifiedFamily == Test::FamilyName);
+    CHECK_FALSE(Test::state.verifiedAllUsers);
+    CHECK(Test::state.protocol == c::AnyFseProtocolHidListener);
+    CHECK(Test::state.developerMode == 0);
+}
+
+TEST_CASE("Registration reports package failure and preserves its error after Developer Mode cleanup")
+{
+    Test::Reset();
+    SUBCASE("Deployment returned false") { Test::state.failAt = "package.install"; }
+    SUBCASE("Deployment succeeded but the package is absent") { Test::state.registrationVisible = false; }
+    const bool success = app::Register();
+    const DWORD error = GetLastError();
+    CHECK_FALSE(success);
+    CHECK(error == ERROR_INSTALL_FAILURE);
+    CHECK(Test::state.developerMode == 0);
+    CHECK(Test::state.events.back() == "devmode.disable");
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "config.save") == Test::state.events.end());
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "listener") == Test::state.events.end());
+}
+
+TEST_CASE("Registration exceptions restore Developer Mode and stop subsequent operations")
+{
+    for (const char *step : {"link.exe", "link.assets", "manifest", "index", "package.install", "package.verify", "config.save"})
+    {
+        CAPTURE(step);
+        Test::Reset();
+        Test::state.throwAt = step;
+        CHECK_THROWS_AS(app::Register(), std::runtime_error);
+        CHECK(Test::state.developerMode == 0);
+        CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "devmode.disable") == 1);
+        CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "listener") == Test::state.events.end());
+    }
+}
+
+TEST_CASE("Registration does not create links when Developer Mode cannot be enabled")
+{
+    Test::Reset();
+    Test::state.failAt = "devmode.enable";
+    CHECK_THROWS_AS(app::Register(), std::runtime_error);
+    CHECK(Test::state.links.empty());
+    CHECK(Test::state.developerMode == 0);
+    const std::vector<std::string> expected = {"config.load", "devmode.enable"};
+    CHECK(Test::state.events == expected);
+}
+
+TEST_CASE("Registration leaves pre-existing Developer Mode enabled")
+{
+    Test::Reset();
+    Test::state.developerMode = 1;
+    REQUIRE(app::Register());
+    CHECK(Test::state.developerMode == 1);
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "devmode.enable") == Test::state.events.end());
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "devmode.disable") == Test::state.events.end());
+}
+
+TEST_CASE("Registration migrates an AnyFSE home app but preserves an unrelated home app")
+{
+    Test::Reset();
+    SUBCASE("Legacy home app") { Test::state.homeApp = c::LegacyAppUserModelId; }
+    SUBCASE("Previous per-user home app") { Test::state.homeApp = std::wstring(c::PackageNamePrefix) + L"previous!App"; }
+    SUBCASE("Unrelated home app")
+    {
+        Test::state.homeApp = L"Other.Application!App";
+        REQUIRE(app::Register());
+        CHECK(Test::state.homeApp == L"Other.Application!App");
+        CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "home.write") == Test::state.events.end());
+        return;
+    }
+    REQUIRE(app::Register());
+    CHECK(Test::state.homeApp == Test::AppUserModelId);
+    CHECK(Test::state.homeAppKey == c::GamingHomeAppRegKey);
+    CHECK(Test::state.homeAppValue == c::GamingHomeAppRegValue);
+    CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "home.register") == 1);
+    CHECK_FALSE(Test::state.homeRegistrationAsSystem);
+}
+
+TEST_CASE("Home app registration failures are reported before autorun and listener startup")
+{
+    for (const char *step : {"home.write", "home.register"})
+    {
+        CAPTURE(step);
+        Test::Reset();
+        Test::state.homeApp = c::LegacyAppUserModelId;
+        Test::state.failAt = step;
+        const bool success = app::Register();
+        const DWORD error = GetLastError();
+        CHECK_FALSE(success);
+        CHECK(error == ERROR_INSTALL_FAILURE);
+        CHECK(Test::state.developerMode == 0);
+        CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "autorun") == Test::state.events.end());
+        CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "listener") == Test::state.events.end());
+    }
+}

@@ -8,6 +8,8 @@
                     "/C",
                     // Locate Visual Studio 2022 on both local machines and GitHub-hosted runners.
                     "\"${workspaceFolder}\\scripts\\Enter-VsDevEnvironment.cmd\"",
+                    "-arch=x64",
+                    "-host_arch=x64",
                     "&&"
                 ]
             }
@@ -16,36 +18,32 @@
     "tasks": [
         {
             "type": "shell",
-            "label": "Test process cleanup",
+            "label": "Build tests",
             "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Test-ProcessCleanup.ps1"],
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Test.ps1", "-Mode", "Build", "-Architecture", "x64"],
+            "problemMatcher": ["$msCompile"]
+        },
+        {
+            "type": "shell",
+            "label": "Run tests",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Test.ps1", "-Mode", "Run"],
+            "dependsOn": ["Build tests"],
             "problemMatcher": ["$msCompile"]
         },
         {
             "type": "shell",
             "label": "Check installer syntax",
-            "command": "cl.exe",
+            "command": "powershell.exe",
             "args": [
+                "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Check-Syntax.ps1", "-Architecture", "x64",
                 "/nologo", "/Zs", "/std:c++17", "/EHsc", "/DUNICODE", "/D_UNICODE", "/DOFFLINE_INSTALLER", "/Isrc",
                 "src/AppInstaller/AppInstaller.cpp", "src/AppInstaller/AppInstaller_Install.cpp",
                 "src/AppInstaller/AppInstaller_Page.cpp", "src/Tools/Packages.cpp",
                 "src/Tools/Paths.cpp", "src/App/Launchers.cpp", "src/Ally/ProfileParser.cpp",
-                "src/AppInstaller/AppUninstaller.cpp", "src/Tools/Process.cpp"
+                "src/AppInstaller/AppUninstaller.cpp", "src/Tools/Process.cpp", "src/AppInstaller/ScheduledTask.cpp",
+                "src/Tools/Elevated.cpp", "src/Tools/DevMode.cpp", "src/App/CmdLine.cpp", "src/App/Main.cpp"
             ],
-            "problemMatcher": ["$msCompile"]
-        },
-        {
-            "type": "shell",
-            "label": "Test user path context",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Test-UserPaths.ps1"],
-            "problemMatcher": ["$msCompile"]
-        },
-        {
-            "type": "shell",
-            "label": "Test PRI indexing",
-            "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Test-PriIndexer.ps1"],
             "problemMatcher": ["$msCompile"]
         },
         {

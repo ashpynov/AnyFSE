@@ -34,6 +34,7 @@
 #include "Configuration/Config.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Elevated.hpp"
+#include "Tools/Paths.hpp"
 #include "Tools/Notification.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Localization.hpp"
@@ -61,9 +62,17 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
     Logger log = LogManager::GetLogger("Main");
 
-    Config::Load();
-
-    LogManager::Initialize("AnyFSE", Config::LogLevel, Config::LogPath);
+    if (Elevated::IsSystemTask(lpCmdLine))
+    {
+        constexpr wchar_t LogDirectory[] = L"logs";
+        LogManager::Initialize("AnyFSE/SystemHelper", LogLevels::Info,
+            (Paths::DataPath() / LogDirectory));
+    }
+    else
+    {
+        Config::Load();
+        LogManager::Initialize("AnyFSE", Config::LogLevel, Config::LogPath);
+    }
     log.Debug("\nApplication is started args: [%s]\n", lpCmdLine);
 
     int exitCode = 0;

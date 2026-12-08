@@ -597,7 +597,7 @@ namespace Ally
             return;
         }
 
-        const std::wstring injectorExe = std::filesystem::path(AnyFSE::Tools::Paths::GetInstallPath()).append(Constants::InjectorExe).wstring();
+        const std::wstring injectorExe = (Paths::InstallPath() / Constants::InjectorExe);
         SHELLEXECUTEINFOW execute = {};
         execute.cbSize = sizeof(execute);
         execute.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;

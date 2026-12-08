@@ -16,7 +16,7 @@ namespace AnyFSE::Tools::Autorun
             Registry::ReadBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue));
         if (Config::IsHidListenerEnabled() && !startup)
         {
-            const std::wstring command = L"\"" + (std::filesystem::path(Paths::GetInstallPath()) / c::AnyFseExe).wstring()
+            const std::wstring command = L"\"" + (Paths::InstallPath() / c::AnyFseExe).native()
                 + L"\" " + c::HidListenerArgument;
             Registry::WriteString(c::HidListenerAutorunKey, c::HidListenerAutorunValue, command);
         }

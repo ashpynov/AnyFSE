@@ -30,6 +30,7 @@
 #include "Tools/Paths.hpp"
 
 #include "AppSettings/SettingsDialog.hpp"
+#include "AppRegister/AppRegister.hpp"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
@@ -54,10 +55,19 @@ int WINAPI Main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, i
 
     Config::Load();
     Config::GetStartupConfigured();
-    AnyFSE::Logging::LogManager::Initialize("AnyFSE.Settings", Config::LogLevel, Config::LogPath);
     AnyFSE::Tools::Localization::Initialize(Config::Locale);
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+    if (!AnyFSE::App::IsRegistered())
+    {
+        const INT_PTR registrationResult = AnyFSE::App::Show();
+        if (registrationResult != IDOK || !AnyFSE::App::IsRegistered())
+            return registrationResult == -1 ? 1 : IDCANCEL;
+        Config::Load();
+        Config::GetStartupConfigured();
+    }
+    AnyFSE::Logging::LogManager::Initialize("AnyFSE.Settings", Config::LogLevel, Config::LogPath);
 
     int result = 0;
     do

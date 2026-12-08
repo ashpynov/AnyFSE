@@ -124,7 +124,7 @@ namespace AnyFSE::App::Launchers
             {
                 log.Debug("Playnite is not portable, config is in %%APPDATA%%");
 
-                configPath = fs::path(Paths::ExpandPath(Constants::PlayniteConfigPath));
+                configPath = Paths::ExpandPath(Constants::PlayniteConfigPath);
             }
 
             fs::path flagFile = configPath.append(L"safestart.flag");
@@ -354,7 +354,7 @@ namespace AnyFSE::App::Launchers
     {
         if (Process::FindFirstByName(Config::Launcher.ProcessNameAlt) != 0)
         {
-            std::wstring path = std::filesystem::path(Config::Launcher.StartCommand).parent_path().wstring();
+            std::wstring path = std::filesystem::path(Config::Launcher.StartCommand).parent_path();
             Config::GetLauncherDefaults(
                 Config::Launcher.Type == LauncherType::PlayniteFullscreen
                     ? LauncherType::PlayniteDesktop
@@ -368,7 +368,7 @@ namespace AnyFSE::App::Launchers
 
     bool SteamSwapLauncher()
     {
-        std::wstring path = std::filesystem::path(Config::Launcher.StartCommand).parent_path().wstring();
+        std::wstring path = std::filesystem::path(Config::Launcher.StartCommand).parent_path();
 
         LauncherConfig steamBpm;
         Config::GetLauncherDefaults(LauncherType::SteamBigPicture, path, steamBpm);

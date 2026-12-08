@@ -108,7 +108,7 @@ namespace AnyFSE::Configuration
 
     std::string Config::GetConfigFileA(bool readOnly)
     {
-        return Unicode::to_string((fs::path(Paths::GetConfigPath()) / c::AnyFseConfigFile).wstring());
+        return Unicode::to_string((Paths::ConfigPath() / c::AnyFseConfigFile));
     }
 
     json Config::GetConfig()
@@ -139,7 +139,7 @@ namespace AnyFSE::Configuration
 
     void Config::Load()
     {
-        LogPath = Tools::Paths::GetLogsPath();
+        LogPath = Tools::Paths::LogsPath();
 
         json config = GetConfig();
 
@@ -204,7 +204,7 @@ namespace AnyFSE::Configuration
         const auto configuredType = GetConfiguredLauncher(path, arguments);
         const auto launcherType = type.value_or(configuredType);
         const auto defaultsPath = launcherType == LauncherType::Custom || launcherType == LauncherType::Native
-            ? path : fs::path(path).parent_path().wstring();
+            ? path : fs::path(path).parent_path().native();
         GetLauncherDefaults(launcherType, defaultsPath, out);
 
         if (sameLauncher && out.Type == configuredType)
@@ -368,7 +368,7 @@ namespace AnyFSE::Configuration
         {
             namespace fs = std::filesystem;
             fs::path p(filePath);
-            name = p.filename().replace_extension(L"").wstring();
+            name = p.filename().replace_extension(L"");
         }
         return name;
     }

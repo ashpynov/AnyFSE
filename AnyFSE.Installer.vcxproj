@@ -71,7 +71,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <UACExecutionLevel>AsInvoker</UACExecutionLevel>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <DelayLoadDLLs>api-ms-win-gaming-experience-l1-1-0.dll</DelayLoadDLLs>
       <!-- <AdditionalDependencies>Shell32.lib;Ole32.lib;User32.lib;ComCtl32.lib;Advapi32.lib</AdditionalDependencies> -->
@@ -99,7 +99,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <UACExecutionLevel>AsInvoker</UACExecutionLevel>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <DelayLoadDLLs>api-ms-win-gaming-experience-l1-1-0.dll</DelayLoadDLLs>
@@ -118,10 +118,13 @@
 
   <ItemGroup>
     <ClCompile Include="src\AppInstaller\AppInstaller.cpp" />
+    <ClCompile Include="src\AppRegister\*.cpp" />
+    <ClCompile Include="src\FluentDesign\Dialog.cpp" />
+    <ClCompile Include="src\Tools\DevMode.cpp" />
     <ClCompile Include="src\AppInstaller\AppInstaller_Install.cpp" />
     <ClCompile Include="src\AppInstaller\AppInstaller_Page.cpp" />
     <ClCompile Include="src\AppInstaller\AppInstaller_Tools.cpp" />
-    <ClCompile Include="src\AppInstaller\Admin.cpp" />
+    <ClCompile Include="src\Tools\Admin.cpp" />
     <ClCompile Include="src\AppInstaller\Zip.cpp" />
     <ClCompile Include="src\Tools\miniz\miniz.c" />
     <ClCompile Include="src\FluentDesign\Theme.cpp" />

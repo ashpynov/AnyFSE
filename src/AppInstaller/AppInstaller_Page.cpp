@@ -108,6 +108,17 @@ namespace AnyFSE
             .GetHwnd()
         );
 
+        page.push_back(m_logButton.Create(m_hDialog,
+            rc.left - m_theme.DpiScale(Layout_ImageWidth + Layout_Margins * 2),
+            rc.bottom - m_theme.DpiScale(Layout_ButtonHeight),
+            m_theme.DpiScale(Layout_ButtonWidth * 2), m_theme.DpiScale(Layout_ButtonHeight))
+            .SetText(Translate(L"showLogBtn"))
+            .SetLinkStyle()
+            .GetHwnd());
+        m_logButton.SetSize(m_theme.DpiScale(Layout_ButtonWidth * 2), m_theme.DpiScale(Layout_ButtonHeight));
+        m_logButton.OnChanged = []() { Process::ShowInFolder(LogManager::Path()); };
+        m_logButton.Show(false);
+
         PopulateLanguageMenu();
         m_languageButton.Show(false);
 
@@ -130,7 +141,8 @@ namespace AnyFSE
         const bool suspendRedraw = (GetWindowLongPtr(m_hDialog, GWL_STYLE) & WS_VISIBLE) != 0;
         if (suspendRedraw)
             SendMessage(m_hDialog, WM_SETREDRAW, FALSE, 0);
-        m_imageStatic.LoadIcon(icon.empty() ? Tools::Paths::GetExeFileName() : icon, 128);
+        m_logButton.Show(false);
+        m_imageStatic.LoadIcon(icon.empty() ? Paths::ExeFileName().native() : icon, 128);
 
         m_captionStatic.SetText(caption);
         m_textStatic.SetText(text);
@@ -201,7 +213,7 @@ namespace AnyFSE
 
     void AppInstaller::ShowXboxModeCheckPage()
     {
-        if (m_registerOnly || GamingExperience::IsGamingHandheld())
+        if (GamingExperience::IsGamingHandheld())
         {
             OnInstall();
             return;
@@ -256,7 +268,7 @@ namespace AnyFSE
 
     bool AppInstaller::IsConfigured()
     {
-        return fs::exists(fs::path(Tools::Paths::GetConfigPath() + L"\\AnyFSE.json"));
+        return fs::exists(Paths::ConfigPath() / App::Constants::AnyFseConfigFile);
     }
 
     void AppInstaller::ShowErrorPage(const std::wstring &caption, const std::wstring &text, const std::wstring &icon)
@@ -266,6 +278,9 @@ namespace AnyFSE
                  caption,
                  text,
                  Translate(L"closeBtn"), delegate(OnCancel));
+
+        m_logButton.SetText(Translate(L"showLogBtn"));
+        m_logButton.Show(!LogManager::Path().empty());
     }
 
     void AppInstaller::PopulateLanguageMenu()

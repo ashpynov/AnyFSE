@@ -76,6 +76,7 @@ namespace AnyFSE
                 , m_leftButton(m_theme)
                 , m_rightButton(m_theme)
                 , m_languageButton(m_theme)
+                , m_logButton(m_theme)
             {}
 
         private:
@@ -109,6 +110,7 @@ namespace AnyFSE
             Button m_leftButton;
             Button m_rightButton;
             Button m_languageButton;
+            Button m_logButton;
 
         private:
             void CenterDialog(HWND hwnd);

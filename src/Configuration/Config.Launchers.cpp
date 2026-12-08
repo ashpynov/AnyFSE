@@ -250,7 +250,7 @@ namespace AnyFSE::Configuration
             return LauncherType::None;
 
         const auto command = Unicode::to_lower(startCommand);
-        const auto filename = Unicode::to_lower(std::filesystem::path(startCommand).filename().wstring());
+        const auto filename = Unicode::to_lower(std::filesystem::path(startCommand).filename());
         const auto arguments = Unicode::to_lower(startArg);
         LauncherType fallback = LauncherType::Custom;
 
@@ -303,13 +303,13 @@ namespace AnyFSE::Configuration
             out.StartCommand = path;
             out.IsCustom = true;
             out.Name = GetApplicationName(path);
-            out.ProcessName = std::filesystem::path(path).filename().wstring();
+            out.ProcessName = std::filesystem::path(path).filename();
         }
 
         // Only file-based presets use an installation directory. Custom commands and native IDs are already complete.
         if (!path.empty() && recognized && type != LauncherType::Native
             && out.StartCommand.find(L"://") == std::wstring::npos)
-            out.StartCommand = (std::filesystem::path(path) / out.StartCommand).wstring();
+            out.StartCommand = (std::filesystem::path(path) / out.StartCommand);
         if (out.IconFile.empty())
             out.IconFile = out.AppUserModelID.empty() ? out.StartCommand : L"@" + out.AppUserModelID;
         return recognized;

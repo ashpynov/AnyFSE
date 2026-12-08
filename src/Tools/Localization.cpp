@@ -97,7 +97,7 @@ namespace AnyFSE::Tools::Localization
         {
             namespace fs = std::filesystem;
 
-            const fs::path configPath = fs::path(Paths::GetConfigPath()) / L"AnyFSE.json";
+            const fs::path configPath = Paths::ConfigPath() / L"AnyFSE.json";
             std::error_code ec;
             if (!fs::exists(configPath, ec))
             {
@@ -321,12 +321,12 @@ namespace AnyFSE::Tools::Localization
         g_dictionary.clear();
         g_currentLocale = L"en_US";
 
-        const fs::path programDataPath = fs::path(Paths::GetDataPath()) / L"Localization";
-        const fs::path exeAssetsPath = fs::path(Paths::GetExePath()) / L"Localization";
+        const fs::path programDataPath = Paths::DataPath() / L"Localization";
+        const fs::path exeAssetsPath = Paths::ExePath() / L"Localization";
 
         // Base language: first existing source wins (ProgramData has priority).
-        LoadLanguageFile((programDataPath / L"en_US.json").wstring()) ||
-        LoadLanguageFile((exeAssetsPath / L"en_US.json").wstring());
+        LoadLanguageFile(programDataPath / L"en_US.json") ||
+        LoadLanguageFile(exeAssetsPath / L"en_US.json");
 
 
         std::wstring localeFileName = !g_forcedLocale.empty() ? g_forcedLocale : GetUserDefaultLocaleCode();
@@ -336,8 +336,8 @@ namespace AnyFSE::Tools::Localization
             if (_wcsicmp(localeFileName.c_str(), L"en_US") != 0)
             {
                 const bool loaded =
-                    LoadLanguageFile((programDataPath / (localeFileName + L".json")).wstring()) ||
-                    LoadLanguageFile((exeAssetsPath / (localeFileName + L".json")).wstring());
+                    LoadLanguageFile(programDataPath / (localeFileName + L".json")) ||
+                    LoadLanguageFile(exeAssetsPath / (localeFileName + L".json"));
                 if (loaded)
                 {
                     g_currentLocale = localeFileName;
@@ -380,7 +380,7 @@ namespace AnyFSE::Tools::Localization
                 }
 
                 LocaleInfo info;
-                info.code = entry.path().stem().wstring();
+                info.code = entry.path().stem();
                 if (seen.find(info.code) != seen.end())
                 {
                     continue;
@@ -388,7 +388,7 @@ namespace AnyFSE::Tools::Localization
 
                 info.language = info.code;
                 std::map<std::wstring, std::wstring> parsed;
-                if (LoadLanguageFileToMap(entry.path().wstring(), parsed))
+                if (LoadLanguageFileToMap(entry.path(), parsed))
                 {
                     const auto it = parsed.find(L"language");
                     if (it != parsed.end() && !it->second.empty())
@@ -403,8 +403,8 @@ namespace AnyFSE::Tools::Localization
         };
 
         // ProgramData has priority for duplicates.
-        scan(fs::path(Paths::GetDataPath()) / L"Localization");
-        scan(fs::path(Paths::GetExePath()) / L"localization");
+        scan(Paths::DataPath() / L"Localization");
+        scan(Paths::ExePath() / L"localization");
 
         std::sort(result.begin(), result.end(), [](const LocaleInfo &a, const LocaleInfo &b)
         {

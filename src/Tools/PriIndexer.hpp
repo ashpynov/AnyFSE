@@ -25,7 +25,7 @@ namespace AnyFSE::Tools::PriIndexer
     // Parse filename qualifiers into a logical resource name and candidate metadata.
     PngResource Parse(const std::filesystem::path &relativePath);
     // Index all PNGs under output.parent_path()/Assets, preserving filename qualifiers.
-    void WriteAssets(const std::filesystem::path &output, const std::wstring &packageName);
+    void IndexAssets(const std::filesystem::path &output, const std::wstring &packageName);
 
     // packageName is Identity/@Name. The caller supplies valid inputs for Windows with UTF-16 wchar_t.
     // Write saves the PRI index. PNG files stay separate, relative to the package root.

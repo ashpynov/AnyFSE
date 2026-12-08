@@ -47,7 +47,8 @@ namespace AnyFSE::Tools::Packages
     std::vector<std::wstring> GetNativeLaunchers();
     bool IsPackageInstalled(const std::wstring &packageFamilyName, bool allUsers = false);
     std::string GetPackageVersion(const std::wstring &packageFamilyName);
-    void CreateLink(const std::filesystem::path &link, const std::filesystem::path &target);
+    void CreateLink(const std::filesystem::path &sourceDirectory, const std::filesystem::path &fileName,
+        const std::filesystem::path &destinationDirectory);
     void WriteManifest(const std::filesystem::path &templatePath, const std::filesystem::path &manifestPath,
         const std::wstring &packageName, const std::wstring &launcherName = L"");
     bool InstallPackage(const std::wstring &packageFilePath, const std::wstring &externalInstallPath = L"");

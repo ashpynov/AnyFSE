@@ -3,6 +3,7 @@
 #include "Tools/Registry.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Elevated.hpp"
+#include "Tools/Admin.hpp"
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
 #include "Tools/Event.hpp"
@@ -67,7 +68,8 @@ namespace AnyFSE::App::AppSettings::Settings::Page
                 Translate(L"settingsStartLauncherAsAdministratorDescription"),
                 m_asAdminToggle,
                 Layout::LineHeight, Layout::LinePadding, 0)
-            .SetIcon(L'\xE7EF');
+            .SetIcon(L'\xE7EF')
+            .Show(Admin::IsAdminGroupUser());
 
         m_dialog.AddSettingsLine(settingPageList, top,
                 Translate(L"settingsAllowGamepadGameBar"),
@@ -256,7 +258,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             log.Debug("Saving AnyFSE as launcher");
             Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, fseOnStartup);
             if (!Config::IsAnyFSEConfigured())
-                Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::GetAppUserModelId());
+                Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId());
         }
 
         std::wstring savedLauncher = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
@@ -343,7 +345,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
 
     void LauncherPage::UpdateRestoreGamingPC()
     {
-        if (Registry::ValueExists(c::DeviceFormRegKey, c::DeviceFormBackupRegValue))
+        if (Admin::IsAdminGroupUser() && Registry::ValueExists(c::DeviceFormRegKey, c::DeviceFormBackupRegValue))
         {
             m_pBrowseLine->OnLink = delegate(OnRestoreGamingPC);
             m_pBrowseLine->SetDescription(Translate(L"settingsRestoreXboxPcMode"));
@@ -410,7 +412,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
     void LauncherPage::UpdateControls()
     {
         const auto defaultsPath = m_config.Type == LauncherType::Custom || m_config.Type == LauncherType::Native
-            ? m_currentLauncherPath : std::filesystem::path(m_currentLauncherPath).parent_path().wstring();
+            ? m_currentLauncherPath : std::filesystem::path(m_currentLauncherPath).parent_path().native();
         Config::GetLauncherDefaults(m_config.Type, defaultsPath, m_defaultConfig);
 
         if (m_defaultConfig.Type == LauncherType::None)
@@ -528,7 +530,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         {
             const auto defaultsPath = m_config.Type == LauncherType::Custom || m_config.Type == LauncherType::Native
                 ? m_currentLauncherPath
-                : std::filesystem::path(m_currentLauncherPath).parent_path().wstring();
+                : std::filesystem::path(m_currentLauncherPath).parent_path().native();
 
             LauncherConfig launcher = Config::GetLauncherDefaults(m_config.Type, defaultsPath);
             Config::UpdatePortableLauncher(launcher);

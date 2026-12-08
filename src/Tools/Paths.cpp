@@ -23,6 +23,9 @@ namespace AnyFSE::Tools::Paths
     static constexpr ULONGLONG Fnv1aOffsetBasis = 14695981039346656037ull;
     static constexpr ULONGLONG Fnv1aPrime = 1099511628211ull;
     static constexpr wchar_t Base32Alphabet[] = L"0123456789abcdefghjkmnpqrstvwxyz";
+    static constexpr wchar_t LogsDirectory[] = L"logs";
+    static constexpr wchar_t DumpsDirectory[] = L"dumps";
+    static constexpr wchar_t SplashDirectory[] = L"splash";
 
     typedef std::unique_ptr<void, decltype(&CloseHandle)> Handle;
 
@@ -59,7 +62,7 @@ namespace AnyFSE::Tools::Paths
         return Handle(tokenHandle, CloseHandle);
     }
 
-    static HANDLE GetUserToken()
+    static HANDLE UserToken()
     {
         static const Handle token = OpenUserToken();
         return token.get();
@@ -68,12 +71,12 @@ namespace AnyFSE::Tools::Paths
     static std::wstring ComputeUserId()
     {
         DWORD size = 0;
-        GetTokenInformation(GetUserToken(), TokenUser, nullptr, 0, &size);
+        GetTokenInformation(UserToken(), TokenUser, nullptr, 0, &size);
         const DWORD error = GetLastError();
         if (error != ERROR_INSUFFICIENT_BUFFER)
             throw std::system_error(static_cast<int>(error), std::system_category(), "Cannot determine the user token size");
         std::vector<BYTE> buffer(size);
-        if (!GetTokenInformation(GetUserToken(), TokenUser, buffer.data(), size, &size))
+        if (!GetTokenInformation(UserToken(), TokenUser, buffer.data(), size, &size))
             throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot read the current user token");
         const TOKEN_USER *user = reinterpret_cast<const TOKEN_USER *>(buffer.data());
 
@@ -107,36 +110,36 @@ namespace AnyFSE::Tools::Paths
         return encoded;
     }
 
-    const std::wstring &GetUserId()
+    const std::wstring &UserId()
     {
         static const std::wstring userId = ComputeUserId();
         return userId;
     }
 
-    std::wstring GetPackageName()
+    std::wstring PackageName()
     {
-        return std::wstring(c::PackageNamePrefix) + GetUserId();
+        return std::wstring(c::PackageNamePrefix) + UserId();
     }
 
-    std::wstring GetPackageFamilyName()
+    std::wstring PackageFamilyName()
     {
-        return GetPackageName() + L"_" + c::PackagePublisherId;
+        return PackageName() + L"_" + c::PackagePublisherId;
     }
 
-    std::wstring GetAppUserModelId()
+    std::wstring AppUserModelId()
     {
-        return GetPackageFamilyName() + L"!" + c::PackageApplicationId;
+        return PackageFamilyName() + L"!" + c::PackageApplicationId;
     }
 
-    std::wstring ExpandPath(const std::wstring &path)
+    fs::path ExpandPath(const std::wstring &path)
     {
         std::vector<wchar_t> expanded(32768);
-        if (!ExpandEnvironmentStringsForUser(GetUserToken(), path.c_str(), expanded.data(), static_cast<DWORD>(expanded.size())))
+        if (!ExpandEnvironmentStringsForUser(UserToken(), path.c_str(), expanded.data(), static_cast<DWORD>(expanded.size())))
             throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot expand the launching user's path");
         return expanded.data();
     }
 
-    static std::wstring ExpandProcessPath(const std::wstring &path)
+    static fs::path ExpandProcessPath(const std::wstring &path)
     {
         const DWORD size = ExpandEnvironmentStrings(path.c_str(), nullptr, 0);
         if (!size)
@@ -148,86 +151,103 @@ namespace AnyFSE::Tools::Paths
         return expanded.data();
     }
 
-    std::wstring GetUserTempPath()
+    const fs::path &UserTempPath()
     {
-        return ExpandPath(c::UserTempPath);
+        static const fs::path path = ExpandPath(c::UserTempPath);
+        return path;
     }
 
-    std::wstring GetAppLocalPath()
+    static const fs::path &AppLocalPath()
     {
-        return (fs::path(GetAppPath()) / c::AppLocalStateDirectory).wstring();
+        static const fs::path path = AppPath() / c::AppLocalStateDirectory;
+        return path;
     }
 
-    std::wstring GetAppLocalCachePath()
+    static const fs::path &AppLocalCachePath()
     {
-        return (fs::path(GetAppPath()) / c::AppLocalCacheDirectory).wstring();
+        static const fs::path path = AppPath() / c::AppLocalCacheDirectory;
+        return path;
     }
 
-    std::wstring GetAppTempPath()
+    static const fs::path &AppTempPath()
     {
-        return (fs::path(GetAppPath()) / c::AppTempStateDirectory).wstring();
+        static const fs::path path = AppPath() / c::AppTempStateDirectory;
+        return path;
     }
 
-    std::wstring GetConfigPath()
+    const fs::path &ConfigPath()
     {
         // All launcher identities share the base AnyFSE configuration directory.
-        return GetAppLocalPath();
+        return AppLocalPath();
     }
 
-    std::wstring GetLogsPath()
+    const fs::path &LogsPath()
     {
-        return (fs::path(GetAppLocalCachePath()) / L"logs").wstring();
+        static const fs::path path = AppLocalCachePath() / LogsDirectory;
+        return path;
     }
 
-    std::wstring GetTempPath()
+    const fs::path &TempPath()
     {
-        return GetAppTempPath();
+        return AppTempPath();
     }
 
-    std::wstring GetDumpsPath()
+    const fs::path &DumpsPath()
     {
-        return (fs::path(GetAppTempPath()) / L"dumps").wstring();
+        static const fs::path path = AppTempPath() / DumpsDirectory;
+        return path;
     }
 
-    std::wstring GetSplashDefaultPath()
+    const fs::path &SplashDefaultPath()
     {
-        return (fs::path(GetDataPath()) / L"splash").wstring();
+        static const fs::path path = DataPath() / SplashDirectory;
+        return path;
     }
 
-    std::wstring GetExeFileName()
+    const fs::path &ExeFileName()
     {
-        wchar_t path[MAX_PATH] = {};
-        ::GetModuleFileName(NULL, path, MAX_PATH);
-        return fs::canonical(path).wstring();
+        static const fs::path path = []()
+        {
+            wchar_t executable[MAX_PATH] = {};
+            ::GetModuleFileName(nullptr, executable, MAX_PATH);
+            return fs::canonical(executable);
+        }();
+        return path;
     }
 
-    std::wstring GetExePath()
+    const fs::path &ExePath()
     {
-        return fs::path(GetExeFileName()).parent_path().wstring();
+        static const fs::path path = ExeFileName().parent_path();
+        return path;
     }
 
-    std::wstring GetDataPath()
+    const fs::path &DataPath()
     {
-        return ExpandProcessPath(c::DataRootPath);
+        static const fs::path path = ExpandProcessPath(c::DataRootPath);
+        return path;
     }
 
-    std::wstring GetInstallPath()
+    const fs::path &InstallPath()
     {
-        return ExpandProcessPath(c::InstallRootPath);
+        static const fs::path path = ExpandProcessPath(c::InstallRootPath);
+        return path;
     }
 
-    std::wstring GetAppPath()
+    const fs::path &AppPath()
     {
-        return (fs::path(ExpandPath(c::PackagesRootPath)) / GetPackageFamilyName()).wstring();
+        static const fs::path path = ExpandPath(c::PackagesRootPath) / PackageFamilyName();
+        return path;
     }
 
-    std::wstring GetBaseAppPath()
+    const fs::path &PackagePath()
     {
-        return (fs::path(GetAppLocalPath()) / c::BaseAppDirectory).wstring();
+        static const fs::path path = AppLocalPath() / c::BaseAppDirectory;
+        return path;
     }
 
-    std::wstring GetHomeAppPath()
+    const fs::path &HomeAppPath()
     {
-        return (fs::path(GetAppLocalPath()) / c::HomeAppDirectory).wstring();
+        static const fs::path path = AppLocalPath() / c::HomeAppDirectory;
+        return path;
     }
 }

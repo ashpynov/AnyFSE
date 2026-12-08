@@ -17,6 +17,7 @@
 #include "Tools/Unicode.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Registry.hpp"
+#include "Tools/DevMode.hpp"
 #include "Logging/LogManager.hpp"
 
 #include <winrt/windows.foundation.collections.h>
@@ -40,8 +41,10 @@ namespace AnyFSE::Tools::Packages
 {
     namespace fs = std::filesystem;
 
-    void CreateLink(const fs::path &link, const fs::path &target)
+    void CreateLink(const fs::path &sourceDirectory, const fs::path &fileName, const fs::path &destinationDirectory)
     {
+        const fs::path target = sourceDirectory / fileName;
+        const fs::path link = destinationDirectory / fileName;
         if (!fs::exists(target))
             throw std::runtime_error("The package link target is missing");
         std::error_code error;
@@ -103,7 +106,7 @@ namespace AnyFSE::Tools::Packages
             throw std::runtime_error("Cannot read the package manifest template");
         // Substitute the launcher name last, so placeholder-like text in it remains literal.
         Replace(manifest, "%PACKAGE_NAME%", EscapeXml(packageName));
-        Replace(manifest, "%INSTALL_PATH%", EscapeXml(Paths::GetInstallPath()));
+        Replace(manifest, "%INSTALL_PATH%", EscapeXml(Paths::InstallPath()));
         Replace(manifest, "%LAUNCHER_NAME%", EscapeXml(launcherName));
         std::ofstream output;
         output.exceptions(std::ios::failbit | std::ios::badbit);
@@ -206,7 +209,7 @@ namespace AnyFSE::Tools::Packages
 
         const size_t pathPos = path.find(L'/');
         const std::wstring packageName = pathPos == std::wstring::npos ? path : path.substr(0, pathPos);
-        const std::wstring familyName = packageName.empty() ? Paths::GetPackageFamilyName() : GetPackageFamilyName(packageName);
+        const std::wstring familyName = packageName.empty() ? Paths::PackageFamilyName() : GetPackageFamilyName(packageName);
         std::wstring resourcePath = pathPos == std::wstring::npos ? L"" : path.substr(pathPos);
 
         auto packages = pm.FindPackagesForUser(L"", familyName);
@@ -310,38 +313,13 @@ namespace AnyFSE::Tools::Packages
         return "";
     }
 
-    class DeveloperModeScope
-    {
-        bool m_existed;
-        DWORD m_previous;
-    public:
-        DeveloperModeScope()
-            : m_existed(Registry::ValueExists(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue)),
-              m_previous(Registry::ReadDWORD(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue))
-        {
-            if (m_previous != 1 && !Registry::WriteDWORD(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue, 1))
-                throw std::runtime_error("Cannot enable Developer Mode for package registration");
-        }
-
-        ~DeveloperModeScope()
-        {
-            if (m_previous == 1)
-                return;
-            const bool restored = m_existed
-                ? Registry::WriteDWORD(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue, m_previous)
-                : Registry::DeleteValue(Constants::AppModelUnlockRegKey, Constants::AllowDevelopmentRegValue);
-            if (!restored)
-                LogManager::GetLogger("Packages").Error("Cannot restore Developer Mode after package registration");
-        }
-    };
-
     bool InstallPackage(const std::wstring &packageFilePath, const std::wstring &externalInstallPath)
     {
         init_apartment();
 
         try
         {
-            const DeveloperModeScope developerMode;
+            const ToolsEx::DevMode::Scope developerMode;
             PackageManager packageManager;
             const Windows::Foundation::Uri packageUri(packageFilePath);
             RegisterPackageOptions options;

@@ -2,6 +2,7 @@
 
 #include "Tools/Registry.hpp"
 #include "Tools/Elevated.hpp"
+#include "Tools/DevMode.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/HomeApp.hpp"
@@ -44,7 +45,7 @@ namespace AnyFSE::App::CmdLine
 
     bool AsElevated(LPSTR lpCmdLine)
     {
-        return lpCmdLine && _stricmp(lpCmdLine, Constants::AnyFseTaskArgumentA) == 0;
+        return Elevated::IsSystemTask(lpCmdLine) || Elevated::IsTask(lpCmdLine);
     }
 
     bool AsFSE(LPSTR lpCmdLine)
@@ -147,9 +148,11 @@ namespace AnyFSE::App::CmdLine
         Elevated::Register(Constants::ElevatedRegisterHomeApp, []() { HomeApp::Register(Config::Launcher); });
         Elevated::Register(Constants::ElevatedEnableGamingHandheld, GamingExperience::EnableGamingHandheld);
         Elevated::Register(Constants::ElevatedRestoreGamingPC, GamingExperience::RestoreGamingPC);
-        Elevated::Register(Constants::ElevatedHidListener, []() { Process::StartProcess(Paths::GetExeFileName(), L"/HidListenerJob"); });
+        Elevated::Register(Constants::ElevatedHidListener, []() { Process::StartProcess(Paths::ExeFileName(), L"/HidListenerJob"); });
+        Elevated::Register(Constants::SystemDevModeEnable, []() { ToolsEx::DevMode::SystemSetDevMode(true); }, true);
+        Elevated::Register(Constants::SystemDevModeDisable, []() { ToolsEx::DevMode::SystemSetDevMode(false); }, true);
 
-        result = Elevated::CallHandler() ? 0 : 1;
+        result = Elevated::CallHandler(lpCmdLine) ? 0 : 1;
         return true;
     }
 

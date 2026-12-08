@@ -2,14 +2,17 @@
 
 #include <functional>
 #include <string>
+#include <windows.h>
 
 namespace AnyFSE::Tools::Elevated
 {
     // Register handlers at startup, before calling CallHandler().
-    void Register(const std::wstring &name, std::function<void()> handler);
-    bool CallHandler();
-    // Synchronous: returns after the scheduled task exits. Concurrent calls wait for the current call to finish.
-    bool Call(const std::wstring &name);
+    void Register(const std::wstring &name, std::function<void()> handler, bool runAsSystem = false);
+    bool IsTask(const char *commandLine);
+    bool IsSystemTask(const char *commandLine);
+    bool CallHandler(const char *commandLine);
+    // Waits for this call's completion event; timeout includes queue time. Handler errors are logged by the task.
+    bool Call(const std::wstring &name, bool runAsSystem = false, DWORD timeout = 10000);
     bool ElevatedStartupApps();
 }
 

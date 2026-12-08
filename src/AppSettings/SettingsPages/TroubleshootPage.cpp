@@ -68,10 +68,8 @@ namespace AnyFSE::App::AppSettings::Settings::Page
 
     void TroubleshootPage::OnGotoLogsFolder()
     {
-        std::wstring path = Tools::Paths::GetLogsPath();
-
-        std::filesystem::create_directories(path);
-        Process::StartProtocol(L"\"" + path + L"\"");
+        std::filesystem::create_directories(Paths::LogsPath());
+        Process::StartProtocol(L"\"" + Paths::LogsPath().native() + L"\"");
     }
 
 };

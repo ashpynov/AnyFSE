@@ -212,9 +212,9 @@ namespace AnyFSE::Tools::Icon
         }
 
         HICON hIcon;
-        if (_wcsicmp(path.extension().wstring().c_str(), L".png") == 0)
+        if (_wcsicmp(path.extension().c_str(), L".png") == 0)
         {
-            hIcon = LoadIconFromPNG(path.wstring().c_str(), iconSize);
+            hIcon = LoadIconFromPNG(path.c_str(), iconSize);
             if (!hIcon)
             {
                 log.Warn(log.APIError(), "Cant load icon from PNG");
@@ -226,7 +226,7 @@ namespace AnyFSE::Tools::Icon
             }
         }
 
-        HRESULT hr = SHDefExtractIconW(path.wstring().c_str(), index, 0, &hIcon, NULL, (DWORD)iconSize);
+        HRESULT hr = SHDefExtractIconW(path.c_str(), index, 0, &hIcon, NULL, (DWORD)iconSize);
 
         if (hr != 0 || !hIcon)
         {

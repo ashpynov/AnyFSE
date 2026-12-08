@@ -33,6 +33,8 @@
 #include <map>
 
 #include "AppInstaller.hpp"
+#include "AppRegister/AppRegister.hpp"
+#include "Tools/Admin.hpp"
 #include "Resource.h"
 #include "Logging/LogManager.hpp"
 #include "Tools/DoubleBufferedPaint.hpp"
@@ -78,6 +80,16 @@ namespace AnyFSE
         DetectInstallMode(bAutoUpdate);
         Tools::Localization::InitializeFromLocales();
 
+        if (m_registerOnly)
+        {
+            const INT_PTR result = App::Show();
+            if (result == IDOK)
+                Process::StartProtocol(App::Constants::AnyFseProtocolSettings);
+            return static_cast<int>(result);
+        }
+        if (!Admin::IsRunningAsAdministrator())
+            return RestartElevated(bAutoUpdate ? App::Constants::InstallerAutoUpdateArgument : nullptr) ? 0 : 1;
+
         size_t size = sizeof(DLGTEMPLATE) + sizeof(WORD) * 3; // menu, class, title
         HGLOBAL hGlobal = GlobalAlloc(GHND, size);
 
@@ -107,6 +119,50 @@ namespace AnyFSE
             log.Error(log.APIError(),"Cant create settings dialog)");
         }
         return (int)res;
+    }
+
+    int AppInstaller::SilentInstall()
+    {
+        try
+        {
+            DetectInstallMode();
+            Tools::Localization::InitializeFromLocales();
+            if (!GamingExperience::ApiIsAvailable)
+            {
+                log.Error("Gaming Experience API is not available");
+                return 1;
+            }
+            if (m_registerOnly)
+            {
+                SetCurrentProgress(Translate(L"progressRegisterPackage"));
+                CheckSuccess(App::Register());
+                return 0;
+            }
+            if (!Admin::IsRunningAsAdministrator())
+                return RestartElevated(App::Constants::InstallerSilentArgument) ? 0 : 1;
+            return OnInstall() ? 0 : 1;
+        }
+        catch (const std::exception &error)
+        {
+            log.Error(error, "Silent installation failed");
+            return 1;
+        }
+    }
+
+    bool AppInstaller::RestartElevated(const wchar_t *arguments)
+    {
+        static constexpr wchar_t ElevationVerb[] = L"runas";
+        SHELLEXECUTEINFO info = {sizeof(info)};
+        info.lpVerb = ElevationVerb;
+        info.lpFile = Paths::ExeFileName().c_str();
+        info.lpParameters = arguments;
+        info.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteEx(&info))
+            return true;
+        log.Error(log.APIError(), "Cannot restart installer as administrator");
+        MessageBox(nullptr, Translate(L"insufficientPermissionsDescription").c_str(),
+            Translate(L"insufficientPermissionsCaption").c_str(), MB_OK | MB_ICONERROR);
+        return false;
     }
 
     void AppInstaller::CenterDialog(HWND hwnd)

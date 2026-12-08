@@ -66,7 +66,7 @@ namespace AnyFSE
 
         public:
             int Show(HINSTANCE hInstance, bool bAutoUpdate);
-            int SilentInstall() { return OnInstall() ? 0 : 1; };
+            int SilentInstall();
 
             enum Pages : int
             {
@@ -87,6 +87,7 @@ namespace AnyFSE
                 , m_leftButton(m_theme)
                 , m_rightButton(m_theme)
                 , m_languageButton(m_theme)
+                , m_logButton(m_theme)
             {}
 
         private:
@@ -125,6 +126,7 @@ namespace AnyFSE
             Button m_leftButton;
             Button m_rightButton;
             Button m_languageButton;
+            Button m_logButton;
 
         private:
             bool m_isUpdate = false;
@@ -173,6 +175,7 @@ namespace AnyFSE
             void OnCancel();
             void OnEnableHomeAppSelection();
             bool OnInstall();
+            bool RestartElevated(const wchar_t *arguments);
             void DetectInstallMode(bool autoUpdate = false);
             void OnSettings();
             void OnDone();

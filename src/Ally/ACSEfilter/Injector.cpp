@@ -1,4 +1,4 @@
-﻿#include <windows.h>
+#include <windows.h>
 #include <tlhelp32.h>
 
 #include <algorithm>
@@ -134,7 +134,7 @@ namespace
 
     bool ModuleMatchesDll(const MODULEENTRY32W &entry, const std::filesystem::path &dllPath)
     {
-        const std::wstring wantedName = ToLower(dllPath.filename().wstring());
+        const std::wstring wantedName = ToLower(dllPath.filename());
         const std::wstring moduleName = ToLower(entry.szModule);
 
         if (moduleName == wantedName)
@@ -142,7 +142,7 @@ namespace
             return true;
         }
 
-        const std::wstring wantedPath = ToLower(std::filesystem::absolute(dllPath).wstring());
+        const std::wstring wantedPath = ToLower(std::filesystem::absolute(dllPath));
         const std::wstring modulePath = ToLower(entry.szExePath);
         return !wantedPath.empty() && modulePath == wantedPath;
     }
@@ -191,11 +191,11 @@ namespace
         const std::filesystem::path fullDllPath = std::filesystem::absolute(dllPath);
         if (!std::filesystem::exists(fullDllPath))
         {
-            LOG(L"DLL does not exist: %s", fullDllPath.wstring().c_str());
+            LOG(L"DLL does not exist: %s", fullDllPath.c_str());
             return false;
         }
 
-        const std::wstring fullDllPathText = fullDllPath.wstring();
+        const std::wstring fullDllPathText = fullDllPath;
         const SIZE_T bytes = (fullDllPathText.size() + 1) * sizeof(wchar_t);
         void *remotePath = nullptr;
         HANDLE thread = nullptr;
@@ -264,7 +264,7 @@ namespace
         AnyFSE::Tools::EnablePowerEfficencyMode(true);
 
         LOG(L"Watching for %s. Press Ctrl+C to stop in console mode.", kTargetProcessName);
-        LOG(L"Loading DLL: %s", dllPath.wstring().c_str());
+        LOG(L"Loading DLL: %s", dllPath.c_str());
 
         for (;;)
         {

@@ -3,10 +3,10 @@
 #include <windows.h>
 #include <taskschd.h>
 #include <comdef.h>
-#include <wrl/client.h>
 #include <filesystem>
 #include <stdexcept>
 #include "App/Constants.hpp"
+#include "Tools/Com.hpp"
 
 #pragma comment(lib, "taskschd.lib")
 #pragma comment(lib, "comsuppw.lib")
@@ -16,101 +16,91 @@
 namespace AnyFSE::ToolsEx::ScheduledTask
 {
     namespace c = App::Constants;
-    namespace wrl = Microsoft::WRL;
 
-    namespace
+    constexpr wchar_t SystemAccountSid[] = L"S-1-5-18";
+    constexpr wchar_t AdministratorsGroupSid[] = L"S-1-5-32-544";
+    constexpr wchar_t TaskSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;BU)";
+
+    static Com::Ptr<ITaskService> Connect()
     {
-        void Check(HRESULT result)
-        {
-            if (FAILED(result))
-            {
-                throw std::runtime_error("AnyFSE scheduled task error: " + std::to_string(static_cast<unsigned long>(result)));
-            }
-        }
-
-        class ComScope
-        {
-            HRESULT m_result;
-
-        public:
-            ComScope() : m_result(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))
-            {
-                if (m_result != RPC_E_CHANGED_MODE)
-                {
-                    Check(m_result);
-                }
-            }
-
-            ~ComScope()
-            {
-                if (SUCCEEDED(m_result))
-                {
-                    CoUninitialize();
-                }
-            }
-        };
-
-        wrl::ComPtr<ITaskService> Connect()
-        {
-            wrl::ComPtr<ITaskService> service;
-            Check(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&service)));
-            Check(service->Connect(_variant_t(), _variant_t(), _variant_t(), _variant_t()));
-            return service;
-        }
+        Com::Ptr<ITaskService> service;
+        TRY(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&service)));
+        TRY(service->Connect(_variant_t(), _variant_t(), _variant_t(), _variant_t()));
+        return service;
     }
 
-    void RegisterAnyFSETask(const std::wstring &installPath)
+    void Register(const std::wstring &taskName, const std::wstring &installPath, const std::wstring &arguments, bool runAsSystem)
     {
-        ComScope com;
-        auto service = Connect();
-        wrl::ComPtr<ITaskFolder> folder;
-        Check(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
+        const wchar_t *accountSid = runAsSystem ? SystemAccountSid : AdministratorsGroupSid;
+        const TASK_LOGON_TYPE logonType = runAsSystem ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_GROUP;
+        const std::wstring executable = (std::filesystem::path(installPath) / c::AnyFseExe);
 
-        wrl::ComPtr<ITaskDefinition> task;
-        Check(service->NewTask(0, &task));
+        Com::Scope com;
+        Com::Ptr<ITaskFolder> folder;
+        Com::Ptr<ITaskDefinition> task;
+        Com::Ptr<IPrincipal> principal;
+        Com::Ptr<ITaskSettings> settings;
+        Com::Ptr<IActionCollection> actions;
+        Com::Ptr<IAction> action;
+        Com::Ptr<IExecAction> exec;
+        Com::Ptr<IRegisteredTask> registered;
 
-        wrl::ComPtr<IPrincipal> principal;
-        Check(task->get_Principal(&principal));
-        Check(principal->put_GroupId(_bstr_t(c::AnyFseTaskGroupSid)));
-        Check(principal->put_RunLevel(TASK_RUNLEVEL_HIGHEST));
+        const Com::Ptr<ITaskService> service = Connect();
+        TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
+        TRY(service->NewTask(0, &task));
 
-        // No triggers: RunEx selects the requesting user's session.
-        wrl::ComPtr<ITaskSettings> settings;
-        Check(task->get_Settings(&settings));
-        Check(settings->put_Priority(4)); // Normal process priority.
-        Check(settings->put_Enabled(VARIANT_TRUE));
-        Check(settings->put_AllowDemandStart(VARIANT_TRUE));
-        Check(settings->put_DisallowStartIfOnBatteries(VARIANT_FALSE));
-        Check(settings->put_StopIfGoingOnBatteries(VARIANT_FALSE));
-        Check(settings->put_MultipleInstances(TASK_INSTANCES_IGNORE_NEW));
+        TRY(task->get_Principal(&principal));
+        if (runAsSystem)
+        {
+            TRY(principal->put_UserId(_bstr_t(accountSid)));
+            TRY(principal->put_LogonType(logonType));
+        }
+        else
+            TRY(principal->put_GroupId(_bstr_t(accountSid)));
 
-        wrl::ComPtr<IActionCollection> actions;
-        Check(task->get_Actions(&actions));
-        wrl::ComPtr<IAction> action;
-        Check(actions->Create(TASK_ACTION_EXEC, &action));
-        wrl::ComPtr<IExecAction> exec;
-        Check(action.As(&exec));
-        const std::wstring executable = (std::filesystem::path(installPath) / c::AnyFseExe).wstring();
-        Check(exec->put_Path(_bstr_t(executable.c_str())));
-        Check(exec->put_Arguments(_bstr_t(c::AnyFseTaskArgument)));
-        Check(exec->put_WorkingDirectory(_bstr_t(installPath.c_str())));
+        TRY(principal->put_RunLevel(TASK_RUNLEVEL_HIGHEST));
 
-        // Users may read/run the task; only administrators and SYSTEM may change it.
-        wrl::ComPtr<IRegisteredTask> registered;
-        Check(folder->RegisterTaskDefinition(_bstr_t(c::AnyFseTaskName), task.Get(), TASK_CREATE_OR_UPDATE | TASK_DONT_ADD_PRINCIPAL_ACE,
-            _variant_t(c::AnyFseTaskGroupSid), _variant_t(), TASK_LOGON_GROUP, _variant_t(c::AnyFseTaskSecurityDescriptor), &registered));
+        TRY(task->get_Settings(&settings));
+        TRY(settings->put_Priority(4));
+        TRY(settings->put_Enabled(VARIANT_TRUE));
+        TRY(settings->put_AllowDemandStart(VARIANT_TRUE));
+        TRY(settings->put_DisallowStartIfOnBatteries(VARIANT_FALSE));
+        TRY(settings->put_StopIfGoingOnBatteries(VARIANT_FALSE));
+        TRY(settings->put_MultipleInstances(TASK_INSTANCES_QUEUE));
+
+        TRY(task->get_Actions(&actions));
+        TRY(actions->Create(TASK_ACTION_EXEC, &action));
+        TRY(action.As(&exec));
+
+        TRY(exec->put_Path(_bstr_t(executable.c_str())));
+        TRY(exec->put_Arguments(_bstr_t(arguments.c_str())));
+        TRY(exec->put_WorkingDirectory(_bstr_t(installPath.c_str())));
+
+        // Users may read/run either task; only administrators and SYSTEM may change them.
+        TRY(folder->RegisterTaskDefinition(_bstr_t(taskName.c_str()), task.Get(), TASK_CREATE_OR_UPDATE | TASK_DONT_ADD_PRINCIPAL_ACE,
+            _variant_t(accountSid), _variant_t(), logonType, _variant_t(TaskSecurityDescriptor), &registered));
     }
 
-    void DeleteAnyFSETask()
+    bool Exists(const std::wstring &taskName)
     {
-        ComScope com;
-        auto service = Connect();
-        wrl::ComPtr<ITaskFolder> folder;
-        Check(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
-        const HRESULT result = folder->DeleteTask(_bstr_t(c::AnyFseTaskName), 0);
-        if (result != HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND))
-        {
-            Check(result);
-        }
+        Com::Scope com;
+        Com::Ptr<ITaskFolder> folder;
+        Com::Ptr<IRegisteredTask> task;
+        const Com::Ptr<ITaskService> service = Connect();
+
+        TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
+        TRY_IGNORE(folder->GetTask(_bstr_t(taskName.c_str()), &task), ERROR_FILE_NOT_FOUND);
+        return static_cast<bool>(task);
+    }
+
+    void Delete(const std::wstring &taskName)
+    {
+        Com::Scope com;
+        Com::Ptr<ITaskFolder> folder;
+
+        const Com::Ptr<ITaskService> service = Connect();
+
+        TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
+        TRY_IGNORE(folder->DeleteTask(_bstr_t(taskName.c_str()), 0), ERROR_FILE_NOT_FOUND);
     }
 }

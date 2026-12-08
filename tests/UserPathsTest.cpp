@@ -1,3 +1,4 @@
+#include "doctest.h"
 // Exercise the real path resolver with different process/shell identities, without
 // requiring administrator credentials or modifying the machine's user profiles.
 #include <windows.h>
@@ -16,6 +17,9 @@ static HANDLE shellProcess = reinterpret_cast<HANDLE>(3);
 alignas(SID) static BYTE userSid[SECURITY_MAX_SID_SIZE];
 alignas(SID) static BYTE adminSid[SECURITY_MAX_SID_SIZE];
 static HANDLE expandedFor = nullptr;
+static int userExpansions = 0;
+static int processExpansions = 0;
+static bool expansionFails = false;
 
 static BOOL TestCloseHandle(HANDLE) { return TRUE; }
 static BOOL TestOpenThreadToken(HANDLE, DWORD, BOOL, HANDLE *token)
@@ -51,6 +55,8 @@ static HANDLE TestOpenProcess(DWORD, BOOL, DWORD processId)
 }
 static BOOL TestExpandForUser(HANDLE token, LPCWSTR input, LPWSTR output, DWORD size)
 {
+    ++userExpansions;
+    if (expansionFails) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
     expandedFor = token;
     const std::wstring profile = token == userToken ? L"C:\\Users\\Caller" : L"C:\\Users\\Administrator";
     std::wstring value(input);
@@ -74,6 +80,8 @@ static BOOL TestExpandForUser(HANDLE token, LPCWSTR input, LPWSTR output, DWORD 
 
 static DWORD TestExpandProcessStrings(LPCWSTR input, LPWSTR output, DWORD size)
 {
+    ++processExpansions;
+    if (expansionFails) { SetLastError(ERROR_ACCESS_DENIED); return 0; }
     std::wstring value(input);
     const std::size_t offset = value.find(L"%PROGRAMFILES%");
     if (offset != std::wstring::npos) value.replace(offset, 14, L"C:\\Program Files");
@@ -95,50 +103,59 @@ static DWORD TestExpandProcessStrings(LPCWSTR input, LPWSTR output, DWORD size)
 #define OpenProcess TestOpenProcess
 #include "../src/Tools/Paths.cpp"
 
-static void Require(bool condition, const char *message)
+TEST_CASE("User paths / " DOCTEST_TOSTR(ANYFSE_PATH_SCENARIO))
 {
-    if (!condition) throw std::runtime_error(message);
-}
-
-int main(int argc, char **argv)
-{
-    try
+    scenario = DOCTEST_TOSTR(ANYFSE_PATH_SCENARIO);
+    SID_IDENTIFIER_AUTHORITY authority = SECURITY_NT_AUTHORITY;
+    REQUIRE_MESSAGE((InitializeSid(userSid, &authority, 2) && InitializeSid(adminSid, &authority, 2)), "Cannot initialize test SIDs");
+    *GetSidSubAuthority(userSid, 0) = *GetSidSubAuthority(adminSid, 0) = 21;
+    *GetSidSubAuthority(userSid, 1) = 1001;
+    *GetSidSubAuthority(adminSid, 1) = 1002;
+    namespace p = AnyFSE::Tools::Paths;
+    if (scenario == "denied")
     {
-        Require(argc == 2, "Expected a scenario");
-        scenario = argv[1];
-        SID_IDENTIFIER_AUTHORITY authority = SECURITY_NT_AUTHORITY;
-        Require(InitializeSid(userSid, &authority, 2) && InitializeSid(adminSid, &authority, 2), "Cannot initialize test SIDs");
-        *GetSidSubAuthority(userSid, 0) = *GetSidSubAuthority(adminSid, 0) = 21;
-        *GetSidSubAuthority(userSid, 1) = 1001;
-        *GetSidSubAuthority(adminSid, 1) = 1002;
-        namespace p = AnyFSE::Tools::Paths;
-        if (scenario == "denied")
+        try { p::AppPath(); }
+        catch (const std::system_error &error)
         {
-            try { p::GetAppPath(); }
-            catch (const std::system_error &error)
-            {
-                Require(error.code().value() == ERROR_ACCESS_DENIED, "Wrong token-access error");
-                std::cout << "Denied shell token: no silent administrator fallback\n";
-                return 0;
-            }
-            throw std::runtime_error("Silently used the administrator's profile");
+            REQUIRE_MESSAGE((error.code().value() == ERROR_ACCESS_DENIED), "Wrong token-access error");
+            std::cout << "Denied shell token: no silent administrator fallback\n";
+            scenario = "normal";
+            CHECK(p::AppPath().parent_path() == std::filesystem::path(L"C:\\Users\\Caller\\AppData\\Local\\Packages"));
+            return;
         }
-        const bool headless = scenario == "headless";
-        const std::wstring profile = headless ? L"C:\\Users\\Administrator" : L"C:\\Users\\Caller";
-        const std::wstring id = p::GetUserId();
-        Require(id.substr(id.size() - 3) == (headless ? L"-za" : L"-z9"), "SID came from the wrong account");
-        Require(p::GetAppPath().find(profile + L"\\AppData\\Local\\Packages\\") == 0, "Wrong package directory");
-        Require(p::ExpandPath(L"%APPDATA%\\Playnite") == profile + L"\\AppData\\Roaming\\Playnite", "Wrong roaming directory");
-        Require(p::ExpandPath(L"%USERPROFILE%") == profile, "Wrong profile directory");
-        Require(p::GetUserTempPath() == profile + L"\\AppData\\Local\\Temp", "Wrong temporary directory");
-        Require(p::GetInstallPath() == L"C:\\Program Files\\AnyFSE", "Wrong machine-wide directory");
-        Require(expandedFor == (headless ? adminToken : userToken), "Paths used a different token than SID");
-        std::cout << scenario << ": correct SID and user paths\n";
-        return 0;
+        throw std::runtime_error("Silently used the administrator's profile");
     }
-    catch (const std::exception &error)
+    const bool headless = scenario == "headless";
+    const std::wstring profile = headless ? L"C:\\Users\\Administrator" : L"C:\\Users\\Caller";
+    const std::wstring id = p::UserId();
+    REQUIRE_MESSAGE((id.substr(id.size() - 3) == (headless ? L"-za" : L"-z9")), "SID came from the wrong account");
+    REQUIRE_MESSAGE((p::AppPath().parent_path() == std::filesystem::path(profile) / L"AppData\\Local\\Packages"), "Wrong package directory");
+    REQUIRE_MESSAGE((p::ExpandPath(L"%APPDATA%\\Playnite") == profile + L"\\AppData\\Roaming\\Playnite"), "Wrong roaming directory");
+    REQUIRE_MESSAGE((p::ExpandPath(L"%USERPROFILE%") == profile), "Wrong profile directory");
+    REQUIRE_MESSAGE((p::UserTempPath() == profile + L"\\AppData\\Local\\Temp"), "Wrong temporary directory");
+    REQUIRE_MESSAGE((p::InstallPath() == L"C:\\Program Files\\AnyFSE"), "Wrong machine-wide directory");
+    REQUIRE_MESSAGE((expandedFor == (headless ? adminToken : userToken)), "Paths used a different token than SID");
+
+    typedef const std::filesystem::path &(*PathGetter)();
+    const PathGetter getters[] = {
+        p::UserTempPath, p::PackagePath, p::ConfigPath, p::LogsPath, p::TempPath,
+        p::DumpsPath, p::SplashDefaultPath, p::ExeFileName, p::ExePath, p::InstallPath,
+        p::HomeAppPath, p::AppPath, p::DataPath
+    };
+    std::vector<const std::filesystem::path *> cached;
+    for (PathGetter getter : getters)
+        cached.push_back(&getter());
+
+    const int initialUserExpansions = userExpansions;
+    const int initialProcessExpansions = processExpansions;
+    expansionFails = true;
+    for (size_t index = 0; index < std::size(getters); ++index)
     {
-        std::cerr << error.what() << '\n';
-        return 1;
+        CHECK_NOTHROW(getters[index]());
+        CHECK(&getters[index]() == cached[index]);
     }
+    CHECK(userExpansions == initialUserExpansions);
+    CHECK(processExpansions == initialProcessExpansions);
+    // An arbitrary expansion still evaluates its input rather than using a fixed-path cache.
+    CHECK_THROWS_AS(p::ExpandPath(L"%USERPROFILE%"), std::system_error);
 }

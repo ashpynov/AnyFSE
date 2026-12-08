@@ -90,7 +90,7 @@ namespace Ally::Services
     // These methods require an elevated caller.
     bool CreateInjector()
     {
-        const std::wstring injectorExe = std::filesystem::path(Tools::Paths::GetInstallPath()).append(c::InjectorExe).wstring();
+        const std::wstring injectorExe = (Paths::InstallPath() / c::InjectorExe);
         ServiceHandle manager(OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT | SC_MANAGER_CREATE_SERVICE));
         if (!manager.value) return false;
 
