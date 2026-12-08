@@ -35,6 +35,7 @@ jobs:
           if-no-files-found: error
           path: |
             build/Release/AnyFSE.exe
+            build/Release/AnyFSE.Elevated.exe
             build/Release/AnyFSE.Settings.dll
             build/Release/AnyFSE.ACSEFilterHook.dll
             build/Release/AnyFSE.ACSEFilterInjector.exe

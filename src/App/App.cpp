@@ -172,7 +172,7 @@ namespace AnyFSE::App
         if (Launchers::HasStartupApps(true))
         {
             log.Trace("Trigger elevated startup apps");
-            if (!Elevated::ElevatedStartupApps())
+            if (!Elevated::LaunchStartupApps())
             {
                 log.Error("Failed to launch elevated startup applications");
             }

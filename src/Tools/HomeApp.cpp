@@ -10,6 +10,7 @@
 #include "Configuration/Config.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Packages.hpp"
+#include "Tools/DevMode.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Unicode.hpp"
@@ -113,6 +114,7 @@ namespace AnyFSE::Tools::HomeApp
             return;
         }
 
+        const Tools::DevMode developerMode;
         const fs::path homeAppAssetsRoot = Paths::HomeAppPath() / Constants::AssetsDirectory;
         const fs::path manifestPath = Paths::HomeAppPath() / Constants::AppxManifestFile;
         const std::wstring displayName = launcher.Name.empty() ? Constants::AnyFseTaskName : launcher.Name;

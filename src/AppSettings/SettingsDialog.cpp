@@ -38,7 +38,6 @@
 #include "Tools/Unicode.hpp"
 #include "App/Constants.hpp"
 #include "Tools/Autorun.hpp"
-#include "Tools/Elevated.hpp"
 #include "Tools/HomeApp.hpp"
 #include "Tools/DoubleBufferedPaint.hpp"
 #include "Tools/Window.hpp"
@@ -877,13 +876,14 @@ namespace AnyFSE::App::AppSettings::Settings
 
         if (launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand)
         {
-#ifdef DEBUG
-            HomeApp::Register(Config::Launcher);
-#else
-            // The task loads the configuration just saved, under the same user's elevated token.
-            if (!Elevated::Call(Constants::ElevatedRegisterHomeApp))
-                log.Error("Cannot register the launcher HomeApp package");
-#endif
+            try
+            {
+                HomeApp::Register(Config::Launcher);
+            }
+            catch (const std::exception &error)
+            {
+                log.Error(error, "Cannot register the launcher HomeApp package");
+            }
         }
         Autorun::UpdateHidListenerRegistration();
         if (!Ally::UpdateHidListener())

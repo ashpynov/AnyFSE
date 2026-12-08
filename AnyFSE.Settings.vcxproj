@@ -103,7 +103,8 @@
         <ClCompile Include="src\AppSettings\**\*.cpp" />
         <ClCompile Include="src\Configuration\*.cpp" />
         <ClCompile Include="src\Logging\*.cpp" />
-        <ClCompile Include="src\Tools\*.cpp" />
+        <ClCompile Include="src\Tools\*.cpp" Exclude="src\Tools\Admin.cpp;src\Tools\Admin.User.cpp" />
+        <ClCompile Include="src\Tools\Admin.User.cpp" />
         <ClCompile Include="src\AppRegister\*.cpp" />
         <ClCompile Include="src\FluentDesign\*.cpp" />
         <ClCompile Include="src\Updater\Updater.cpp" />
@@ -120,6 +121,14 @@
     </ItemGroup>
     <ItemGroup>
         <Image Include="media\AnyFSEIcon.ico" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="AnyFSE.Elevated.vcxproj">
+            <Project>{C7BEA04E-A7DC-48F5-8E3A-9CFFCD78BE47}</Project>
+            <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+            <LinkLibraryDependencies>false</LinkLibraryDependencies>
+        </ProjectReference>
     </ItemGroup>
 
     <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

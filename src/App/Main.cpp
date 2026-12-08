@@ -33,7 +33,6 @@
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
 #include "Tools/Process.hpp"
-#include "Tools/Elevated.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Notification.hpp"
 #include "Tools/Registry.hpp"
@@ -62,23 +61,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
     Logger log = LogManager::GetLogger("Main");
 
-    if (Elevated::IsSystemTask(lpCmdLine))
-    {
-        constexpr wchar_t LogDirectory[] = L"logs";
-        LogManager::Initialize("AnyFSE/SystemHelper", LogLevels::Info,
-            (Paths::DataPath() / LogDirectory));
-    }
-    else
-    {
-        Config::Load();
-        LogManager::Initialize("AnyFSE", Config::LogLevel, Config::LogPath);
-    }
+    Config::Load();
+    LogManager::Initialize("AnyFSE", Config::LogLevel, Config::LogPath);
     log.Debug("\nApplication is started args: [%s]\n", lpCmdLine);
 
     int exitCode = 0;
 
     if (
-           CmdLine::Elevated(lpCmdLine, exitCode)
+           CmdLine::Launcher(lpCmdLine, exitCode)
+        || CmdLine::AdminApps(lpCmdLine, exitCode)
         || CmdLine::HidListenerJob(lpCmdLine, exitCode)
         || CmdLine::HidListener(lpCmdLine, exitCode)
         || !App::ApiIsAvailable(hInstance)

@@ -1,10 +1,12 @@
 #include "AppRegister.hpp"
 
 #include <filesystem>
+#include <exception>
+#include "Logging/LogManager.hpp"
 #include "App/Constants.hpp"
 #include "Configuration/Config.hpp"
 #include "Tools/Autorun.hpp"
-#include "Tools/Elevated.hpp"
+#include "Tools/HomeApp.hpp"
 #include "Tools/DevMode.hpp"
 #include "Tools/Packages.hpp"
 #include "Tools/Paths.hpp"
@@ -27,7 +29,7 @@ namespace AnyFSE::App
         Config::Load();
 
         {
-            const ToolsEx::DevMode::Scope developerMode;
+            const Tools::DevMode developerMode;
             const fs::path manifestPath = Paths::PackagePath() / c::AppxManifestFile;
             const std::wstring packageName = Paths::PackageName();
             fs::create_directories(Paths::PackagePath());
@@ -48,9 +50,18 @@ namespace AnyFSE::App
         const std::wstring homeApp = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
         if (homeApp == c::LegacyAppUserModelId || homeApp.compare(0, std::size(c::PackageNamePrefix) - 1, c::PackageNamePrefix) == 0)
         {
-            if (!Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId())
-                || !Elevated::Call(c::ElevatedRegisterHomeApp))
+            if (!Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId()))
             {
+                SetLastError(ERROR_INSTALL_FAILURE);
+                return false;
+            }
+            try
+            {
+                Tools::HomeApp::Register(Config::Launcher);
+            }
+            catch (const std::exception &error)
+            {
+                LogManager::GetLogger("Register").Error(error, "Cannot register the launcher HomeApp package");
                 SetLastError(ERROR_INSTALL_FAILURE);
                 return false;
             }

@@ -37,12 +37,82 @@ static BOOL TestClose(HANDLE handle) { return handle == reinterpret_cast<HANDLE>
 #define GetTokenInformation TestTokenInformation
 #define CloseHandle TestClose
 #include "../src/Tools/Elevated.cpp"
+#include "../src/AppElevated/AppElevated.cpp"
+#include "../src/AppElevated/AppElevated.Handlers.cpp"
+
+namespace task = AnyFSE::AppElevated;
+
+namespace AnyFSE::Tools::Paths
+{
+    const std::filesystem::path &InstallPath() { throw std::runtime_error("Unexpected installation path lookup in the task test"); }
+    const std::filesystem::path &DataPath() { throw std::runtime_error("Unexpected data path lookup in the task test"); }
+}
+
+namespace AnyFSE::Tools::Process
+{
+    DWORD StartProcess(const std::wstring &, const std::wstring &)
+    {
+        throw std::runtime_error("Unexpected process launch in the task test");
+    }
+}
+
+namespace TestDevModeWrite
+{
+    static bool succeeds = true;
+    static DWORD value = 0;
+    static std::wstring key;
+    static std::wstring valueName;
+}
+
+namespace AnyFSE::Tools::Registry
+{
+    DWORD ReadDWORD(const std::wstring &, const std::wstring &, DWORD)
+    {
+        throw std::runtime_error("Unexpected registry read in the task test");
+    }
+    bool ValueExists(const std::wstring &, const std::wstring &)
+    {
+        throw std::runtime_error("Unexpected registry query in the task test");
+    }
+    bool DeleteValue(const std::wstring &, const std::wstring &)
+    {
+        throw std::runtime_error("Unexpected registry deletion in the task test");
+    }
+    bool WriteDWORD(const std::wstring &key, const std::wstring &valueName, DWORD value, DWORD)
+    {
+        TestDevModeWrite::key = key;
+        TestDevModeWrite::valueName = valueName;
+        TestDevModeWrite::value = value;
+        return TestDevModeWrite::succeeds;
+    }
+}
 
 namespace AnyFSE::Logging
 {
     Logger::Logger(const std::string &name) : m_loggerName(name) {}
     Logger LogManager::GetLogger(const std::string &name) { return Logger(name); }
+    void LogManager::Initialize(const std::string &, LogLevels, const std::wstring &)
+    {
+        throw std::runtime_error("Unexpected log initialization in the task test");
+    }
     void Logger::Error(const char *, ...) {}
+    void Logger::Error(const std::exception &, const char *, ...) {}
+}
+
+TEST_CASE("SYSTEM Developer Mode handler writes the requested state and reports write failures")
+{
+    namespace c = AnyFSE::App::Constants;
+    TestDevModeWrite::succeeds = true;
+    for (bool enable : { false, true })
+    {
+        AnyFSE::AppElevated::SystemSetDevMode(enable);
+        CHECK(TestDevModeWrite::key == c::AppModelUnlockRegKey);
+        CHECK(TestDevModeWrite::valueName == c::AllowDevelopmentRegValue);
+        CHECK(TestDevModeWrite::value == (enable ? 1u : 0u));
+    }
+    TestDevModeWrite::succeeds = false;
+    CHECK_THROWS_AS(AnyFSE::AppElevated::SystemSetDevMode(true), std::runtime_error);
+    TestDevModeWrite::succeeds = true;
 }
 
 struct TestCompletion
@@ -57,7 +127,7 @@ struct TestCompletion
         TRY(CoCreateGuid(&request));
         REQUIRE_MESSAGE((StringFromGUID2(request, text, 39) != 0), "Cannot format test GUID");
         id.assign(text + 1, 36);
-        event = AnyFSE::Tools::Elevated::CreateCompletionEvent(std::wstring(AnyFSE::Tools::Elevated::EventPrefix) + id);
+        event = AnyFSE::Tools::Elevated::CreateCompletionEvent(std::wstring(AnyFSE::App::Constants::EventPrefix) + id);
     }
 
     std::string Command(const char *command) const
@@ -68,9 +138,9 @@ struct TestCompletion
 
 static bool Dispatch(const char *command)
 {
-    if (!command) return Elevated::CallHandler(nullptr);
+    if (!command) return task::CallHandler(nullptr);
     TestCompletion completion;
-    const bool success = Elevated::CallHandler(completion.Command(command).c_str());
+    const bool success = task::CallHandler(completion.Command(command).c_str());
     if (success) REQUIRE_MESSAGE((WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0), "Handler did not signal completion");
     return success;
 }
@@ -79,19 +149,19 @@ TEST_CASE("Completion events belong to individual calls")
 {
     TestCompletion first, second;
     int calls = 0;
-    Elevated::Register(L"Complete", [&]() { ++calls; });
-    REQUIRE_MESSAGE((!Elevated::CallHandler("/task-Complete") && calls == 0), "Handler executed without an event argument");
+    task::Register(L"Complete", [&]() { ++calls; });
+    REQUIRE_MESSAGE((!task::CallHandler("/task-Complete") && calls == 0), "Handler executed without an event argument");
     REQUIRE_MESSAGE((WaitForSingleObject(first.event.get(), 0) == WAIT_TIMEOUT), "Completion event was initially signaled");
-    REQUIRE_MESSAGE((Elevated::CallHandler(first.Command("/task-Complete").c_str()) && calls == 1), "Handler failed with an existing event");
+    REQUIRE_MESSAGE((task::CallHandler(first.Command("/task-Complete").c_str()) && calls == 1), "Handler failed with an existing event");
     REQUIRE_MESSAGE((WaitForSingleObject(first.event.get(), 0) == WAIT_OBJECT_0), "First completion was not signaled");
     REQUIRE_MESSAGE((WaitForSingleObject(second.event.get(), 0) == WAIT_TIMEOUT), "Different call's event was signaled");
-    Elevated::Register(L"Complete", [&]() { ++calls; throw std::runtime_error("Expected failure"); });
-    REQUIRE_MESSAGE((!Elevated::CallHandler(second.Command("/task-Complete").c_str()) && calls == 2), "Handler failure was not logged as failure");
+    task::Register(L"Complete", [&]() { ++calls; throw std::runtime_error("Expected failure"); });
+    REQUIRE_MESSAGE((!task::CallHandler(second.Command("/task-Complete").c_str()) && calls == 2), "Handler failure was not logged as failure");
     REQUIRE_MESSAGE((WaitForSingleObject(second.event.get(), 0) == WAIT_OBJECT_0), "Failed handler did not signal completion");
-    Elevated::Register(L"\u0417\u0430\u0434\u0430\u0447\u0430", [&]() { ++calls; });
+    task::Register(L"\u0417\u0430\u0434\u0430\u0447\u0430", [&]() { ++calls; });
     REQUIRE_MESSAGE((Dispatch(u8"/task-\u0417\u0430\u0434\u0430\u0447\u0430") && calls == 3), "UTF-8 command was not decoded to its wide handler name");
     first.event.reset();
-    REQUIRE_MESSAGE((!Elevated::CallHandler(first.Command("/task-Complete").c_str()) && calls == 3), "Handler executed after its event was closed");
+    REQUIRE_MESSAGE((!task::CallHandler(first.Command("/task-Complete").c_str()) && calls == 3), "Handler executed after its event was closed");
 }
 
 struct ComCounts
@@ -221,7 +291,6 @@ TEST_CASE("Elevated and SYSTEM commands use separate handlers")
     REQUIRE_MESSAGE((CreateWellKnownSid(WinLocalSystemSid, nullptr, systemSid, &size)), "Cannot create SYSTEM test SID");
     size = sizeof(userSid);
     REQUIRE_MESSAGE((CreateWellKnownSid(WinBuiltinUsersSid, nullptr, userSid, &size)), "Cannot create user test SID");
-    namespace task = AnyFSE::Tools::Elevated;
     namespace c = AnyFSE::App::Constants;
     int state = -1;
     int calls = 0;

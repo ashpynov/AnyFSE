@@ -319,7 +319,7 @@ namespace AnyFSE::Tools::Packages
 
         try
         {
-            const ToolsEx::DevMode::Scope developerMode;
+            const Tools::DevMode developerMode;
             PackageManager packageManager;
             const Windows::Foundation::Uri packageUri(packageFilePath);
             RegisterPackageOptions options;

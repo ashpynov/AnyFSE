@@ -33,7 +33,7 @@ namespace AnyFSE::ToolsEx::ScheduledTask
     {
         const wchar_t *accountSid = runAsSystem ? SystemAccountSid : AdministratorsGroupSid;
         const TASK_LOGON_TYPE logonType = runAsSystem ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_GROUP;
-        const std::wstring executable = (std::filesystem::path(installPath) / c::AnyFseExe);
+        const std::wstring executable = (std::filesystem::path(installPath) / c::ElevatedExe);
 
         Com::Scope com;
         Com::Ptr<ITaskFolder> folder;

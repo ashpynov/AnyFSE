@@ -18,6 +18,11 @@ namespace AnyFSE::App::Constants
     // Product files
     inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
+    inline constexpr wchar_t ElevatedExe[] = L"AnyFSE.Elevated.exe";
+    inline constexpr wchar_t LauncherArgument[] = L"/launcher";
+    inline constexpr char LauncherArgumentA[] = "/launcher";
+    inline constexpr wchar_t AdminAppsArgument[] = L"/adminapps";
+    inline constexpr char AdminAppsArgumentA[] = "/adminapps";
     inline constexpr wchar_t AnyFseConfigFile[] = L"AnyFSE.json";
     inline constexpr wchar_t AppLocalStateDirectory[] = L"LocalState";
     inline constexpr wchar_t AppLocalCacheDirectory[] = L"LocalCache";
@@ -29,10 +34,10 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t ElevatedEnableGamingHandheld[] = L"EnableGamingHandheld";
     inline constexpr wchar_t ElevatedRestoreGamingPC[] = L"RestoreGamingPC";
     inline constexpr wchar_t ElevatedHidListener[] = L"ElevatedHidListener";
-    inline constexpr wchar_t ElevatedRegisterHomeApp[] = L"RegisterHomeApp";
 
     inline constexpr wchar_t AnyFseTaskArgument[] = L"/task-$(Arg0) /event-$(Arg1)";
     inline constexpr char AnyFseTaskArgumentA[] = "/task-";
+    inline constexpr wchar_t EventPrefix[] = L"Global\\AnyFSE.Task.";
     inline constexpr wchar_t SystemHelperTaskName[] = L"AnyFSE System Helper";
     inline constexpr wchar_t SystemHelperTaskArguments[] = L"/systemtask-$(Arg0) /event-$(Arg1)";
     inline constexpr wchar_t SystemDevModeEnable[] = L"devmode-enable";

@@ -315,14 +315,14 @@ namespace AnyFSE::App::AppSettings::Settings::Page
 
     void LauncherPage::OnRestoreGamingPC()
     {
-        Elevated::Call(c::ElevatedRestoreGamingPC);
+        Elevated::RestoreGamingPC();
         UpdateHomeAppSelection();
     }
 
     void LauncherPage::OnEnableHomeAppSelection()
     {
         m_enableHomeAppSelectionButton.Enable(false);
-        Elevated::Call(c::ElevatedEnableGamingHandheld);
+        Elevated::EnableGamingHandheld();
         m_enableHomeAppSelectionButton.Enable(true);
         UpdateHomeAppSelection();
     }

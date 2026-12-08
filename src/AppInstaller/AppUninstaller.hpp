@@ -1,3 +1,5 @@
+#pragma once
+
 // MIT License
 //
 // Copyright (c) 2025 Artem Shpynov

@@ -4,15 +4,12 @@
 #include <taskschd.h>
 #include <sddl.h>
 #include <comdef.h>
-#include <cstring>
-#include <map>
 #include <memory>
 #include <stdexcept>
-#include <string_view>
-#include <utility>
+#include <string>
 #include "App/Constants.hpp"
 #include "Tools/Com.hpp"
-#include "Tools/Unicode.hpp"
+#include "Tools/Registry.hpp"
 #include "Logging/LogManager.hpp"
 
 #pragma comment(lib, "taskschd.lib")
@@ -25,13 +22,8 @@ namespace AnyFSE::Tools::Elevated
 {
     namespace c = App::Constants;
 
-    constexpr char SystemTaskArgument[] = "/systemtask-";
-    constexpr std::wstring_view EventArgument = L" /event-";
-    constexpr wchar_t EventPrefix[] = L"Global\\AnyFSE.Task.";
-    constexpr wchar_t EventSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)";
-
-    static std::map<std::pair<bool, std::wstring>, std::function<void()>> s_handlers;
-    static Logger log = LogManager::GetLogger("Elevated");
+    static constexpr wchar_t EventSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)";
+    static Logger callLog = LogManager::GetLogger("Elevated");
     typedef std::unique_ptr<void, decltype(&CloseHandle)> Handle;
 
     static Handle CreateCompletionEvent(const std::wstring &name)
@@ -47,76 +39,8 @@ namespace AnyFSE::Tools::Elevated
         return event;
     }
 
-    static bool IsLocalSystem()
-    {
-        HANDLE rawToken = nullptr;
-        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &rawToken))
-            return false;
-        const Handle token(rawToken, CloseHandle);
-        alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE]{};
-        DWORD size = 0;
-        if (!GetTokenInformation(token.get(), TokenUser, buffer, sizeof(buffer), &size))
-            return false;
-        return IsWellKnownSid(reinterpret_cast<const TOKEN_USER *>(buffer)->User.Sid, WinLocalSystemSid) != FALSE;
-    }
-
-    void Register(const std::wstring &name, std::function<void()> handler, bool runAsSystem)
-    {
-        s_handlers.insert_or_assign(std::make_pair(runAsSystem, name), std::move(handler));
-    }
-
-    bool IsSystemTask(const char *commandLine)
-    {
-        return commandLine && _strnicmp(commandLine, SystemTaskArgument, sizeof(SystemTaskArgument) - 1) == 0;
-    }
-
-    bool IsTask(const char *commandLine)
-    {
-        return commandLine && _strnicmp(commandLine, c::AnyFseTaskArgumentA, sizeof(c::AnyFseTaskArgumentA) - 1) == 0;
-    }
-
-    bool ElevatedStartupApps()
-    {
-        return Call(c::ElevatedStartupApps);
-    }
-
-    bool CallHandler(const char *commandLine)
-    {
-        Handle completion(nullptr, CloseHandle);
-        bool success = false;
-        try
-        {
-            const bool runAsSystem = IsSystemTask(commandLine);
-            if ((!runAsSystem && !IsTask(commandLine)) || (runAsSystem && !IsLocalSystem()))
-                return false;
-            const std::wstring parameters = Unicode::to_wstring(commandLine);
-            const size_t nameOffset = (runAsSystem ? sizeof(SystemTaskArgument) : sizeof(c::AnyFseTaskArgumentA)) - 1;
-            const size_t eventOffset = parameters.find(EventArgument, nameOffset);
-            if (eventOffset == std::wstring::npos) throw std::invalid_argument("Missing task completion event");
-            const std::wstring name = parameters.substr(nameOffset, eventOffset - nameOffset);
-            const std::wstring eventName = std::wstring(EventPrefix) + parameters.substr(eventOffset + EventArgument.size());
-            completion.reset(OpenEvent(EVENT_MODIFY_STATE, FALSE, eventName.c_str()));
-            if (!completion) TRY(HRESULT_FROM_WIN32(GetLastError()));
-            s_handlers.at(std::make_pair(runAsSystem, name))();
-            success = true;
-        }
-        catch (const std::exception &error)
-        {
-            log.Error("Elevated task handler failed: %s", error.what());
-        }
-        catch (...)
-        {
-            log.Error("Elevated task handler failed with an unknown exception");
-        }
-        if (completion && !SetEvent(completion.get()))
-        {
-            log.Error("Cannot signal task completion event: %lu", GetLastError());
-            return false;
-        }
-        return success;
-    }
-
-    bool Call(const std::wstring &name, bool runAsSystem, DWORD timeout)
+    // Waits for this call's completion event; timeout includes queue time. Handler errors are logged by the task.
+    static bool Call(const std::wstring &name, bool runAsSystem = false, DWORD timeout = 10000)
     {
         try
         {
@@ -140,7 +64,7 @@ namespace AnyFSE::Tools::Elevated
             StringFromGUID2(request, requestText, 39);
             // StringFromGUID2 returns {GUID}; pass the 36 characters without braces.
             eventId.assign(requestText + 1, 36);
-            completion = CreateCompletionEvent(std::wstring(EventPrefix) + eventId);
+            completion = CreateCompletionEvent(std::wstring(c::EventPrefix) + eventId);
             eventArgument = eventId.c_str();
 
             TRY(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&service)));
@@ -169,8 +93,41 @@ namespace AnyFSE::Tools::Elevated
         }
         catch (const std::exception &error)
         {
-            log.Error("Elevated task call failed: %s", error.what());
+            callLog.Error("Elevated task call failed: %s", error.what());
             return false;
         }
+    }
+
+    bool StartLauncher()
+    {
+        return Call(c::ElevatedStartLauncher);
+    }
+
+    bool LaunchStartupApps()
+    {
+        return Call(c::ElevatedStartupApps);
+    }
+
+    bool StartHidListener()
+    {
+        return Call(c::ElevatedHidListener);
+    }
+
+    bool EnableGamingHandheld()
+    {
+        return Call(c::ElevatedEnableGamingHandheld);
+    }
+
+    bool RestoreGamingPC()
+    {
+        return Call(c::ElevatedRestoreGamingPC);
+    }
+
+    bool SetDevMode(bool enable)
+    {
+        if (Registry::ReadDWORD(c::AppModelUnlockRegKey, c::AllowDevelopmentRegValue) == (enable ? 1u : 0u))
+            return false;
+
+        return Call(enable ? c::SystemDevModeEnable : c::SystemDevModeDisable, true);
     }
 }

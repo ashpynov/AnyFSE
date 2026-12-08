@@ -92,7 +92,7 @@ if ($Mode -eq 'Build') {
         $targets = @(
             @{ Name = 'DevMode'; Sources = @('tests/DevModeTest.cpp'); Extra = @() },
             @{ Name = 'Elevated'; Sources = @('tests/SystemTaskTest.cpp', 'src/Tools/Unicode.cpp'); Extra = @() },
-            @{ Name = 'Installer'; Sources = @('tests/InstallerTest.cpp', 'src/AppRegister/AppRegister.cpp', 'src/Tools/DevMode.cpp'); Extra = @() },
+            @{ Name = 'Installer'; Sources = @('tests/InstallerTest.cpp', 'src/AppRegister/AppRegister.cpp'); Extra = @() },
             @{ Name = 'ProcessCleanup'; Sources = @('tests/ProcessCleanupTest.cpp'); Extra = @() },
             @{ Name = 'PriIndexer'; Sources = @('tests/PriIndexerTest.cpp', 'src/Tools/PriIndexer.cpp', 'src/Tools/Unicode.cpp'); Extra = @() }
         )

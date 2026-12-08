@@ -22,42 +22,9 @@
 //
 
 #include "Admin.hpp"
-#include <memory>
-#include <vector>
 
 namespace AnyFSE::Tools::Admin
 {
-    static bool CheckAdminGroupUser()
-    {
-        HANDLE tokenHandle = nullptr;
-        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tokenHandle))
-            return false;
-        const std::unique_ptr<void, decltype(&CloseHandle)> token(tokenHandle, CloseHandle);
-
-        DWORD size = 0;
-        if (GetTokenInformation(token.get(), TokenGroups, nullptr, 0, &size)
-            || GetLastError() != ERROR_INSUFFICIENT_BUFFER)
-            return false;
-        std::vector<BYTE> buffer(size);
-        if (!GetTokenInformation(token.get(), TokenGroups, buffer.data(), size, &size))
-            return false;
-
-        const TOKEN_GROUPS *groups = reinterpret_cast<const TOKEN_GROUPS *>(buffer.data());
-        for (DWORD index = 0; index < groups->GroupCount; ++index)
-        {
-            // A filtered UAC token retains the Administrators SID with SE_GROUP_USE_FOR_DENY_ONLY.
-            if (IsWellKnownSid(groups->Groups[index].Sid, WinBuiltinAdministratorsSid))
-                return true;
-        }
-        return false;
-    }
-
-    bool IsAdminGroupUser()
-    {
-        static const bool isAdminGroupUser = CheckAdminGroupUser();
-        return isAdminGroupUser;
-    }
-
     BOOL IsRunningAsAdministrator()
     {
         BOOL fRet = FALSE;

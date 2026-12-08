@@ -2,7 +2,6 @@
 
 #include "Tools/Registry.hpp"
 #include "Tools/Elevated.hpp"
-#include "Tools/DevMode.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/HomeApp.hpp"
@@ -41,11 +40,6 @@ namespace AnyFSE::App::CmdLine
             }
         }
         return false;
-    }
-
-    bool AsElevated(LPSTR lpCmdLine)
-    {
-        return Elevated::IsSystemTask(lpCmdLine) || Elevated::IsTask(lpCmdLine);
     }
 
     bool AsFSE(LPSTR lpCmdLine)
@@ -136,23 +130,21 @@ namespace AnyFSE::App::CmdLine
         return false;
     }
 
-    bool Elevated(LPSTR lpCmdLine, int &result)
+    bool Launcher(LPSTR lpCmdLine, int &result)
     {
-        if (!AsElevated(lpCmdLine))
-        {
+        if (_stricmp(lpCmdLine, Constants::LauncherArgumentA) != 0)
             return false;
-        }
+        Launchers::StartLauncher(false);
+        result = 0;
+        return true;
+    }
 
-        Elevated::Register(Constants::ElevatedStartLauncher,  []() { Launchers::StartLauncher(false); });
-        Elevated::Register(Constants::ElevatedStartupApps, []() { Launchers::LaunchStartupApps(true); });
-        Elevated::Register(Constants::ElevatedRegisterHomeApp, []() { HomeApp::Register(Config::Launcher); });
-        Elevated::Register(Constants::ElevatedEnableGamingHandheld, GamingExperience::EnableGamingHandheld);
-        Elevated::Register(Constants::ElevatedRestoreGamingPC, GamingExperience::RestoreGamingPC);
-        Elevated::Register(Constants::ElevatedHidListener, []() { Process::StartProcess(Paths::ExeFileName(), L"/HidListenerJob"); });
-        Elevated::Register(Constants::SystemDevModeEnable, []() { ToolsEx::DevMode::SystemSetDevMode(true); }, true);
-        Elevated::Register(Constants::SystemDevModeDisable, []() { ToolsEx::DevMode::SystemSetDevMode(false); }, true);
-
-        result = Elevated::CallHandler(lpCmdLine) ? 0 : 1;
+    bool AdminApps(LPSTR lpCmdLine, int &result)
+    {
+        if (_stricmp(lpCmdLine, Constants::AdminAppsArgumentA) != 0)
+            return false;
+        Launchers::LaunchStartupApps(true);
+        result = 0;
         return true;
     }
 
@@ -184,7 +176,7 @@ namespace AnyFSE::App::CmdLine
         if (Config::HotkeysEnable ||
             ((Config::AllyHidEnable || Config::AllyHidModeMouse || Config::AllyControlModeHotkeys) && Ally::IsSupported()))
         {
-            Elevated::Call(Constants::ElevatedHidListener);
+            Elevated::StartHidListener();
         }
         return true;
     }

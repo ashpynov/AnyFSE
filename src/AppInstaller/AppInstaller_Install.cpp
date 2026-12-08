@@ -27,6 +27,7 @@
 
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
+#include "AppElevated/AppElevated.hpp"
 #include "AppInstaller.hpp"
 #include "InstallMode.hpp"
 #include "AppRegister/AppRegister.hpp"
@@ -83,7 +84,7 @@ namespace AnyFSE
                 return false;
             }
             if (!GamingExperience::IsGamingHandheld()
-                && (!GamingExperience::EnableGamingHandheld() || !GamingExperience::IsGamingHandheld()))
+                && (!AppElevated::EnableGamingHandheld() || !GamingExperience::IsGamingHandheld()))
             {
                 log.Error("Cannot enable Gaming Handheld mode");
                 return false;
@@ -109,7 +110,8 @@ namespace AnyFSE
 #endif
 
             SetCurrentProgress(Translate(L"installerStopExistingApp"));
-            CheckSuccess(DisableInjectorService() && Process::KillAllByName(Constants::AnyFseExe));
+            CheckSuccess(DisableInjectorService() && Process::KillAllByName(Constants::AnyFseExe)
+                && Process::KillAllByName(Constants::ElevatedExe));
 
             MigrateConfiguration();
 

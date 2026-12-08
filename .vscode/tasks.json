@@ -42,7 +42,9 @@
                 "src/AppInstaller/AppInstaller_Page.cpp", "src/Tools/Packages.cpp",
                 "src/Tools/Paths.cpp", "src/App/Launchers.cpp", "src/Ally/ProfileParser.cpp",
                 "src/AppInstaller/AppUninstaller.cpp", "src/Tools/Process.cpp", "src/AppInstaller/ScheduledTask.cpp",
-                "src/Tools/Elevated.cpp", "src/Tools/DevMode.cpp", "src/App/CmdLine.cpp", "src/App/Main.cpp"
+                "src/Tools/Elevated.cpp", "src/AppElevated/AppElevated.Handlers.cpp",
+                "src/AppElevated/AppElevated.cpp",
+                "src/App/CmdLine.cpp", "src/App/Main.cpp"
             ],
             "problemMatcher": ["$msCompile"]
         },
@@ -54,7 +56,7 @@
                 "AnyFSE.sln",
                 "-property:Configuration=Release",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
+                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_Elevated;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
             ],
             "problemMatcher": [
                 "$msCompile"
@@ -82,11 +84,25 @@
                 "AnyFSE.sln",
                 "-property:Configuration=Debug",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
+                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_Elevated;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
             ],
             "problemMatcher": [
                 "$msCompile"
             ]
+        },
+        {
+            "type": "shell",
+            "label": "Build AnyFSE.Elevated Release",
+            "command": "msbuild.exe",
+            "args": ["AnyFSE.Elevated.vcxproj", "-property:Configuration=Release", "-property:Platform=x64"],
+            "problemMatcher": ["$msCompile"]
+        },
+        {
+            "type": "shell",
+            "label": "Build AnyFSE.Elevated Debug",
+            "command": "msbuild.exe",
+            "args": ["AnyFSE.Elevated.vcxproj", "-property:Configuration=Debug", "-property:Platform=x64"],
+            "problemMatcher": ["$msCompile"]
         },
         {
             "type": "shell",

@@ -120,7 +120,6 @@
     <ClCompile Include="src\AppInstaller\AppInstaller.cpp" />
     <ClCompile Include="src\AppRegister\*.cpp" />
     <ClCompile Include="src\FluentDesign\Dialog.cpp" />
-    <ClCompile Include="src\Tools\DevMode.cpp" />
     <ClCompile Include="src\AppInstaller\AppInstaller_Install.cpp" />
     <ClCompile Include="src\AppInstaller\AppInstaller_Page.cpp" />
     <ClCompile Include="src\AppInstaller\AppInstaller_Tools.cpp" />
@@ -137,6 +136,7 @@
     <ClCompile Include="src\FluentDesign\TextBox.cpp" />
     <ClCompile Include="src\FluentDesign\Popup.cpp" />
     <ClCompile Include="src\Tools\Packages.cpp" />
+    <ClCompile Include="src\Tools\HomeApp.cpp" />
     <ClCompile Include="src\Tools\PriIndexer.cpp" />
     <ClCompile Include="src\Tools\Event.cpp" />
     <ClCompile Include="src\Tools\Registry.cpp" />
@@ -145,6 +145,7 @@
     <ClCompile Include="src\Configuration\Config.Launchers.cpp" />
     <ClCompile Include="src\App\Launchers.cpp" />
     <ClCompile Include="src\Tools\Elevated.cpp" />
+    <ClCompile Include="src\AppElevated\AppElevated.Handlers.cpp" />
     <ClCompile Include="src\Tools\WindowClosedEvent.cpp" />
     <ClCompile Include="src\Tools\Unicode.cpp" />
     <ClCompile Include="src\Tools\Window.cpp" />
@@ -181,6 +182,9 @@
     <ProjectReference Include="AnyFSE.vcxproj">
       <Project>{9D1A8C46-5C52-4E5A-B0EE-123456789ABC}</Project>
     </ProjectReference>
+    <ProjectReference Include="AnyFSE.Elevated.vcxproj">
+      <Project>{C7BEA04E-A7DC-48F5-8E3A-9CFFCD78BE47}</Project>
+    </ProjectReference>
     <ProjectReference Include="AnyFSE.Settings.vcxproj">
       <Project>{7F3A9B1C-82D4-4E5F-91A6-B8C7D2E4F619}</Project>
     </ProjectReference>
@@ -198,6 +202,7 @@
   <Target Name="CreateInstallerArchives" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences">
     <ItemGroup>
       <ApplicationFiles Include="$(OutDir)AnyFSE.exe" />
+      <ApplicationFiles Include="$(OutDir)AnyFSE.Elevated.exe" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.Settings.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterHook.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterInjector.exe" />

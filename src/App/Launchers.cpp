@@ -164,7 +164,7 @@ namespace AnyFSE::App::Launchers
     {
         if (elevated)
         {
-            Elevated::Call(Constants::ElevatedStartLauncher);
+            Elevated::StartLauncher();
             return;
         }
 

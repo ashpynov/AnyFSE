@@ -21,13 +21,13 @@
 // SOFTWARE.
 //
 
+#include "GamingExperience.hpp"
 #include <apiquery2.h>
 #include <libloaderapi.h>
 #include <libloaderapi2.h>
 #include <gamingexperience.h>
 #include "Logging/LogManager.hpp"
 #include "Constants.hpp"
-#include "GamingExperience.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Paths.hpp"
@@ -61,43 +61,6 @@ namespace AnyFSE::App
     bool GamingExperience::IsGamingHandheld()
     {
         return Registry::ReadDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue) == c::HandheldDeviceForm;
-    }
-
-    bool GamingExperience::EnableGamingHandheld()
-    {
-        const DWORD deviceForm = Registry::ReadDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue, 0);
-
-        if (deviceForm == c::HandheldDeviceForm)
-        {
-            return true;
-        }
-
-        Registry::WriteDWORD(c::DeviceFormRegKey, c::DeviceFormBackupRegValue, deviceForm);
-        Registry::WriteDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue, c::HandheldDeviceForm);
-        return true;
-    }
-
-    bool GamingExperience::RestoreGamingPC()
-    {
-        if (!IsGamingHandheld()
-            || !Registry::ValueExists(c::DeviceFormRegKey, c::DeviceFormBackupRegValue))
-        {
-            return false;
-        }
-
-        DWORD deviceForm = Registry::ReadDWORD(c::DeviceFormRegKey, c::DeviceFormBackupRegValue, 0);
-
-        if (deviceForm == 0)
-        {
-            Registry::DeleteValue(c::DeviceFormRegKey, c::DeviceFormRegValue);
-        }
-        else
-        {
-            Registry::WriteDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue, deviceForm);
-        }
-
-        Registry::DeleteValue(c::DeviceFormRegKey, c::DeviceFormBackupRegValue);
-        return true;
     }
 
     bool GamingExperience::IsFullscreenMode()

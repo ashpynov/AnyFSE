@@ -6,12 +6,12 @@
 #include <string>
 #include <vector>
 #include "App/Constants.hpp"
-#include "Tools/Admin.hpp"
 #include "AppInstaller/InstallMode.hpp"
 #include "AppRegister/AppRegister.hpp"
 #include "Configuration/Config.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Autorun.hpp"
+#include "Tools/HomeApp.hpp"
 #include "Tools/Elevated.hpp"
 #include "Tools/Packages.hpp"
 #include "Tools/Paths.hpp"
@@ -60,7 +60,6 @@ namespace Test
         std::wstring homeAppKey;
         std::wstring homeAppValue;
         std::wstring protocol;
-        bool homeRegistrationAsSystem = true;
     };
 
     State state;
@@ -93,6 +92,7 @@ namespace AnyFSE::Tools::Paths
 
 namespace AnyFSE::Configuration
 {
+    LauncherConfig Config::Launcher;
     void Config::Load() { Test::Step("config.load"); }
     void Config::Save() { Test::Step("config.save"); }
 }
@@ -124,27 +124,29 @@ namespace AnyFSE::Tools::Registry
     }
 }
 
-namespace AnyFSE::Tools::Admin
-{
-    BOOL IsRunningAsAdministrator() { return FALSE; }
-}
-
 namespace AnyFSE::Tools::Elevated
 {
-    bool Call(const std::wstring &name, bool runAsSystem, DWORD)
+    bool SetDevMode(bool enable)
     {
-        if (name == App::Constants::SystemDevModeEnable || name == App::Constants::SystemDevModeDisable)
-        {
-            const bool enable = name == App::Constants::SystemDevModeEnable;
-            if (!Test::Step(enable ? "devmode.enable" : "devmode.disable"))
-                return false;
-            Test::state.developerMode = enable ? 1 : 0;
-            // Successful cleanup can replace a preceding operation's Win32 error.
-            SetLastError(ERROR_SUCCESS);
-            return true;
-        }
-        Test::state.homeRegistrationAsSystem = runAsSystem;
-        return Test::Step("home.register");
+        if (Test::state.developerMode == (enable ? 1u : 0u))
+            return false;
+
+        if (!Test::Step(enable ? "devmode.enable" : "devmode.disable"))
+            return false;
+        Test::state.developerMode = enable ? 1 : 0;
+        // Successful cleanup can replace a preceding operation's Win32 error.
+        SetLastError(ERROR_SUCCESS);
+        return true;
+    }
+}
+
+namespace AnyFSE::Tools::HomeApp
+{
+    void Register(const Configuration::LauncherConfig &launcher)
+    {
+        CHECK(&launcher == &Configuration::Config::Launcher);
+        if (!Test::Step("home.register"))
+            throw std::runtime_error("Simulated HomeApp registration failure");
     }
 }
 
@@ -315,15 +317,14 @@ TEST_CASE("Registration exceptions restore Developer Mode and stop subsequent op
     }
 }
 
-TEST_CASE("Registration does not create links when Developer Mode cannot be enabled")
+TEST_CASE("Registration continues when Developer Mode returns false")
 {
     Test::Reset();
     Test::state.failAt = "devmode.enable";
-    CHECK_THROWS_AS(app::Register(), std::runtime_error);
-    CHECK(Test::state.links.empty());
+    CHECK(app::Register());
+    CHECK(Test::state.links.size() == 2);
     CHECK(Test::state.developerMode == 0);
-    const std::vector<std::string> expected = {"config.load", "devmode.enable"};
-    CHECK(Test::state.events == expected);
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "package.install") != Test::state.events.end());
 }
 
 TEST_CASE("Registration leaves pre-existing Developer Mode enabled")
@@ -354,7 +355,6 @@ TEST_CASE("Registration migrates an AnyFSE home app but preserves an unrelated h
     CHECK(Test::state.homeAppKey == c::GamingHomeAppRegKey);
     CHECK(Test::state.homeAppValue == c::GamingHomeAppRegValue);
     CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "home.register") == 1);
-    CHECK_FALSE(Test::state.homeRegistrationAsSystem);
 }
 
 TEST_CASE("Home app registration failures are reported before autorun and listener startup")
