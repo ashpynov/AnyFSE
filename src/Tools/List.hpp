@@ -29,7 +29,7 @@ namespace AnyFSE::Tools::List
     template <typename T, typename V>
     size_t index_of(const T& list, const V &value);
 
-    const size_t npos = static_cast<size_t>(-1);
+    const size_t npos = (size_t)-1;
 
     template<typename T, typename V>
     size_t index_of(const T& list, const V& value) {

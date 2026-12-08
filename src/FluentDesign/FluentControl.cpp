@@ -1,6 +1,5 @@
 #include "Tools/Window.hpp"
 #include "FluentDesign/FluentControl.hpp"
-#include "FluentControl.hpp"
 
 namespace FluentDesign
 {

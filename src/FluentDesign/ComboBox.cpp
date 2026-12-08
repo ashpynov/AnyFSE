@@ -33,6 +33,20 @@
 
 namespace FluentDesign
 {
+    namespace
+    {
+        int AddItemIcon(HIMAGELIST images, const std::wstring& path)
+        {
+            HICON icon = Icon::LoadIcon(path, 32);
+            if (!icon)
+                return -1;
+
+            const int index = ImageList_AddIcon(images, icon);
+            DestroyIcon(icon);
+            return index;
+        }
+    }
+
     ComboBox::ComboBox(FluentDesign::Theme &theme)
         : FluentControl(theme)
         , m_buttonMouseOver(false)
@@ -96,12 +110,8 @@ namespace FluentDesign
     {
         ComboItem &cb = *(m_comboItems.insert(pos != -1 ? m_comboItems.begin() + pos : m_comboItems.end(), ComboItem{name, icon, value, -1}));
 
-        cb.iconIndex = -1;
-        if (icon[0] < 0xE001)
-        {
-            HICON hIcon = Icon::LoadIcon(cb.icon, 32);
-            cb.iconIndex = hIcon ? ImageList_AddIcon(m_hImageList, hIcon) : -1;
-        }
+        if (!icon.empty() && icon[0] < 0xE001)
+            cb.iconIndex = AddItemIcon(m_hImageList, cb.icon);
 
         InvalidateRect(m_hWnd, NULL, FALSE);
         return pos == -1 ? (int)m_comboItems.size() : pos;
@@ -414,6 +424,9 @@ namespace FluentDesign
     }
     void ComboBox::UpdateLayout()
     {
+        if (!m_hWnd)
+            return;
+
         SetWindowPos(m_hWnd, 0, 0, 0,
                      m_theme.DpiScale(m_designWidth),
                      m_theme.DpiScale(Layout_ComboHeight),
@@ -426,13 +439,10 @@ namespace FluentDesign
             m_theme.DpiScale(Layout_ImageSize), m_theme.DpiScale(Layout_ImageSize),
             ILC_COLOR32 | ILC_MASK, 3, 1);
 
-        for(auto& item: m_comboItems)
+        for (ComboItem& item : m_comboItems)
         {
             if (item.iconIndex != -1 && !item.icon.empty())
-            {
-                HICON hIcon = Icon::LoadIcon(item.icon, 32);
-                item.iconIndex = hIcon ? ImageList_AddIcon(m_hImageList, hIcon) : -1;
-            }
+                item.iconIndex = AddItemIcon(m_hImageList, item.icon);
         }
     }
 }

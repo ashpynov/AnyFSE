@@ -4,6 +4,8 @@
 
 namespace ACSEFilter
 {
+    bool InitializeFilterState();
+
     BOOL WINAPI HookDeviceIoControl(
         HANDLE device,
         DWORD controlCode,

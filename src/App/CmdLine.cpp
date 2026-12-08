@@ -1,10 +1,13 @@
 #include <filesystem>
+#include <string>
 
+#include "Options/Options.hpp"
+#include "App/CmdLine.hpp"
 #include "Tools/Registry.hpp"
-#include "Tools/Elevated.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/HomeApp.hpp"
+#include "Tools/Packages.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
 #include "App/Launchers.hpp"
@@ -18,75 +21,10 @@ namespace AnyFSE::App::CmdLine
 {
     static Logger log = LogManager::GetLogger("CmdLine");
 
-    bool AsHidListener(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/HidListener", 12) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsHidListenerJob(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/HidListenerJob", 15) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsElevated(LPSTR lpCmdLine)
-    {
-        return lpCmdLine && _stricmp(lpCmdLine, Constants::AnyFseTaskArgumentA) == 0;
-    }
-
-    bool AsFSE(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/FSE", 4) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsFSENow(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/FSENow", 7) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsFSEReboot(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/FSEReboot", 10) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsSettings(LPSTR lpCmdLine)
+    bool AsSettings()
     {
         // no gamingapp:/// protocol specified
-        if (strlen(lpCmdLine) == 0)
+        if (opt::Empty())
         {
             return true;
         }
@@ -97,13 +35,8 @@ namespace AnyFSE::App::CmdLine
             return true;
         }
 
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/Settings", 9) == 0)
-            {
-                return true;
-            }
-        }
+        if (opt::Settings())
+            return true;
 
         // or Launcher == None or Launcher == Xbox
         if (Config::Launcher.Type == LauncherType::None
@@ -135,60 +68,44 @@ namespace AnyFSE::App::CmdLine
         return false;
     }
 
-    bool Elevated(LPSTR lpCmdLine, int &result)
+    bool Launcher(int &result)
     {
-        if (!AsElevated(lpCmdLine))
-        {
+        if (!opt::Launcher())
             return false;
-        }
-
-        Elevated::Register(Constants::ElevatedStartLauncher,  []() { Launchers::StartLauncher(false); });
-        Elevated::Register(Constants::ElevatedStartupApps, []() { Launchers::LaunchStartupApps(true); });
-        Elevated::Register(Constants::ElevatedRegisterHomeApp, []() { HomeApp::Register(Config::Launcher); });
-        Elevated::Register(Constants::ElevatedEnableGamingHandheld, GamingExperience::EnableGamingHandheld);
-        Elevated::Register(Constants::ElevatedRestoreGamingPC, GamingExperience::RestoreGamingPC);
-        Elevated::Register(Constants::ElevatedHidListener, []() { Process::StartProcess(Paths::GetExeFileName(), L"/HidListenerJob"); });
-
-        result = Elevated::CallHandler() ? 0 : 1;
+        Launchers::StartLauncher(false);
+        result = 0;
         return true;
     }
 
-    bool HidListenerJob(LPSTR lpCmdLine, int& result)
+    bool AdminApps(int &result)
     {
-        if (!AsHidListenerJob(lpCmdLine))
+        if (!opt::AdminApps())
+            return false;
+        Launchers::LaunchStartupApps(true);
+        result = 0;
+        return true;
+    }
+
+    bool Background(int& result)
+    {
+        if (!opt::Background())
         {
             return false;
         }
 
-        if (Config::HotkeysEnable ||
-            ((Config::AllyHidEnable || Config::AllyHidModeMouse || Config::AllyControlModeHotkeys) && Ally::IsSupported()))
+        if (Config::IsBackgroundEnabled())
         {
             log.Debug("Starting background HID/hotkey listener\n");
-            AnyFSE::Logging::LogManager::Initialize("AnyFSE/BackgroundListener", Config::LogLevel, Config::LogPath);
-            result = Ally::HIDListener(NULL);
+            AnyFSE::Logging::LogManager::Initialize("AnyFSE/Background", Config::LogLevel, Config::LogPath);
+            result = Ally::Background(NULL);
         }
 
         return true;
     }
 
-    bool HidListener(LPSTR lpCmdLine, int& result)
+    bool FSE(int& result)
     {
-        if (!AsHidListener(lpCmdLine))
-        {
-            return false;
-        }
-
-        if (Config::HotkeysEnable ||
-            ((Config::AllyHidEnable || Config::AllyHidModeMouse || Config::AllyControlModeHotkeys) && Ally::IsSupported()))
-        {
-            Elevated::Call(Constants::ElevatedHidListener);
-        }
-        return true;
-    }
-
-    bool FSE(LPSTR lpCmdLine, int& result)
-    {
-        if (!AsFSE(lpCmdLine))
+        if (!opt::FSE() && !opt::FSENow() && !opt::FSEReboot())
         {
             return false;
         }
@@ -200,17 +117,28 @@ namespace AnyFSE::App::CmdLine
             return true;
         }
 
-        GamingExperience::ConfirmationMode mode = AsFSEReboot(lpCmdLine) ? GamingExperience::Reboot
-                                                : AsFSENow(lpCmdLine)    ? GamingExperience::Now
-                                                                         : GamingExperience::Ask;
+        GamingExperience::ConfirmationMode mode = opt::FSEReboot() ? GamingExperience::Reboot
+                                                : opt::FSENow() ? GamingExperience::Now
+                                                                : GamingExperience::Ask;
 
         result = GamingExperience::EnterFSEMode( mode );
         return true;
     }
 
-    bool Settings(LPSTR lpCmdLine, int &result)
+    bool Register(int &result)
     {
-        if (!AsSettings(lpCmdLine))
+        if (!opt::Register() && (!opt::Empty() || Packages::IsPackageInstalled(Paths::PackageFamilyName())))
+            return false;
+
+        const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseUiDll;
+        std::wstring arguments = opt::Silent() ? Constants::RegisterSilentArguments : Constants::RegisterArgument;
+        result = App::CallLibrary(library.c_str(), GetModuleHandle(NULL), NULL, arguments.data(), 0);
+        return true;
+    }
+
+    bool Settings(int &result)
+    {
+        if (!AsSettings())
         {
             return false;
         }

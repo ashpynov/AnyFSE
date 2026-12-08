@@ -40,7 +40,7 @@ namespace AnyFSE::Tools
 
     DWORD WINAPI WindowClosedEvent::Run(void* context)
     {
-        return static_cast<WindowClosedEvent *>(context)->Run();
+        return ((WindowClosedEvent *)context)->Run();
     }
 
     DWORD WINAPI WindowClosedEvent::Run()

@@ -33,7 +33,7 @@ namespace AnyFSE::Tools::Steam
 
         void skipWhitespace()
         {
-            while (pos < content.length() && std::isspace(static_cast<unsigned char>(content[pos])))
+            while (pos < content.length() && std::isspace((unsigned char)(content[pos])))
             {
                 pos++;
             }
@@ -118,7 +118,7 @@ namespace AnyFSE::Tools::Steam
                 while (pos < content.length())
                 {
                     char c = content[pos];
-                    if (std::isspace(static_cast<unsigned char>(c)) || c == '{' || c == '}')
+                    if (std::isspace((unsigned char)c) || c == '{' || c == '}')
                     {
                         break;
                     }

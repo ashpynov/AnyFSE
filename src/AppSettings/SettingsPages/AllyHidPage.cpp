@@ -224,7 +224,6 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             Config::AllyHidModeLibraryPress = m_modeLibraryPressCombo.GetCurentValue();
         }
 
-        Ally::EnableACSEInjector(Config::AllyHidEnable);
     }
 
     void AllyHidPage::OpenAllyHidPage()
@@ -246,7 +245,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         std::wstring path = L"@/Assets/asus_cac_keymap_";
         std::wstring suffix = m_theme.IsDarkThemeEnabled() ? L".png" : L".theme-light.png";
 
-        m_pModeMouseLine->SetIcon(Constants::GamepadCursorIconPath + suffix);
+        m_pModeMouseLine->SetIcon(L"@/Assets/gamepad_cursor" + suffix);
 
         if (!Ally::IsXBoxRogAlly())
         {

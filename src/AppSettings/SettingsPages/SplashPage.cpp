@@ -138,10 +138,8 @@ namespace AnyFSE::App::AppSettings::Settings::Page
 
     void SplashPage::OnGotoSplashFolder()
     {
-        std::wstring path = Tools::Paths::GetSplashDefaultPath();
-
-        std::filesystem::create_directories(path);
-        Process::StartProtocol(L"\"" + path + L"\"");
+        std::filesystem::create_directories(Paths::SplashDefaultPath());
+        Process::StartProtocol(L"\"" + Paths::SplashDefaultPath().native() + L"\"");
     }
 
     void SplashPage::OnShowTextChanged()

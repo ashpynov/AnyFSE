@@ -9,7 +9,7 @@ namespace ACSEFilter::Hook
 {
     DWORD WINAPI Install(LPVOID context)
     {
-        const HMODULE selfModule = static_cast<HMODULE>(context);
+        const HMODULE selfModule = (HMODULE)context;
         const HMODULE targetModule = GetModuleHandle(Constants::AsusOptimizationProcess);
         if (!targetModule || targetModule == selfModule)
         {
@@ -17,7 +17,13 @@ namespace ACSEFilter::Hook
             return 1;
         }
 
-        if (!PatchImport(targetModule, Constants::DeviceIoControlFunction, (void *)HookDeviceIoControl))
+        if (!InitializeFilterState())
+        {
+            LOG(L"Failed to open the shared filter state.");
+            return 1;
+        }
+
+        if (!PatchImport(targetModule, "DeviceIoControl", (void *)HookDeviceIoControl))
         {
             LOG(L"Failed to patch the target DeviceIoControl import.");
             return 1;
@@ -33,8 +39,6 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
 {
     if (reason == DLL_PROCESS_ATTACH)
     {
-        DisableThreadLibraryCalls(module);
-
         HANDLE thread = CreateThread(nullptr, 0, ACSEFilter::Hook::Install, module, 0, nullptr);
         if (thread)
         {

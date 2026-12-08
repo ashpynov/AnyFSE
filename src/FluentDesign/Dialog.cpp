@@ -40,37 +40,39 @@ namespace FluentDesign
 
     BOOL Dialog::OnPaint(HWND hwnd)
     {
-        using namespace Gdiplus;
-        using namespace FluentDesign;
+        DoubleBuferedPaint paint(hwnd);
+        DrawDialog(paint.MemDC(), paint.ClientRect());
+        return TRUE;
+    }
 
-        FluentDesign::DoubleBuferedPaint paint(hwnd);
-        Graphics graphics(paint.MemDC());
-        RectF rect = ToRectF(paint.ClientRect());
+    void Dialog::DrawDialog(HDC hdc, RECT clientRect)
+    {
+        Gdiplus::Graphics graphics(hdc);
+        Gdiplus::RectF rect = Gdiplus::ToRectF(clientRect);
         rect.Inflate(1, 1);
 
-        graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+        graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
 
-        RectF panelRect = rect;
+        Gdiplus::RectF panelRect = rect;
         panelRect.Height = rect.Height - m_theme.DpiScaleF(GetFooterDesignHeight()) + 1;
 
-        SolidBrush panelBrush(m_theme.GetColor(GetDialogColor()));
+        Gdiplus::SolidBrush panelBrush(m_theme.GetColor(GetDialogColor()));
         graphics.FillRectangle(&panelBrush, panelRect);
 
-        RectF footerRect = rect;
+        Gdiplus::RectF footerRect = rect;
         footerRect.Y = panelRect.GetBottom() - 1;
         footerRect.Height = m_theme.DpiScaleF(GetFooterDesignHeight());
 
-        SolidBrush footerBrush(m_theme.GetColor(GetFooterColor()));
+        Gdiplus::SolidBrush footerBrush(m_theme.GetColor(GetFooterColor()));
         graphics.FillRectangle(&footerBrush, footerRect);
 
         for (auto &a : m_designedPositions)
         {
             if (IsWindowVisible(a.first))
             {
-                m_theme.DrawChildFocus(paint.MemDC(), m_hDialog, a.first);
+                m_theme.DrawChildFocus(hdc, m_hDialog, a.first);
             }
         }
-        return TRUE;
     }
 
     BOOL Dialog::OnErase(HDC hdc, HWND child)
@@ -166,35 +168,16 @@ namespace FluentDesign
         return FALSE;
     }
 
-    INT_PTR Dialog::Show(HWND hParent)
+    INT_PTR Dialog::Show(HWND hParent, DWORD style, DWORD extendedStyle)
     {
-        size_t size = sizeof(DLGTEMPLATE) + sizeof(WORD) * 3; // menu, class, title
-        HGLOBAL hGlobal = GlobalAlloc(GHND, size);
-        if (!hGlobal) return -1;
-
-        LPDLGTEMPLATE dlgTemplate = (LPDLGTEMPLATE)GlobalLock(hGlobal);
-        if (!dlgTemplate) return -1;
-
-        dlgTemplate->style = DS_MODALFRAME | WS_POPUP | WS_CLIPCHILDREN | WS_CAPTION;
-        dlgTemplate->dwExtendedStyle = WS_EX_WINDOWEDGE;
-        dlgTemplate->cdit = 0;  // No controls
-        dlgTemplate->x = 0;
-        dlgTemplate->y = 0;
-        dlgTemplate->cx = 0;
-        dlgTemplate->cy = 0;
-
-        // No menu, class, or title
-        WORD* ptr = (WORD*)(dlgTemplate + 1);
-        *ptr++ = 0; // No menu
-        *ptr++ = 0; // Default dialog class
-        *ptr++ = 0; // No title
-
-        GlobalUnlock(hGlobal);
-
-        INT_PTR res = DialogBoxIndirectParam(GetModuleHandle(NULL), dlgTemplate, hParent, DialogProc, (LPARAM)this);
-
-        GlobalFree(hGlobal);
-        return res;
+        struct alignas(DWORD)
+        {
+            DLGTEMPLATE dialog;
+            WORD menu, windowClass, title;
+        } layout{};
+        layout.dialog.style = DS_MODALFRAME | WS_POPUP | WS_CLIPCHILDREN | WS_CAPTION | style;
+        layout.dialog.dwExtendedStyle = WS_EX_WINDOWEDGE | extendedStyle;
+        return DialogBoxIndirectParam(GetModuleHandle(nullptr), &layout.dialog, hParent, DialogProc, (LPARAM)this);
     }
 
     void Dialog::OnCancel()

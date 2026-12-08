@@ -677,6 +677,9 @@ namespace FluentDesign
 
     void SettingsLine::OnMouseLeave()
     {
+        if (!m_hovered)
+            return;
+
         if ((m_childControlsList.size() || HasChevron()) &&
             m_state != State::Normal && m_state != State::Menu && m_state != State::Info)
         {
@@ -1042,7 +1045,7 @@ namespace FluentDesign
         int cWidth = max(0, width - m_theme.DpiScale(m_leftMargin)) / columns;
         int index = 0;
 
-        int rows = (static_cast<int>(m_linkButtons.size()) + columns - 1) / columns;
+        int rows = ((int)m_linkButtons.size() + columns - 1) / columns;
         int gridHeight = (rows - 1) * (maxHeight + m_theme.DpiScale(LINK_VPADDING)) + maxHeight;
 
         int vertMargins = (m_theme.DpiScale(m_designHeight) - maxHeight) / 2;

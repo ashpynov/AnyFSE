@@ -1,16 +1,16 @@
-#include <windows.h>
+#include "Ally/Handlers.hpp"
+
+#ifndef ANYFSE_SETTINGS
 #include <shellapi.h>
 #include <objbase.h>
 #include <initguid.h>
 #include <vector>
 #include <psapi.h>
-#include "Ally/Handlers.hpp"
 #include "Ally/Profile.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Unicode.hpp"
 #include "Logging/LogManager.hpp"
 #include "App/Constants.hpp"
-#include "Handlers.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Steam.hpp"
 #include "App/GamingExperience.hpp"
@@ -18,32 +18,42 @@
 #pragma comment(lib, "psapi.lib")
 
 using namespace AnyFSE::App;
+#endif
 
 namespace Ally::Handlers
 {
-    static Logger log = LogManager::GetLogger("Handlers");
+#ifdef ANYFSE_SETTINGS
+#define HANDLER(code, name, func) { code, name }
+#else
+#define HANDLER(code, name, func) { code, name, func }
+#endif
 
     std::vector<HandlersDefinition> KnownHandlers =
     {
-        { L"", L"None", NULL },
-        { L"HomeApp", L"Home", Handlers::OpenLibrary },
-        { L"TaskSwitcher", L"Task switcher", Handlers::OpenTaskSwitcher },
-        { L"TaskSwitcherAlt", L"Task switcher (Win+Tab)", Handlers::OpenTaskSwitcherAlt },
-        { L"Gamebar", L"GameBar", Handlers::OpenGameBar },
-        { L"GamebarCommandCenter", L"GameBar Command Center", Handlers::OpenGameBarComandCenter },
-        { L"CommandCenter", L"Command Center (Ctrl+Alt+C)", Handlers::OpenComandCenter },
-        { L"CommandCenterF24", L"Command Center (F24)", Handlers::OpenComandCenterF24 },
-        { L"ArmouryCrate", L"Armoury Crate SE", Handlers::OpenArmouryCrate },
-        { L"SteamOverlay", L"Steam Overlay", Handlers::OpenSteamOverlay },
-        { L"SteamQAM", L"Steam Quick Menu (Ctrl+2)", Handlers::OpenSteamQuickMenu },
-        { L"AnyFSESettings", L"AnyFSE Settings", Handlers::OpenAnyFSESettings },
-        { L"Keyboard", L"On-Screen Keyboard", Handlers::ShowKeyboard },
-        { L"SetAutoProfile", L"Auto Control Mode", Profile::SetAuto },
-        { L"SetGamepadProfile", L"Gamepad Control Mode", Profile::SetGamepad },
-        { L"SetDesktopProfile", L"Desktop Control Mode", Profile::SetDesktop },
-        { L"SetNextProfile", L"Next Control Mode", Profile::SetNext },
-        { L"ToggleProfile", L"Toggle Desktop/Gamepad profile", Profile::SetToggle },
+        HANDLER(L"", L"None", nullptr),
+        HANDLER(L"HomeApp", L"Home", Handlers::OpenLibrary),
+        HANDLER(L"TaskSwitcher", L"Task switcher", Handlers::OpenTaskSwitcher),
+        HANDLER(L"TaskSwitcherAlt", L"Task switcher (Win+Tab)", Handlers::OpenTaskSwitcherAlt),
+        HANDLER(L"Gamebar", L"GameBar", Handlers::OpenGameBar),
+        HANDLER(L"GamebarCommandCenter", L"GameBar Command Center", Handlers::OpenGameBarComandCenter),
+        HANDLER(L"CommandCenter", L"Command Center (Ctrl+Alt+C)", Handlers::OpenComandCenter),
+        HANDLER(L"CommandCenterF24", L"Command Center (F24)", Handlers::OpenComandCenterF24),
+        HANDLER(L"ArmouryCrate", L"Armoury Crate SE", Handlers::OpenArmouryCrate),
+        HANDLER(L"SteamOverlay", L"Steam Overlay", Handlers::OpenSteamOverlay),
+        HANDLER(L"SteamQAM", L"Steam Quick Menu (Ctrl+2)", Handlers::OpenSteamQuickMenu),
+        HANDLER(L"AnyFSESettings", L"AnyFSE Settings", Handlers::OpenAnyFSESettings),
+        HANDLER(L"Keyboard", L"On-Screen Keyboard", Handlers::ShowKeyboard),
+        HANDLER(L"SetAutoProfile", L"Auto Control Mode", Profile::SetAuto),
+        HANDLER(L"SetGamepadProfile", L"Gamepad Control Mode", Profile::SetGamepad),
+        HANDLER(L"SetDesktopProfile", L"Desktop Control Mode", Profile::SetDesktop),
+        HANDLER(L"SetNextProfile", L"Next Control Mode", Profile::SetNext),
+        HANDLER(L"ToggleProfile", L"Toggle Desktop/Gamepad profile", Profile::SetToggle),
     };
+
+#undef HANDLER
+
+#ifndef ANYFSE_SETTINGS
+    static Logger log = LogManager::GetLogger("Handlers");
 
     std::function<void()> Handlers::GetByName(const std::wstring &handleName)
     {
@@ -235,4 +245,5 @@ namespace Ally::Handlers
             CoUninitialize();
         }
     }
+#endif
 }

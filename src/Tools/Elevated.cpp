@@ -2,186 +2,176 @@
 
 #include <windows.h>
 #include <taskschd.h>
+#include <sddl.h>
 #include <comdef.h>
-#include <wrl/client.h>
 #include <memory>
-#include <map>
 #include <stdexcept>
-#include <utility>
+#include <string>
 #include "App/Constants.hpp"
+#include "Tools/Com.hpp"
+#include "Tools/Registry.hpp"
 #include "Logging/LogManager.hpp"
 
 #pragma comment(lib, "taskschd.lib")
 #pragma comment(lib, "comsuppw.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
+#pragma comment(lib, "advapi32.lib")
 
 namespace AnyFSE::Tools::Elevated
 {
     namespace c = App::Constants;
-    namespace wrl = Microsoft::WRL;
 
-    namespace
+    static constexpr wchar_t EventSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)(A;;GA;;;IU)S:(ML;;NW;;;LW)";
+    static Logger log = LogManager::GetLogger("Elevated");
+    typedef std::unique_ptr<void, decltype(&CloseHandle)> Handle;
+
+    static Handle CreateCompletionEvent(const std::wstring &name)
     {
-        std::map<std::wstring, std::function<void()>> s_handlers;
-        Logger log = LogManager::GetLogger("Elevated");
-
-        struct CloseHandleDeleter
-        {
-            void operator()(void *handle) const { CloseHandle(handle); }
-        };
-        typedef std::unique_ptr<void, CloseHandleDeleter> Handle;
-
-        class CallLock
-        {
-            Handle m_mutex;
-        public:
-            CallLock() : m_mutex(CreateMutex(nullptr, FALSE, c::ElevatedCallMutex))
-            {
-                if (!m_mutex)
-                    throw std::runtime_error("Cannot create elevated call mutex: " + std::to_string(GetLastError()));
-
-                const DWORD result = WaitForSingleObject(m_mutex.get(), INFINITE);
-                if (result != WAIT_OBJECT_0 && result != WAIT_ABANDONED)
-                    throw std::runtime_error("Cannot acquire elevated call mutex: " + std::to_string(GetLastError()));
-            }
-
-            ~CallLock() { ReleaseMutex(m_mutex.get()); }
-        };
-
-        void Check(HRESULT result)
-        {
-            if (FAILED(result))
-                throw std::runtime_error("Elevated task error: " + std::to_string(static_cast<unsigned long>(result)));
-        }
-
-        class ComScope
-        {
-            HRESULT m_result;
-        public:
-            ComScope() : m_result(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))
-            {
-                if (m_result != RPC_E_CHANGED_MODE)
-                    Check(m_result);
-            }
-            ~ComScope() { if (SUCCEEDED(m_result)) CoUninitialize(); }
-        };
-
-        std::wstring EventName(const std::wstring &name)
-        {
-            if (name.empty() || name.find(L'\\') != std::wstring::npos)
-                throw std::invalid_argument("Invalid elevated handler name");
-            return std::wstring(c::ElevatedEventPrefix) + name;
-        }
+        PSECURITY_DESCRIPTOR rawDescriptor = nullptr;
+        TRY(ConvertStringSecurityDescriptorToSecurityDescriptor(EventSecurityDescriptor,
+            SDDL_REVISION_1, &rawDescriptor, nullptr) ? S_OK : HRESULT_FROM_WIN32(GetLastError()));
+        const std::unique_ptr<void, decltype(&LocalFree)> descriptor(rawDescriptor, LocalFree);
+        SECURITY_ATTRIBUTES security{ sizeof(security), descriptor.get(), FALSE };
+        Handle event(CreateEventEx(&security, name.c_str(), CREATE_EVENT_MANUAL_RESET, SYNCHRONIZE | EVENT_MODIFY_STATE), CloseHandle);
+        const DWORD error = GetLastError();
+        if (!event) TRY(HRESULT_FROM_WIN32(error));
+        return event;
     }
 
-    void Register(const std::wstring &name, std::function<void()> handler)
-    {
-        EventName(name);
-        if (!handler)
-            throw std::invalid_argument("Empty elevated handler");
-        s_handlers.insert_or_assign(name, std::move(handler));
-    }
-
-    bool CallHandler()
+    // Waits for completion and reads LastTaskResult; timeout includes queue time.
+    static HRESULT Call(const std::wstring &name, bool runAsSystem = false, DWORD timeout = 10000, bool waitForCompletion = true)
     {
         try
         {
-            for (const auto &[name, handler] : s_handlers)
-            {
-                Handle event(OpenEventW(SYNCHRONIZE | EVENT_MODIFY_STATE, FALSE, EventName(name).c_str()));
-                if (!event)
-                {
-                    const DWORD error = GetLastError();
-                    if (error == ERROR_FILE_NOT_FOUND)
-                        continue;
-                    Check(HRESULT_FROM_WIN32(error));
-                }
-                const DWORD state = WaitForSingleObject(event.get(), 0);
-                if (state == WAIT_FAILED)
-                    Check(HRESULT_FROM_WIN32(GetLastError()));
-                if (state != WAIT_OBJECT_0)
-                    continue;
-
-                handler();
-                // A cleared request confirms that the handler returned successfully.
-                if (!ResetEvent(event.get()))
-                    Check(HRESULT_FROM_WIN32(GetLastError()));
-                return true;
-            }
-            log.Error("No elevated command was requested");
-        }
-        catch (const std::exception &error)
-        {
-            log.Error("Elevated handler failed: %s", error.what());
-        }
-        return false;
-    }
-
-    bool ElevatedStartupApps()
-    {
-        return Call(c::ElevatedStartupApps);
-    }
-
-    bool Call(const std::wstring &name)
-    {
-        try
-        {
-            const std::wstring eventName = EventName(name);
-            // Serialize requests across threads/processes until the task exits and its request event is closed.
-            CallLock call;
-
-            ComScope com;
-            wrl::ComPtr<ITaskService> service;
-            Check(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&service)));
-            Check(service->Connect(_variant_t(), _variant_t(), _variant_t(), _variant_t()));
-            wrl::ComPtr<ITaskFolder> folder;
-            Check(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
-            wrl::ComPtr<IRegisteredTask> task;
-            Check(folder->GetTask(_bstr_t(c::AnyFseTaskName), &task));
-            TASK_STATE state;
-            Check(task->get_State(&state));
-            if (state != TASK_STATE_READY)
-                throw std::runtime_error("Elevated scheduled task is not ready");
-
-            Handle event(CreateEventW(nullptr, TRUE, TRUE, eventName.c_str()));
-            const DWORD eventError = GetLastError();
-            if (!event)
-                Check(HRESULT_FROM_WIN32(eventError));
-            if (eventError == ERROR_ALREADY_EXISTS)
-                throw std::runtime_error("Elevated request already exists");
-
+            Com::Scope com;
+            Com::Ptr<ITaskService> service;
+            Com::Ptr<ITaskFolder> folder;
+            Com::Ptr<IRegisteredTask> task;
+            Com::Ptr<IRunningTask> running;
+            _variant_t arguments;
+            const _bstr_t command(name.c_str());
+            _bstr_t eventArgument;
+            GUID request{};
+            wchar_t requestText[39]{};
+            std::wstring eventId;
+            Handle completion(nullptr, CloseHandle);
+            LONG index = 0;
+            LONG result = 0;
+            TASK_STATE state = TASK_STATE_UNKNOWN;
             DWORD sessionId = 0;
-            if (!ProcessIdToSessionId(GetCurrentProcessId(), &sessionId))
-                Check(HRESULT_FROM_WIN32(GetLastError()));
-            wrl::ComPtr<IRunningTask> running;
-            Check(task->RunEx(_variant_t(), TASK_RUN_USE_SESSION_ID, sessionId, nullptr, &running));
-            if (!running)
-                throw std::runtime_error("Elevated scheduled task did not start");
+            DWORD waitResult = 0;
+            ULONGLONG deadline = 0;
 
-            for (;;)
+            if (waitForCompletion)
             {
-                const HRESULT result = running->Refresh();
-                if (result == SCHED_E_TASK_NOT_RUNNING)
-                    break;
-                Check(result);
-                Check(running->get_State(&state));
-                if (state != TASK_STATE_RUNNING && state != TASK_STATE_QUEUED)
-                    break;
-                Sleep(100);
+                TRY(CoCreateGuid(&request));
+                StringFromGUID2(request, requestText, 39);
+                // StringFromGUID2 returns {GUID}; pass the 36 characters without braces.
+                eventId.assign(requestText + 1, 36);
+                completion = CreateCompletionEvent(std::wstring(c::EventPrefix) + eventId);
             }
+            eventArgument = eventId.c_str();
 
-            const DWORD result = WaitForSingleObject(event.get(), 0);
-            if (result == WAIT_FAILED)
-                Check(HRESULT_FROM_WIN32(GetLastError()));
-            if (result != WAIT_TIMEOUT)
-                throw std::runtime_error("Elevated command was not completed");
-            return true;
+            TRY(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&service)));
+            TRY(service->Connect(_variant_t(), _variant_t(), _variant_t(), _variant_t()));
+            TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
+            TRY(folder->GetTask(_bstr_t(runAsSystem ? c::SystemHelperTaskName : c::AnyFseTaskName), &task));
+
+            arguments.vt = VT_ARRAY | VT_BSTR;
+            arguments.parray = SafeArrayCreateVector(VT_BSTR, 0, 2);
+            if (!arguments.parray) throw std::bad_alloc();
+            TRY(SafeArrayPutElement(arguments.parray, &index, (BSTR)command));
+            index = 1;
+            TRY(SafeArrayPutElement(arguments.parray, &index, (BSTR)eventArgument));
+            if (runAsSystem)
+                TRY(task->Run(arguments, &running));
+            else
+            {
+                TRY(ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) ? S_OK : HRESULT_FROM_WIN32(GetLastError()));
+                TRY(task->RunEx(arguments, TASK_RUN_USE_SESSION_ID, sessionId, nullptr, &running));
+            }
+            if (!running) throw std::runtime_error("Elevated task did not start");
+            if (!waitForCompletion) return S_OK;
+            log.Info("Task %ls: submitted; waiting for handler completion", name.c_str());
+            deadline = GetTickCount64() + timeout;
+            do
+            {
+                const ULONGLONG now = GetTickCount64();
+                const DWORD remaining = now < deadline ? (DWORD)(deadline - now) : 0;
+                HRESULT stateResult = S_OK;
+
+                if (!remaining) throw std::runtime_error("Task completion timed out");
+                waitResult = WaitForSingleObject(completion.get(), remaining < 100 ? remaining : 100);
+                if (waitResult == WAIT_OBJECT_0) break;
+                if (waitResult != WAIT_TIMEOUT) TRY(HRESULT_FROM_WIN32(GetLastError()));
+                stateResult = running->get_State(&state);
+                if (stateResult == SCHED_E_TASK_NOT_RUNNING || (SUCCEEDED(stateResult) && state == TASK_STATE_READY))
+                {
+                    if (WaitForSingleObject(completion.get(), 0) == WAIT_OBJECT_0) break;
+                    TRY(task->get_LastTaskResult(&result));
+                    log.Error("Task %ls: ended without handler completion, result 0x%08lX",
+                        name.c_str(), (unsigned long)result);
+                    return FAILED((HRESULT)result) ? (HRESULT)result : E_FAIL;
+                }
+                TRY(stateResult);
+            } while (true);
+            log.Info("Task %ls: handler completed; waiting for scheduler result", name.c_str());
+            // The handler signals the event before the process exits and the scheduler publishes its result.
+            do
+            {
+                TRY(task->get_State(&state));
+                if (state != TASK_STATE_RUNNING && state != TASK_STATE_QUEUED) break;
+                if (GetTickCount64() >= deadline) throw std::runtime_error("Task completion timed out");
+                Sleep(10);
+            } while (true);
+            TRY(task->get_LastTaskResult(&result));
+            log.Info("Task %ls: result 0x%08lX", name.c_str(), (unsigned long)result);
+            return (HRESULT)result;
         }
         catch (const std::exception &error)
         {
-            log.Error("Elevated call failed: %s", error.what());
-            return false;
+            log.Error("Elevated task call failed: %s", error.what());
+            return E_FAIL;
         }
     }
+
+    bool StartLauncher()
+    {
+        return SUCCEEDED(Call(c::ElevatedStartLauncher));
+    }
+
+    bool LaunchStartupApps()
+    {
+        return SUCCEEDED(Call(c::ElevatedStartupApps));
+    }
+
+    bool StartBackground()
+    {
+        return SUCCEEDED(Call(c::ElevatedBackground));
+    }
+
+    bool EnableGamingHandheld()
+    {
+        return SUCCEEDED(Call(c::ElevatedEnableGamingHandheld));
+    }
+
+    bool RestoreGamingPC()
+    {
+        return SUCCEEDED(Call(c::ElevatedRestoreGamingPC));
+    }
+
+    bool SetDevMode(bool enable)
+    {
+        if (Registry::ReadDWORD(c::AppModelUnlockRegKey, c::AllowDevelopmentRegValue) == (enable ? 1u : 0u))
+            return false;
+
+        return SUCCEEDED(Call(enable ? c::SystemDevModeEnable : c::SystemDevModeDisable, true));
+    }
+
+    bool SetInjectorEnabled(bool enable) { return SUCCEEDED(Call(enable ? c::SystemInjectorEnable : c::SystemInjectorDisable, true)); }
+    HRESULT HasRegistration() { return Call(c::ElevatedHasRegistration); }
+    HRESULT RegisterDialog() { return Call(c::ElevatedRegisterDialog); }
+    HRESULT RegisterSilent() { return Call(c::ElevatedRegisterSilent, false, 10000); }
+    HRESULT CleanupShared() { return Call(c::SystemCleanupShared, true, 10000, false); }
 }

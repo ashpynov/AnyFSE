@@ -23,7 +23,7 @@
 
 #include <filesystem>
 #include <fstream>
-#include <sstream>
+#include <iterator>
 #include "Config.hpp"
 #include "App/Constants.hpp"
 #include "Tools/Unicode.hpp"
@@ -57,6 +57,8 @@ namespace AnyFSE::Configuration
     std::wstring    Config::LogPath = L"";
     bool            Config::CustomSettings;
     LauncherConfig  Config::Launcher;
+    bool            Config::bBaseLoaded = false;
+    bool            Config::bLauncherLoaded = false;
     bool            Config::AggressiveMode = false;
     bool            Config::FseOnStartup = false;
     bool            Config::SplashShowAnimation = true;
@@ -106,29 +108,43 @@ namespace AnyFSE::Configuration
         return fs::exists(GetConfigFileA());
     }
 
-    std::string Config::GetConfigFileA(bool readOnly)
+    std::string Config::GetConfigFileA(bool)
     {
-        return Unicode::to_string((fs::path(Paths::GetConfigPath()) / c::AnyFseConfigFile).wstring());
+        return Unicode::to_string(Paths::ConfigPath() / c::AnyFseConfigFile);
+    }
+
+    json Config::Parse(const std::string& content)
+    {
+        if (!content.empty())
+        {
+            json config = json::parse(content, nullptr, false);
+            if (!config.is_discarded())
+                return config;
+        }
+        return json::object();
     }
 
     json Config::GetConfig()
     {
-        json config = json::parse("{}");
-        if (fs::exists(GetConfigFileA()))
+        std::ifstream file(GetConfigFileA(), std::ios::binary);
+        std::string content;
+        if (file)
         {
             try
             {
-                std::ifstream j(GetConfigFileA());
-                config = json::parse(j);
+                content.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
             }
-            catch(...) {}
+            catch (const std::ios_base::failure&)
+            {
+                content.clear();
+            }
         }
-        return config;
+        return Parse(content);
     }
 
-    bool Config::IsHidListenerEnabled()
+    bool Config::IsBackgroundEnabled()
     {
-        return HotkeysEnable || AllyHidEnable;
+        return HotkeysEnable || AllyHidEnable || AllyHidModeMouse || AllyControlModeHotkeys;
     }
 
     void Config::LoadExitFSEOnHomeExit()
@@ -137,9 +153,23 @@ namespace AnyFSE::Configuration
         ExitFSEOnHomeExit       = config.value(jp("/Extra/ExitFSEOnHomeExit"), false);
     }
 
+    void Config::LoadLauncherInfo()
+    {
+        bLauncherLoaded = false;
+        const json config = GetConfig();
+
+        // Registration only needs persisted data. Runtime presets and callbacks are loaded separately.
+        Launcher                = LauncherConfig{};
+        Launcher.StartCommand   = config.value(jp("/Launcher/Path"),           config.value(jp("/Launcher/StartCommand"), std::wstring()));
+        Launcher.Name           = config.value(jp("/Launcher/Name"),           std::wstring());
+        Launcher.IconFile       = config.value(jp("/Launcher/IconFile"),       std::wstring());
+        if (Launcher.IconFile.empty()) Launcher.IconFile = Launcher.StartCommand;
+    }
+
     void Config::Load()
     {
-        LogPath = Tools::Paths::GetLogsPath();
+        bBaseLoaded = false;
+        LogPath = Tools::Paths::LogsPath();
 
         json config = GetConfig();
 
@@ -190,71 +220,36 @@ namespace AnyFSE::Configuration
         AllyHidModeCCPress      = config.value(jp("/AllyHid/ModeCCPress"),  std::wstring(L""));
         AllyHidModeLibraryPress = config.value(jp("/AllyHid/ModeLibraryPress"), std::wstring(L""));
 
-        std::wstring launcher   = config.value(jp("/Launcher/Path"),         std::wstring());
-
-
-        LoadLauncherSettings(config, launcher, Launcher);
-        CustomSettings = config.value(jp("/Launcher/CustomSettings"), Launcher.IsCustom);
-    }
-
-    bool Config::LoadLauncherSettings(const json& config, const std::wstring &path, LauncherConfig& out, std::optional<LauncherType> type)
-    {
-        const bool sameLauncher = path == config.value(jp("/Launcher/StartCommand"), path);
-        const auto arguments = sameLauncher ? config.value(jp("/Launcher/StartArg"), std::wstring()) : std::wstring();
-        const auto configuredType = GetConfiguredLauncher(path, arguments);
-        const auto launcherType = type.value_or(configuredType);
-        const auto defaultsPath = launcherType == LauncherType::Custom || launcherType == LauncherType::Native
-            ? path : fs::path(path).parent_path().wstring();
-        GetLauncherDefaults(launcherType, defaultsPath, out);
-
-        if (sameLauncher && out.Type == configuredType)
-            out.Name = config.value(jp("/Launcher/Name"), out.Name);
-
-        if ((out.Type == Custom || config.value(jp("/Launcher/CustomSettings"), out.IsCustom))
-            && sameLauncher && out.Type == configuredType)
-        {
-            out.StartCommand    = config.value(jp("/Launcher/StartCommand"),   out.StartCommand);
-            out.StartArg        = config.value(jp("/Launcher/StartArg"),       out.StartArg);
-            //out.ExStyle         = config.value(jp("/Launcher/ExStyle"),        out.ExStyle);
-            //out.NoStyle         = config.value(jp("/Launcher/NoStyle"),        out.NoStyle);
-            out.ProcessName     = config.value(jp("/Launcher/ProcessName"),    out.ProcessName);
-            out.ClassName       = config.value(jp("/Launcher/ClassName"),      out.ClassName);
-            out.WindowTitle     = config.value(jp("/Launcher/WindowTitle"),    out.WindowTitle);
-            //out.ExStyleAlt      = config.value(jp("/Launcher/ExStyleAlt"),     out.ExStyleAlt);
-            //out.NoStyleAlt      = config.value(jp("/Launcher/NoStyleAlt"),     out.NoStyleAlt);
-            out.ProcessNameAlt  = config.value(jp("/Launcher/ProcessNameAlt"), out.ProcessNameAlt);
-            out.ClassNameAlt    = config.value(jp("/Launcher/ClassNameAlt"),   out.ClassNameAlt);
-            out.WindowTitleAlt  = config.value(jp("/Launcher/WindowTitleAlt"), out.WindowTitleAlt);
-            out.IconFile        = config.value(jp("/Launcher/IconFile"),       out.IconFile);
-        }
-        return true;
-    }
-
-    bool Config::LoadLauncherSettings(const std::wstring& path, LauncherConfig& out, std::optional<LauncherType> type)
-    {
-        return LoadLauncherSettings(GetConfig(), path, out, type);
+        bBaseLoaded = true;
     }
 
     void Config::Save()
     {
+        if (!bBaseLoaded || !bLauncherLoaded)
+            return;
+
         json config = GetConfig();
 
-        config["Launcher"]["Path"]              = Launcher.StartCommand;
-        config["Launcher"]["Name"]              = Launcher.Name;
-        config["Launcher"]["CustomSettings"]    = CustomSettings;
-        config["Launcher"]["StartCommand"]      = Launcher.StartCommand;
-        config["Launcher"]["StartArg"]          = Launcher.StartArg;
-        //config["Launcher"]["ExStyle"]         = Launcher.ExStyle;
-        //config["Launcher"]["NoStyle"]         = Launcher.NoStyle;
-        config["Launcher"]["ProcessName"]       = Launcher.ProcessName;
-        config["Launcher"]["ClassName"]         = Launcher.ClassName;
-        config["Launcher"]["WindowTitle"]       = Launcher.WindowTitle;
-        //config["Launcher"]["ExStyleAlt"]        = Launcher.ExStyleAlt;
-        //config["Launcher"]["NoStyleAlt"]        = Launcher.NoStyleAlt;
-        config["Launcher"]["ProcessNameAlt"]    = Launcher.ProcessNameAlt;
-        config["Launcher"]["ClassNameAlt"]      = Launcher.ClassNameAlt;
-        config["Launcher"]["WindowTitleAlt"]    = Launcher.WindowTitleAlt;
-        config["Launcher"]["IconFile"]          = Launcher.IconFile;
+        // Native launchers are selected in the registry; keep the saved AnyFSE launcher settings.
+        if (Launcher.Type != LauncherType::Native)
+        {
+            config["Launcher"]["Path"]              = Launcher.StartCommand;
+            config["Launcher"]["Name"]              = Launcher.Name;
+            config["Launcher"]["CustomSettings"]    = CustomSettings;
+            config["Launcher"]["StartCommand"]      = Launcher.StartCommand;
+            config["Launcher"]["StartArg"]          = Launcher.StartArg;
+            //config["Launcher"]["ExStyle"]         = Launcher.ExStyle;
+            //config["Launcher"]["NoStyle"]         = Launcher.NoStyle;
+            config["Launcher"]["ProcessName"]       = Launcher.ProcessName;
+            config["Launcher"]["ClassName"]         = Launcher.ClassName;
+            config["Launcher"]["WindowTitle"]       = Launcher.WindowTitle;
+            //config["Launcher"]["ExStyleAlt"]        = Launcher.ExStyleAlt;
+            //config["Launcher"]["NoStyleAlt"]        = Launcher.NoStyleAlt;
+            config["Launcher"]["ProcessNameAlt"]    = Launcher.ProcessNameAlt;
+            config["Launcher"]["ClassNameAlt"]      = Launcher.ClassNameAlt;
+            config["Launcher"]["WindowTitleAlt"]    = Launcher.WindowTitleAlt;
+            config["Launcher"]["IconFile"]          = Launcher.IconFile;
+        }
 
         config["Splash"]["ShowAnimation"]       = SplashShowAnimation;
         config["Splash"]["ShowLogo"]            = SplashShowLogo;
@@ -368,7 +363,7 @@ namespace AnyFSE::Configuration
         {
             namespace fs = std::filesystem;
             fs::path p(filePath);
-            name = p.filename().replace_extension(L"").wstring();
+            name = p.filename().replace_extension(L"");
         }
         return name;
     }

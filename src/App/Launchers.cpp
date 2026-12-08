@@ -23,7 +23,8 @@
 
 #include <string>
 #include <filesystem>
-#include <processenv.h>
+#include <windows.h>
+#include "Tools/Paths.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
 #include "Launchers.hpp"
@@ -123,11 +124,7 @@ namespace AnyFSE::App::Launchers
             {
                 log.Debug("Playnite is not portable, config is in %%APPDATA%%");
 
-                wchar_t buffer[MAX_PATH] = {0};
-                if (ExpandEnvironmentStringsW(L"%APPDATA%\\Playnite", buffer, MAX_PATH))
-                {
-                    configPath = fs::path(buffer);
-                }
+                configPath = Paths::AppDataPath() / L"Playnite";
             }
 
             fs::path flagFile = configPath.append(L"safestart.flag");
@@ -167,7 +164,7 @@ namespace AnyFSE::App::Launchers
     {
         if (elevated)
         {
-            Elevated::Call(Constants::ElevatedStartLauncher);
+            Elevated::StartLauncher();
             return;
         }
 
@@ -175,9 +172,10 @@ namespace AnyFSE::App::Launchers
             Config::Launcher.StartCommand.c_str(),
             Config::Launcher.StartArg.c_str()
         );
-        if (0 == Process::StartProcess(Config::Launcher.StartCommand, Config::Launcher.StartArg))
+        const DWORD error = Process::StartProcess(Config::Launcher.StartCommand, Config::Launcher.StartArg);
+        if (error != ERROR_SUCCESS)
         {
-            log.Error(log.APIError(), "Can't start launcher:" );
+            log.Error(log.APIError(error), "Can't start launcher:" );
         }
     }
 
@@ -357,7 +355,7 @@ namespace AnyFSE::App::Launchers
     {
         if (Process::FindFirstByName(Config::Launcher.ProcessNameAlt) != 0)
         {
-            std::wstring path = std::filesystem::path(Config::Launcher.StartCommand).parent_path().wstring();
+            std::wstring path = std::filesystem::path(Config::Launcher.StartCommand).parent_path();
             Config::GetLauncherDefaults(
                 Config::Launcher.Type == LauncherType::PlayniteFullscreen
                     ? LauncherType::PlayniteDesktop
@@ -371,7 +369,7 @@ namespace AnyFSE::App::Launchers
 
     bool SteamSwapLauncher()
     {
-        std::wstring path = std::filesystem::path(Config::Launcher.StartCommand).parent_path().wstring();
+        std::wstring path = std::filesystem::path(Config::Launcher.StartCommand).parent_path();
 
         LauncherConfig steamBpm;
         Config::GetLauncherDefaults(LauncherType::SteamBigPicture, path, steamBpm);

@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <cstddef>
 #define byte ::byte
 #include <gdiplus.h>
 #include <string>
@@ -34,7 +35,7 @@ namespace Gdiplus
     inline void TRY(Status status)
     {
         if (status != Ok)
-            throw std::runtime_error("GDI+ operation failed: " + std::to_string(static_cast<int>(status)));
+            throw std::runtime_error("GDI+ operation failed: " + std::to_string((int)status));
     }
 
     class GdiPlusScope

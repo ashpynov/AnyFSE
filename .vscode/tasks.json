@@ -8,6 +8,8 @@
                     "/C",
                     // Locate Visual Studio 2022 on both local machines and GitHub-hosted runners.
                     "\"${workspaceFolder}\\scripts\\Enter-VsDevEnvironment.cmd\"",
+                    "-arch=x64",
+                    "-host_arch=x64",
                     "&&"
                 ]
             }
@@ -16,13 +18,28 @@
     "tasks": [
         {
             "type": "shell",
+            "label": "Build tests",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Test.ps1", "-Mode", "Build", "-Architecture", "x64"],
+            "problemMatcher": ["$msCompile"]
+        },
+        {
+            "type": "shell",
+            "label": "Run tests",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Test.ps1", "-Mode", "Run"],
+            "dependsOn": ["Build tests"],
+            "problemMatcher": ["$msCompile"]
+        },
+        {
+            "type": "shell",
             "label": "Build AnyFSE Release",
             "command": "msbuild.exe",
             "args": [
                 "AnyFSE.sln",
                 "-property:Configuration=Release",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
+                "-target:AnyFSE;AnyFSE_UI;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
             ],
             "problemMatcher": [
                 "$msCompile"
@@ -50,7 +67,7 @@
                 "AnyFSE.sln",
                 "-property:Configuration=Debug",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
+                "-target:AnyFSE;AnyFSE_UI;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
             ],
             "problemMatcher": [
                 "$msCompile"
@@ -64,7 +81,8 @@
                 "AnyFSE.Installer.vcxproj",
                 "-property:Offline=Offline",
                 "-property:Configuration=Release",
-                "-property:Platform=x64"
+                "-property:Platform=x64",
+                "-property:SELF_SIGN=false"
             ],
             "problemMatcher": [
                 "$msCompile"
@@ -84,7 +102,7 @@
                 "-ExecutionPolicy",
                 "Bypass",
                 "-File",
-                "${workspaceFolder}\\scripts\\Test-VirusTotal.ps1"
+                "${workspaceFolder}\\scripts\\Check-VirusTotal.ps1"
             ],
             "problemMatcher": [],
             "group": {

@@ -24,8 +24,6 @@
 #pragma once
 
 #include <mutex>
-#include <iostream>
-#include <sstream>
 #include <fstream>
 #include "Logger.hpp"
 
@@ -52,6 +50,7 @@ namespace AnyFSE::Logging
         static void WriteMessage(LogLevels level, const std::string &loggerName, const char* format, va_list args);
 
     public:
+        static const std::wstring &Path();
         static void DeleteLog();
         static void Initialize(const std::string &appName, LogLevels level = LogLevels::Trace, const std::wstring &filePath = L"");
         static Logger GetLogger(const std::string &loggerName = "");

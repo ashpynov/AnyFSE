@@ -25,10 +25,76 @@
 #include <windows.h>
 #include <vector>
 #include <string>
+#include <system_error>
 #include "Registry.hpp"
 
 namespace AnyFSE::Tools::Registry
 {
+    bool KeyExists(const std::wstring &subKey)
+    {
+        std::wstring actualPath;
+        const HKEY root = GetRootKey(subKey, actualPath);
+        HKEY key = nullptr;
+        const LSTATUS error = RegOpenKeyEx(root, actualPath.c_str(), 0, KEY_QUERY_VALUE, &key);
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return false;
+        if (error != ERROR_SUCCESS) throw std::system_error(error, std::system_category(), "Cannot open registry key");
+        RegCloseKey(key);
+        return true;
+    }
+
+    bool HasValues(const std::wstring &subKey)
+    {
+        std::wstring actualPath;
+        const HKEY root = GetRootKey(subKey, actualPath);
+        HKEY key = nullptr;
+        LSTATUS error = RegOpenKeyEx(root, actualPath.c_str(), 0, KEY_QUERY_VALUE, &key);
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return false;
+        if (error != ERROR_SUCCESS) throw std::system_error(error, std::system_category(), "Cannot open registry key");
+        DWORD count = 0;
+        error = RegQueryInfoKey(key, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &count, nullptr, nullptr, nullptr, nullptr);
+        RegCloseKey(key);
+        if (error != ERROR_SUCCESS) throw std::system_error(error, std::system_category(), "Cannot count registry values");
+        return count != 0;
+    }
+
+    std::vector<std::wstring> ValueNames(const std::wstring &subKey)
+    {
+        std::wstring actualPath;
+        const HKEY root = GetRootKey(subKey, actualPath);
+        HKEY key = nullptr;
+        std::vector<std::wstring> names;
+        if (RegOpenKeyEx(root, actualPath.c_str(), 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) return names;
+        for (DWORD index = 0;; ++index)
+        {
+            wchar_t name[16384]{};
+            DWORD length = (DWORD)std::size(name);
+            if (RegEnumValue(key, index, name, &length, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+            names.emplace_back(name, length);
+        }
+        RegCloseKey(key);
+        return names;
+    }
+
+    std::vector<std::wstring> SubKeys(const std::wstring &subKey)
+    {
+        std::vector<std::wstring> result;
+        std::wstring actualPath;
+        HKEY root = GetRootKey(subKey, actualPath);
+        HKEY key = nullptr;
+        if (RegOpenKeyEx(root, actualPath.c_str(), 0, KEY_ENUMERATE_SUB_KEYS, &key) != ERROR_SUCCESS) return result;
+        for (DWORD index = 0;; ++index)
+        {
+            wchar_t name[256]{};
+            DWORD length = (DWORD)std::size(name);
+            const LSTATUS error = RegEnumKeyEx(key, index, name, &length, nullptr, nullptr, nullptr, nullptr);
+            if (error == ERROR_NO_MORE_ITEMS) break;
+            if (error == ERROR_SUCCESS) result.emplace_back(name, length);
+            else break;
+        }
+        RegCloseKey(key);
+        return result;
+    }
+
     HKEY GetRootKey(const std::wstring &subKey, std::wstring &actualPath)
     {
         // Extract root key from subKey (e.g., "HKEY_CURRENT_USER\\Software\\MyApp" -> HKEY_CURRENT_USER)

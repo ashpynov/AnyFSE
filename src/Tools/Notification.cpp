@@ -2,7 +2,6 @@
 #include "Tools/Unicode.hpp"
 #include "resource.h"
 #include <shellapi.h>
-#include "Notification.hpp"
 #include "App/Constants.hpp"
 
 #ifndef VER_VERSION_STR

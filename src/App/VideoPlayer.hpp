@@ -30,7 +30,7 @@
 #include <mfidl.h>
 #include "Tools/Event.hpp"
 
-namespace AnyFSE::App::Window
+namespace AnyFSE::App
 {
     class CriticalSectionLock {
     private:

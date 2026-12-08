@@ -23,9 +23,7 @@
 
 
 #pragma once
-#include <string>
 #include <Windows.h>
-#include "GdiPlus.hpp"
 
 namespace AnyFSE::Tools::Window
 {

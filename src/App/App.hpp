@@ -27,12 +27,12 @@
 
 namespace AnyFSE::App
 {
-    namespace Window { class MainWindow; }
+    class SplashWindow;
     namespace StateLoop { class AppControlStateLoop; }
 
-    typedef INT_PTR (*MainFunc)(HINSTANCE, HINSTANCE, LPSTR, int);
+    typedef int (WINAPI *MainFunc)(HINSTANCE, HINSTANCE, LPWSTR, int);
 
-    int CallLibrary(const WCHAR *library, HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow);
+    int CallLibrary(const WCHAR *library, HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLine, int nCmdShow);
 
     int ShowSettings();
     void InitCustomControls();

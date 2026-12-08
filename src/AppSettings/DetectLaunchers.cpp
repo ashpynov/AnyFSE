@@ -30,7 +30,6 @@
 #include "Tools/Packages.hpp"
 #include "Tools/HomeApp.hpp"
 #include "Tools/List.hpp"
-#include "Configuration/Config.hpp"
 #include "Tools/Paths.hpp"
 #include "App/Constants.hpp"
 
@@ -260,7 +259,7 @@ namespace AnyFSE::Configuration
         }
         else
         {
-            name = fs::path(uninstallCommand).wstring();
+            name = uninstallCommand;
         }
         std::replace(name.begin(), name.end(), L'/', L'\\');
         return name;
@@ -304,7 +303,7 @@ namespace AnyFSE::Configuration
                 {
                     RegCloseKey(hSubKey);
                     RegCloseKey(hKey);
-                    return fs::path(GetPathFromCommand(subkeyName)).parent_path().wstring();
+                    return fs::path(GetPathFromCommand(subkeyName)).parent_path();
                 }
             }
             RegCloseKey(hSubKey);
@@ -328,7 +327,7 @@ namespace AnyFSE::Configuration
             std::wstring exe = GetPathFromCommand(path);
             if (fs::exists(exe))
             {
-                return fs::path(exe).parent_path().wstring();
+                return fs::path(exe).parent_path();
             }
         }
         return L"";
@@ -411,7 +410,7 @@ namespace AnyFSE::Configuration
                             }
                             RegCloseKey(hSubKey);
                             RegCloseKey(hKey);
-                            return fs::path(binary).parent_path().wstring();
+                            return fs::path(binary).parent_path();
                         }
                     }
                     RegCloseKey(hSubKey);

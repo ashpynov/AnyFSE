@@ -15,7 +15,6 @@
 #include <gdiplusenums.h>
 #include <string>
 #include <Tools/Event.hpp>
-#include "SettingsDialog.hpp"
 #include "SettingsLayout.hpp"
 #include "Tools/Notification.hpp"
 #include "Tools/Localization.hpp"

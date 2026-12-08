@@ -24,6 +24,7 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <tlhelp32.h>
 #include <psapi.h>
 #include <string>
@@ -32,23 +33,67 @@
 #include <set>
 #include <sstream>
 #include <filesystem>
+#include <memory>
+#include <cwchar>
 
 #include "Logging/LogManager.hpp"
 #include "Tools/Unicode.hpp"
+#include "Tools/Com.hpp"
 #include "Process.hpp"
 
 #pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "version.lib")
 
 namespace AnyFSE::Tools::Process
 {
     static Logger log = LogManager::GetLogger("Process");
 
+    namespace
+    {
+        constexpr wchar_t VersionTranslationQuery[] = L"\\VarFileInfo\\Translation";
+        constexpr wchar_t FileVersionQuery[] = L"\\StringFileInfo\\%04x%04x\\FileVersion";
+        constexpr wchar_t FixedVersionQuery[] = L"\\";
+    }
+
+    std::wstring GetFileVersion(const std::wstring &path)
+    {
+        const DWORD length = GetFileVersionInfoSize(path.c_str(), nullptr);
+        if (!length) return {};
+        std::vector<BYTE> data(length);
+        if (!GetFileVersionInfo(path.c_str(), 0, length, data.data())) return {};
+
+        struct Translation { WORD language; WORD codePage; };
+        Translation *translations = nullptr;
+        UINT size = 0;
+        if (VerQueryValue(data.data(), VersionTranslationQuery, (void **)&translations, &size) && translations)
+        {
+            for (UINT index = 0; index < size / sizeof(Translation); ++index)
+            {
+                wchar_t query[64]{};
+                wchar_t *version = nullptr;
+                UINT characters = 0;
+                swprintf_s(query, FileVersionQuery, translations[index].language, translations[index].codePage);
+                if (VerQueryValue(data.data(), query, (void **)&version, &characters) && version && characters > 1)
+                    return std::wstring(version, characters - 1);
+            }
+        }
+
+        VS_FIXEDFILEINFO *version = nullptr;
+        if (!VerQueryValue(data.data(), FixedVersionQuery, (void **)&version, &size)
+            || !version || size < sizeof(VS_FIXEDFILEINFO) || version->dwSignature != VS_FFI_SIGNATURE) return {};
+        return std::to_wstring(HIWORD(version->dwFileVersionMS)) + L"." + std::to_wstring(LOWORD(version->dwFileVersionMS))
+            + L"." + std::to_wstring(HIWORD(version->dwFileVersionLS));
+    }
+
     DWORD FindFirstByExe(const std::wstring &processPath)
     {
         std::filesystem::path path(processPath);
 
-        return _wcsicmp(L".exe", path.extension().wstring().c_str())
-            ? 0 : FindFirstByName(path.filename().wstring());
+        return _wcsicmp(L".exe", path.extension().c_str())
+            ? 0 : FindFirstByName(path.filename());
     }
 
     HWND FindAppWindow(HANDLE hProcess)
@@ -116,12 +161,14 @@ namespace AnyFSE::Tools::Process
             return 0;
         }
 
-        PROCESSENTRY32W pe32;
-        pe32.dwSize = sizeof(PROCESSENTRY32W);
+        PROCESSENTRY32 pe32{};
+        pe32.dwSize = sizeof(pe32);
 
-        if (!Process32FirstW(hSnapshot, &pe32))
+        if (!Process32First(hSnapshot, &pe32))
         {
+            const DWORD error = GetLastError();
             CloseHandle(hSnapshot);
+            SetLastError(error == ERROR_NO_MORE_FILES ? ERROR_SUCCESS : error);
             return 0;
         }
 
@@ -151,9 +198,13 @@ namespace AnyFSE::Tools::Process
             {
                 result.insert(pe32.th32ProcessID);
             }
-        } while (Process32NextW(hSnapshot, &pe32));
+        } while (Process32Next(hSnapshot, &pe32));
 
+        const DWORD error = GetLastError();
         CloseHandle(hSnapshot);
+        if (error != ERROR_NO_MORE_FILES)
+            result.clear();
+        SetLastError(error == ERROR_NO_MORE_FILES ? ERROR_SUCCESS : error);
         return result.size();
     }
 
@@ -163,11 +214,40 @@ namespace AnyFSE::Tools::Process
         return (INT_PTR)hInstance > 32 ? 1 : 0;
     }
 
-    DWORD StartProcess(const std::wstring &command, const std::wstring &arguments)
+    struct ItemIdListDeleter
+    {
+        typedef PIDLIST_ABSOLUTE pointer;
+        void operator()(pointer item) const { CoTaskMemFree(item); }
+    };
+
+    bool ShowInFolder(const std::wstring &path)
+    {
+        try
+        {
+            Com::Scope com;
+            PIDLIST_ABSOLUTE rawItem = nullptr;
+            std::unique_ptr<ITEMIDLIST, ItemIdListDeleter> item;
+            HRESULT result = S_OK;
+
+            result = SHParseDisplayName(path.c_str(), nullptr, &rawItem, 0, nullptr);
+            item.reset(rawItem);
+            TRY(result);
+            TRY(SHOpenFolderAndSelectItems(item.get(), 0, nullptr, 0));
+            return true;
+        }
+        catch (const std::exception &error)
+        {
+            log.Error(error, "Cannot show file in folder");
+            return false;
+        }
+    }
+
+    DWORD StartProcess(const std::wstring &command, const std::wstring &arguments, bool wait)
     {
         if (command.find(L"://") != std::wstring::npos)
         {
-            return StartProtocol(command);
+            if (wait) return ERROR_NOT_SUPPORTED;
+            return StartProtocol(command) ? ERROR_SUCCESS : GetLastError();
         }
 
         STARTUPINFOW si = {0};
@@ -184,7 +264,7 @@ namespace AnyFSE::Tools::Process
         std::vector<wchar_t> cmdLine(MAX_PATH);
         wcscpy_s(cmdLine.data(), MAX_PATH, fullCommand.c_str());
 
-        if (!CreateProcessW(
+        if (!CreateProcess(
             NULL,           // No module name (use command line)
             cmdLine.data(), // Command line
             NULL,           // Process handle not inheritable
@@ -196,17 +276,25 @@ namespace AnyFSE::Tools::Process
             &si,            // Pointer to STARTUPINFO structure
             &pi))           // Pointer to PROCESS_INFORMATION structure
         {
-            log.Error(log.APIError(), "Can't CreateProcess: %ls", cmdLine.data());
-            return 0;
+            const DWORD error = GetLastError();
+            log.Error(log.APIError(error), "Can't CreateProcess: %ls", cmdLine.data());
+            return error;
         }
 
-        DWORD processId = GetProcessId(pi.hProcess);
+        DWORD result = ERROR_SUCCESS;
+        if (wait)
+        {
+            if (WaitForSingleObject(pi.hProcess, INFINITE) != WAIT_OBJECT_0)
+                result = GetLastError();
+            else if (!GetExitCodeProcess(pi.hProcess, &result))
+                result = GetLastError();
+        }
 
         // Close process and thread handles
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
 
-        return processId;
+        return result;
     }
 
     // Callback function for EnumWindows
@@ -312,7 +400,7 @@ namespace AnyFSE::Tools::Process
             : NULL;
     }
 
-    BOOL EnumWindowsAlt(HWND start, BOOL (*callback)(HWND, LPARAM), LPARAM lParam)
+    BOOL EnumWindowsAlt(HWND start, WNDENUMPROC callback, LPARAM lParam)
     {
         if (!callback)
             return FALSE;
@@ -414,7 +502,7 @@ namespace AnyFSE::Tools::Process
                 QueryFullProcessImageName(hProcess, NULL, processPath, &size);
                 CloseHandle(hProcess);
                 std::filesystem::path path(processPath);
-                return path.filename().wstring();
+                return path.filename();
             }
         }
         return std::wstring();
@@ -424,21 +512,45 @@ namespace AnyFSE::Tools::Process
     {
         std::set<DWORD> ids;
         FindAllByName(processName, ids);
+        if (GetLastError() != ERROR_SUCCESS)
+            return false;
         log.Info("KillAllByName: name=%ls, found=%zu", processName.c_str(), ids.size());
-        for (auto id : ids)
+        DWORD firstError = ERROR_SUCCESS;
+        for (const DWORD id : ids)
         {
-            HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, id);
-            Kill(id);
-            if (process)
+            DWORD error = ERROR_SUCCESS;
+            HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id);
+            if (!process)
             {
-                WaitForSingleObject(process, 2000);
+                error = GetLastError();
+                if (error == ERROR_INVALID_PARAMETER) continue; // Already exited.
+            }
+            else
+            {
+                const BOOL terminated = TerminateProcess(process, 0);
+                const DWORD terminateError = terminated ? ERROR_SUCCESS : GetLastError();
+                if (!terminated && WaitForSingleObject(process, 0) != WAIT_OBJECT_0)
+                    error = terminateError;
+                else
+                {
+                    const DWORD wait = WaitForSingleObject(process, 2000);
+                    if (wait != WAIT_OBJECT_0)
+                        error = wait == WAIT_TIMEOUT ? ERROR_TIMEOUT : GetLastError();
+                }
                 CloseHandle(process);
+            }
+            if (error)
+            {
+                if (!firstError) firstError = error;
+                log.Error(log.APIError(error), "Cannot stop process PID=%lu", id);
             }
         }
         FindAllByName(processName, ids);
-        for (auto id : ids)
+        if (GetLastError() != ERROR_SUCCESS)
+            return false;
+        for (const DWORD id : ids)
             log.Error("KillAllByName: remaining process PID=%lu", id);
-        SetLastError(ids.empty() ? ERROR_SUCCESS : ERROR_BUSY);
+        SetLastError(ids.empty() ? ERROR_SUCCESS : firstError ? firstError : ERROR_BUSY);
         return ids.empty();
     }
 

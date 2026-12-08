@@ -1,6 +1,7 @@
 #include <filesystem>
 #include "StartupEditDlg.hpp"
 #include "Tools/Localization.hpp"
+#include "Tools/Admin.hpp"
 
 namespace AnyFSE::App::AppSettings::Settings
 {
@@ -94,7 +95,8 @@ namespace AnyFSE::App::AppSettings::Settings
         top += m_theme.DpiScale(Layout_EditHeight + Layout_ButtonPadding);
         m_asAdminCheckBox.Create(m_hDialog, rc.left, top, width, m_theme.DpiScale(Layout_CheckBoxHeight))
             .SetText(Translate(L"settingsStartupAsAdministrator"))
-            .SetCheck(m_refAsAdmin);
+            .SetCheck(m_refAsAdmin)
+            .Show(Admin::IsAdminGroupUser());
 
         m_okButton.Create(m_hDialog, Translate(L"okBtn"), delegate(OnOk),
             rc.right - m_theme.DpiScale(Layout_ButtonWidth *2 + Layout_ButtonPadding),

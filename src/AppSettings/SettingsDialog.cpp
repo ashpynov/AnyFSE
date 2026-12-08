@@ -24,12 +24,10 @@
 #include "SettingsDialog.hpp"
 #include "Resource.h"
 #include <windows.h>
-#include <Windows.h>
 #include <algorithm>
 #include <chrono>
 #include <utility>
 #include "Logging/LogManager.hpp"
-#include "SettingsDialog.hpp"
 #include "Configuration/Config.hpp"
 #include "FluentDesign/Theme.hpp"
 #include "FluentDesign/Popup.hpp"
@@ -37,9 +35,6 @@
 #include "Tools/List.hpp"
 #include "Tools/Unicode.hpp"
 #include "App/Constants.hpp"
-#include "Tools/Autorun.hpp"
-#include "Tools/Elevated.hpp"
-#include "Tools/HomeApp.hpp"
 #include "Tools/DoubleBufferedPaint.hpp"
 #include "Tools/Window.hpp"
 #include "Tools/Process.hpp"
@@ -707,7 +702,7 @@ namespace AnyFSE::App::AppSettings::Settings
 
     HWND SettingsDialog::GetMainWindow()
     {
-        return FindWindow(App::Constants::MainWindowClass, NULL);
+        return FindWindow(App::Constants::SplashWindowClass, NULL);
     }
 
     void SettingsDialog::AddCaptionButtons()
@@ -865,29 +860,16 @@ namespace AnyFSE::App::AppSettings::Settings
 
     void SettingsDialog::SaveSettings()
     {
-        const std::wstring launcherName = Config::Launcher.Name;
-        const std::wstring launcherPath = Config::Launcher.StartCommand;
-
         for (Page::SettingsPage* page : m_pages)
         {
             page->SaveControls();
         }
 
         Config::Save();
+        Ally::EnableACSEInjector(Config::AllyHidEnable);
 
-        if (launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand)
-        {
-#ifdef DEBUG
-            HomeApp::Register(Config::Launcher);
-#else
-            // The task loads the configuration just saved, under the same user's elevated token.
-            if (!Elevated::Call(Constants::ElevatedRegisterHomeApp))
-                log.Error("Cannot register the launcher HomeApp package");
-#endif
-        }
-        Autorun::UpdateHidListenerRegistration();
-        if (!Ally::UpdateHidListener())
-            Ally::EnsureListener();
+        if (!Ally::UpdateBackground())
+            Ally::EnsureBackground();
     }
 
     void SettingsDialog::OpenSettingsPage()
@@ -944,5 +926,36 @@ namespace AnyFSE::App::AppSettings::Settings
         SaveSettings();
         AnyFSE::App::JumpList::RegisterJumpList();
         EndDialog(m_hDialog, IDRETRY);
+    }
+
+    int ShowSettings(HINSTANCE hInstance)
+    {
+        HWND hDialogWnd = FindWindow(SettingsDialog::DialogClassName, NULL);
+        if (hDialogWnd)
+        {
+            ShowWindow(hDialogWnd, SW_SHOWNORMAL);
+            Process::BringWindowToForeground(hDialogWnd);
+            return 0;
+        }
+
+        Config::Load();
+        Config::LoadLauncherSettings();
+        Config::GetStartupConfigured();
+        AnyFSE::Tools::Localization::Initialize(Config::Locale);
+
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+        AnyFSE::Logging::LogManager::Initialize("AnyFSE.UI", Config::LogLevel, Config::LogPath);
+
+        bool registerHomeApp = false;
+        int result = 0;
+        do
+        {
+            SettingsDialog dialog;
+            result = (int)dialog.Show(hInstance, registerHomeApp);
+            registerHomeApp = dialog.LauncherRegistrationPending();
+        } while (result == IDRETRY);
+
+        return result;
     }
 }

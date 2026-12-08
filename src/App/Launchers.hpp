@@ -23,6 +23,9 @@
 
 #pragma once
 
+#include <windows.h>
+#include "Configuration/Config.hpp"
+
 namespace AnyFSE::App::Launchers
 {
     void PlayniteOnBoot();
@@ -38,14 +41,14 @@ namespace AnyFSE::App::Launchers
 
     void FocusLauncher();
     HWND GetLauncherWindow(bool includeMinimized, bool includeTray = false);
-    HWND GetLauncherWindow(const LauncherConfig &launcher, bool includeMinimized, bool includeTray = false);
+    HWND GetLauncherWindow(const Configuration::LauncherConfig &launcher, bool includeMinimized, bool includeTray = false);
     bool HasLauncherProcess();
     HANDLE GetLauncherProcess();
     // Only enabled applications with the requested AsAdmin value are selected.
     void LaunchStartupApps(bool asAdmin);
     bool HasStartupApps(bool asAdmin);
 
-    bool IsPlaynite(LauncherType type);
+    bool IsPlaynite(Configuration::LauncherType type);
     bool PlayniteSwapLauncher();
     bool SteamSwapLauncher();
 }

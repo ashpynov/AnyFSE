@@ -10,10 +10,14 @@ namespace Ally::Handlers
     {
         std::wstring code;
         std::wstring name;
+#ifndef ANYFSE_SETTINGS
         std::function<void()> handler;
+#endif
     };
 
     extern std::vector<HandlersDefinition> KnownHandlers;
+
+#ifndef ANYFSE_SETTINGS
     std::function<void()> GetByName(const std::wstring &handleName);
 
     void SendKeyInput(const std::vector<WORD> &inputs, int delay = 50);
@@ -33,4 +37,5 @@ namespace Ally::Handlers
     void OpenLibrary();
     void OpenTaskSwitcher();
     void OpenTaskSwitcherAlt();
+#endif
 }
