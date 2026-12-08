@@ -75,7 +75,7 @@ namespace AnyFSE
     int AppInstaller::Show(HINSTANCE hInstance, bool bAutoUpdate)
     {
         m_hInstance = hInstance;
-        m_isUpdate = bAutoUpdate || Tools::Packages::IsPackageInstalled(App::Constants::PackageFamilyName);
+        DetectInstallMode(bAutoUpdate);
         Tools::Localization::InitializeFromLocales();
 
         size_t size = sizeof(DLGTEMPLATE) + sizeof(WORD) * 3; // menu, class, title

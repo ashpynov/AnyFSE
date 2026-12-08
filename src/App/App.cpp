@@ -37,6 +37,7 @@
 #include "Tools/Elevated.hpp"
 #include "Tools/Notification.hpp"
 #include "Tools/Registry.hpp"
+#include "Tools/Paths.hpp"
 #include "Tools/Localization.hpp"
 #include "Tools/Unicode.hpp"
 
@@ -108,7 +109,8 @@ namespace AnyFSE::App
     int ShowSettings()
     {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        return CallLibrary(Constants::AnyFseSettingsDll, GetModuleHandle(NULL), NULL, NULL, 0);;
+        const std::filesystem::path libraryPath = std::filesystem::path(Paths::GetExePath()) / Constants::AnyFseSettingsDll;
+        return CallLibrary(libraryPath.c_str(), GetModuleHandle(NULL), NULL, NULL, 0);
     }
 
     void InitCustomControls()

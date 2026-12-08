@@ -38,10 +38,11 @@ namespace AnyFSE::Tools::Process
     HWND  GetWindow(const std::wstring &processName, DWORD exStyle, const std::wstring &className, const std::wstring &windowTitle, DWORD style=0, DWORD noStyle=0);
     HWND  GetWindow(const std::set<DWORD>& processIds, DWORD exStyle, const std::wstring &className =L"", const std::wstring &windowTitle=L"", DWORD style=0, DWORD noStyle=0);
     size_t FindAllByName(const std::wstring &processName, std::set<DWORD> & result);
-    BOOL EnumWindowsAlt(HWND start, BOOL (*callback)(HWND, LPARAM), LPARAM lParam);
+    BOOL EnumWindowsAlt(HWND start, WNDENUMPROC callback, LPARAM lParam);
     bool BringWindowToForeground(HWND hWnd, int nShowCmd = SW_SHOWDEFAULT);
     std::wstring GetWindowProcessName(HWND hWnd);
     HRESULT Kill(DWORD processId);
+    // Stops matching processes across all users/sessions and waits for their exit.
     bool KillAllByName(const std::wstring& processName);
 }
 

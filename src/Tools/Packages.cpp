@@ -5,12 +5,17 @@
 #include <cwchar>
 #include <exception>
 #include <memory>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <system_error>
 #include <stdexcept>
 #include <set>
 
 #include "Packages.hpp"
 #include "App/Constants.hpp"
 #include "Tools/Unicode.hpp"
+#include "Tools/Paths.hpp"
 #include "Tools/Registry.hpp"
 #include "Logging/LogManager.hpp"
 
@@ -33,6 +38,81 @@ using namespace Windows::ApplicationModel::AppExtensions;
 
 namespace AnyFSE::Tools::Packages
 {
+    namespace fs = std::filesystem;
+
+    void CreateLink(const fs::path &link, const fs::path &target)
+    {
+        if (!fs::exists(target))
+            throw std::runtime_error("The package link target is missing");
+        std::error_code error;
+        const fs::file_status status = fs::symlink_status(link, error);
+        if (error && error != std::errc::no_such_file_or_directory)
+            throw fs::filesystem_error("Cannot inspect the package symbolic link", link, error);
+        if (fs::is_symlink(status))
+        {
+            if (fs::read_symlink(link) == target)
+                return;
+            fs::remove(link);
+        }
+        else if (fs::exists(status))
+            throw std::runtime_error("The package symbolic path is occupied by a file that is not a symbolic link");
+        const DWORD flags = SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE | (fs::is_directory(target) ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0);
+        if (!CreateSymbolicLink(link.c_str(), target.c_str(), flags))
+            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot create the package symbolic link");
+    }
+
+    static std::string EscapeXml(const std::wstring &value)
+    {
+        std::string escaped;
+        for (const char character : Unicode::to_string(value))
+        {
+            switch (character)
+            {
+            case '&': escaped += "&amp;"; break;
+            case '<': escaped += "&lt;"; break;
+            case '>': escaped += "&gt;"; break;
+            case '"': escaped += "&quot;"; break;
+            case '\'': escaped += "&apos;"; break;
+            case '\r': escaped += "&#13;"; break;
+            case '\n': escaped += "&#10;"; break;
+            case '\t': escaped += "&#9;"; break;
+            default: escaped += character; break;
+            }
+        }
+        return escaped;
+    }
+
+    static void Replace(std::string &text, const std::string &placeholder, const std::string &value)
+    {
+        size_t position = text.find(placeholder);
+        while (position != std::string::npos)
+        {
+            text.replace(position, placeholder.size(), value);
+            position = text.find(placeholder, position + value.size());
+        }
+    }
+
+    void WriteManifest(const fs::path &templatePath, const fs::path &manifestPath,
+        const std::wstring &packageName, const std::wstring &launcherName)
+    {
+        std::ifstream input(templatePath, std::ios::binary);
+        if (!input)
+            throw std::runtime_error("Cannot open the package manifest template");
+        std::string manifest((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+        if (input.bad())
+            throw std::runtime_error("Cannot read the package manifest template");
+        // Substitute the launcher name last, so placeholder-like text in it remains literal.
+        Replace(manifest, "%PACKAGE_NAME%", EscapeXml(packageName));
+        Replace(manifest, "%INSTALL_PATH%", EscapeXml(Paths::GetInstallPath()));
+        Replace(manifest, "%LAUNCHER_NAME%", EscapeXml(launcherName));
+        std::ofstream output;
+        output.exceptions(std::ios::failbit | std::ios::badbit);
+        output.open(manifestPath, std::ios::binary | std::ios::trunc);
+        output.write(manifest.data(), static_cast<std::streamsize>(manifest.size()));
+        output.close();
+    }
+
+
     template<typename Async>
     static auto GetAsyncResults(const Async& operation)
     {
@@ -126,7 +206,7 @@ namespace AnyFSE::Tools::Packages
 
         const size_t pathPos = path.find(L'/');
         const std::wstring packageName = pathPos == std::wstring::npos ? path : path.substr(0, pathPos);
-        const std::wstring familyName = packageName.empty() ? App::Constants::PackageFamilyName : GetPackageFamilyName(packageName);
+        const std::wstring familyName = packageName.empty() ? Paths::GetPackageFamilyName() : GetPackageFamilyName(packageName);
         std::wstring resourcePath = pathPos == std::wstring::npos ? L"" : path.substr(pathPos);
 
         auto packages = pm.FindPackagesForUser(L"", familyName);
@@ -205,12 +285,13 @@ namespace AnyFSE::Tools::Packages
 
     }
 
-    bool IsPackageInstalled(const std::wstring &packageFamilyName)
+    bool IsPackageInstalled(const std::wstring &packageFamilyName, bool allUsers)
     {
         init_apartment(); // Initialize WinRT apartment for using WinRT APIs
         PackageManager packageManager;
 
-        auto packages = packageManager.FindPackagesForUser(L"", packageFamilyName);
+        const auto packages = allUsers ? packageManager.FindPackages(packageFamilyName)
+            : packageManager.FindPackagesForUser(L"", packageFamilyName);
         return packages.begin() != packages.end();
     }
 
@@ -281,6 +362,28 @@ namespace AnyFSE::Tools::Packages
         }
     }
 
+    static void RemoveForAllUsers(const PackageManager &packageManager, const std::set<std::wstring> &packageFullNames)
+    {
+        for (const std::wstring &fullName : packageFullNames)
+        {
+            const DeploymentResult result = packageManager.RemovePackageAsync(fullName, RemovalOptions::RemoveForAllUsers).get();
+            check_hresult(result.ExtendedErrorCode());
+        }
+    }
+
+    void RemovePackageForAllUsers(const std::wstring &packageFamilyName)
+    {
+        if (packageFamilyName.empty())
+            throw std::invalid_argument("A package family name is required for removal");
+        init_apartment();
+        PackageManager packageManager;
+        std::set<std::wstring> packageFullNames;
+        for (const Package &package : packageManager.FindPackages(packageFamilyName))
+            packageFullNames.emplace(package.Id().FullName());
+        // Snapshot every version before changing any user's registrations.
+        RemoveForAllUsers(packageManager, packageFullNames);
+    }
+
     void RemovePackagesByNamePrefix(const std::wstring &packageNamePrefix, const std::wstring &publisherId)
     {
         if (packageNamePrefix.empty() || publisherId.empty())
@@ -297,11 +400,7 @@ namespace AnyFSE::Tools::Packages
                 packageFullNames.emplace(id.FullName());
         }
         // Snapshot the matches before changing registrations.
-        for (const std::wstring &fullName : packageFullNames)
-        {
-            const DeploymentResult result = packageManager.RemovePackageAsync(fullName, RemovalOptions::RemoveForAllUsers).get();
-            check_hresult(result.ExtendedErrorCode());
-        }
+        RemoveForAllUsers(packageManager, packageFullNames);
     }
 
     bool RemovePackage(const std::wstring &packageFamilyName, bool preserveData)

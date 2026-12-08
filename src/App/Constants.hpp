@@ -3,10 +3,10 @@
 namespace AnyFSE::App::Constants
 {
     // Package / identity
-    inline constexpr wchar_t PackageFamilyName[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4";
-    inline constexpr char FolderRegistrationVersion[] = "0.90.26";
-    inline constexpr wchar_t AppUserModelId[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4!App";
-    inline constexpr wchar_t HomeAppPackageNamePrefix[] = L"ArtemShpynov.AnyFSE.";
+    inline constexpr wchar_t LegacyPackageFamilyName[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4";
+    inline constexpr wchar_t LegacyAppUserModelId[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4!App";
+    inline constexpr wchar_t PackageNamePrefix[] = L"ArtemShpynov.AnyFSE.";
+    inline constexpr wchar_t HomeAppPackageNamePrefix[] = L"ArtemShpynov.AnyFSE.HomeApp.";
     inline constexpr wchar_t PackagePublisherId[] = L"by4wjhxmygwn4";
     inline constexpr wchar_t PackageApplicationId[] = L"App";
     inline constexpr wchar_t PackageAtomName[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4";
@@ -109,9 +109,12 @@ namespace AnyFSE::App::Constants
 
     // Launcher HomeApp package and generated resources.
     inline constexpr wchar_t HomeAppDirectory[] = L"HomeApp";
+    inline constexpr wchar_t BaseAppDirectory[] = L"AnyFSEApp";
     inline constexpr wchar_t DataRootPath[] = L"%PROGRAMDATA%\\AnyFSE";
     inline constexpr wchar_t InstallRootPath[] = L"%PROGRAMFILES%\\AnyFSE";
     inline constexpr wchar_t PackagesRootPath[] = L"%LOCALAPPDATA%\\Packages";
+    inline constexpr wchar_t UserTempPath[] = L"%TEMP%";
+    inline constexpr wchar_t PlayniteConfigPath[] = L"%APPDATA%\\Playnite";
     inline constexpr wchar_t HomeAppManifestTemplateFile[] = L"AppxManifest.template";
 
     inline constexpr wchar_t AppModelUnlockRegKey[] = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock";

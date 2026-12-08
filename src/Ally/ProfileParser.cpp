@@ -6,6 +6,7 @@
 #include "Ally/ProfileParser.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
+#include "Tools/Paths.hpp"
 #include "Tools/nlohmann/json.hpp"
 #include "Tools/nlohmann/adl_serializer_wstring.hpp"
 
@@ -160,8 +161,6 @@ namespace Ally::ProfileParser
         namespace fs = std::filesystem;
         using jp = nlohmann::json::json_pointer;
 
-        wchar_t root[MAX_PATH] = {0};
-
         const wchar_t* profilePath = nullptr;
         const wchar_t* templateId = nullptr;
         switch (mode)
@@ -182,11 +181,8 @@ namespace Ally::ProfileParser
         fs::path source;
         try
         {
-            const DWORD rootLength = ExpandEnvironmentStrings(c::AllyProfileRootPath, root, MAX_PATH);
-            if (!rootLength || rootLength > MAX_PATH)
-                throw std::runtime_error("Could not expand controller profile root path");
-
-            source = fs::path(root) / profilePath;
+            const fs::path root(Paths::ExpandPath(c::AllyProfileRootPath));
+            source = root / profilePath;
             const bool hasProfile = fs::exists(source);
             if (!hasProfile)
                 source = ProfileFilePath(root, c::AllySystemTemplates, templateId);

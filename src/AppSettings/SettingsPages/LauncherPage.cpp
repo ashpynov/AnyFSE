@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <windows.h>
 #include "Tools/Registry.hpp"
+#include "Tools/Paths.hpp"
 #include "Tools/Elevated.hpp"
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
@@ -255,7 +256,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             log.Debug("Saving AnyFSE as launcher");
             Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, fseOnStartup);
             if (!Config::IsAnyFSEConfigured())
-                Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, c::AppUserModelId);
+                Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::GetAppUserModelId());
         }
 
         std::wstring savedLauncher = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);

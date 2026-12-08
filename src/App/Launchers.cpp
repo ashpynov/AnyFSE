@@ -23,7 +23,8 @@
 
 #include <string>
 #include <filesystem>
-#include <processenv.h>
+#include <windows.h>
+#include "Tools/Paths.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
 #include "Launchers.hpp"
@@ -123,11 +124,7 @@ namespace AnyFSE::App::Launchers
             {
                 log.Debug("Playnite is not portable, config is in %%APPDATA%%");
 
-                wchar_t buffer[MAX_PATH] = {0};
-                if (ExpandEnvironmentStringsW(L"%APPDATA%\\Playnite", buffer, MAX_PATH))
-                {
-                    configPath = fs::path(buffer);
-                }
+                configPath = fs::path(Paths::ExpandPath(Constants::PlayniteConfigPath));
             }
 
             fs::path flagFile = configPath.append(L"safestart.flag");

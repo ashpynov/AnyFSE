@@ -201,7 +201,7 @@ namespace AnyFSE
 
     void AppInstaller::ShowXboxModeCheckPage()
     {
-        if (GamingExperience::IsGamingHandheld())
+        if (m_registerOnly || GamingExperience::IsGamingHandheld())
         {
             OnInstall();
             return;

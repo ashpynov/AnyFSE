@@ -36,8 +36,8 @@
 #include "Tools/Paths.hpp"
 #include "Tools/Autorun.hpp"
 #include "Tools/Packages.hpp"
+#include "Tools/PriIndexer.hpp"
 #include "Tools/Elevated.hpp"
-#include "Updater/Version.hpp"
 #include "AppInstaller/ScheduledTask.hpp"
 
 namespace AnyFSE
@@ -45,85 +45,138 @@ namespace AnyFSE
     namespace fs = std::filesystem;
     static Logger log = LogManager::GetLogger("Installer");
 
+    static void MigrateConfiguration()
+    {
+        const fs::path configPath = fs::path(Paths::GetConfigPath()) / Constants::AnyFseConfigFile;
+        const fs::path legacyConfigPath = fs::path(Paths::GetAppPath()).parent_path() / Constants::LegacyPackageFamilyName
+            / Constants::AppLocalStateDirectory / Constants::AnyFseConfigFile;
+        if (!fs::exists(configPath) && fs::is_regular_file(legacyConfigPath))
+        {
+            fs::create_directories(configPath.parent_path());
+            fs::copy_file(legacyConfigPath, configPath);
+        }
+    }
+
+    static bool RegisterBasePackage(const fs::path &installRoot)
+    {
+        const fs::path packageRoot(Paths::GetBaseAppPath());
+        const fs::path manifestPath = packageRoot / Constants::AppxManifestFile;
+        const std::wstring packageName = Paths::GetPackageName();
+
+        // Unregister before rewriting files; the package root is inside its own LocalState.
+        Packages::RemovePackage(Paths::GetPackageFamilyName(), true);
+        fs::create_directories(packageRoot);
+        Packages::CreateLink(packageRoot / Constants::AnyFseExe, installRoot / Constants::AnyFseExe);
+        Packages::CreateLink(packageRoot / Constants::AssetsDirectory, installRoot / Constants::AssetsDirectory);
+        Packages::WriteManifest(installRoot / Constants::AppxManifestFile, manifestPath, packageName);
+
+        const fs::path indexPath = packageRoot / Constants::ResourceIndexFile;
+        fs::remove(indexPath);
+        Tools::PriIndexer::WriteAssets(indexPath, packageName);
+        return Packages::InstallPackage(manifestPath.wstring(), packageRoot.wstring());
+    }
+
+    void AppInstaller::DetectInstallMode(bool autoUpdate)
+    {
+        const bool hasPackageDirectory = fs::is_directory(Paths::GetBaseAppPath());
+        const bool hasInstallDirectory = fs::is_directory(Paths::GetInstallPath());
+        const bool hasLegacyPackage = !hasPackageDirectory && (Packages::IsPackageInstalled(Constants::LegacyPackageFamilyName)
+            || Packages::IsPackageInstalled(Constants::LegacyPackageFamilyName, true));
+
+        m_registerOnly = !hasPackageDirectory && !hasLegacyPackage && hasInstallDirectory;
+        m_isUpdate = !m_registerOnly && (autoUpdate || hasPackageDirectory || hasLegacyPackage);
+    }
+
     bool AppInstaller::OnInstall()
     {
         // Keep the package data directory unlocked while Windows registers the package.
         // LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::GetLogsPath());
 
-        if (!GamingExperience::ApiIsAvailable)
-        {
-            log.Error("Gaming Experience API is not available");
-            return false;
-        }
-
-        if (!GamingExperience::IsGamingHandheld()
-            && (!GamingExperience::EnableGamingHandheld() || !GamingExperience::IsGamingHandheld()))
-        {
-            log.Error("Cannot enable Gaming Handheld mode");
-            return false;
-        }
-
+        bool acseServiceWasRunning = false;
+        fs::path path;
         m_progressStatus.clear();
-        fs::path path(fs::temp_directory_path().append(App::Constants::TempInstallDirName));
-        if (fs::exists(path))
-        {
-            fs::remove_all(path);
-        }
-
-        log.Info("Starting Installation AnyFSE v%s to %s", APP_VERSION, path.string().c_str());
-
-        bool acseServiceWasRunning = IsInjectorServiceRun();
 
         try
         {
+            // Silent installation follows the same detection rules as the interactive installer.
+            DetectInstallMode(m_isUpdate);
+            if (!GamingExperience::ApiIsAvailable)
+            {
+                log.Error("Gaming Experience API is not available");
+                return false;
+            }
+
+            if (!m_registerOnly && !GamingExperience::IsGamingHandheld()
+                && (!GamingExperience::EnableGamingHandheld() || !GamingExperience::IsGamingHandheld()))
+            {
+                log.Error("Cannot enable Gaming Handheld mode");
+                return false;
+            }
+
             if (m_hDialog)
                 ShowProgressPage();
             Sleep(1);
 
+            if (!m_registerOnly)
+            {
+                path = fs::path(Paths::GetUserTempPath()) / Constants::TempInstallDirName;
+                if (fs::exists(path))
+                    fs::remove_all(path);
+
+                log.Info("Starting Installation AnyFSE v%s to %s", APP_VERSION, path.string().c_str());
+                acseServiceWasRunning = IsInjectorServiceRun();
+
 #ifdef OFFLINE_INSTALLER
-            // Extract resource file
-            SetCurrentProgress(Translate(L"progressUnpackFiles"));
-            CheckSuccess(ExtractEmbeddedZip(path));
+                SetCurrentProgress(Translate(L"progressUnpackFiles"));
+                CheckSuccess(ExtractEmbeddedZip(path));
 #else
-            SetCurrentProgress(Translate(L"progressDownloadFiles"));
-            CheckSuccess(DownloadFiles(path));
+                SetCurrentProgress(Translate(L"progressDownloadFiles"));
+                CheckSuccess(DownloadFiles(path));
 #endif
 
-            SetCurrentProgress(Translate(L"installerStopExistingApp"));
-            CheckSuccess(DisableInjectorService() && Process::KillAllByName(Constants::AnyFseExe));
-            Config::Load();
-
-            std::wstring oldPath = Registry::ReadString(registryPath, L"InstallLocation");
-            if (!oldPath.empty())
-            {
-                SetCurrentProgress(Translate(L"progressRemoveOldVersion"));
-                DeleteOldVersion();
-                CheckSuccess(true);
+                SetCurrentProgress(Translate(L"installerStopExistingApp"));
+                CheckSuccess(DisableInjectorService() && Process::KillAllByName(Constants::AnyFseExe));
             }
 
-            if (IsNeedEnableAsusOptimization())
+            MigrateConfiguration();
+            Config::Load();
+
+            const std::wstring installPath = Paths::GetInstallPath();
+            if (!m_registerOnly)
             {
-                SetCurrentProgress(Translate(L"progressRestoreAsusOptimizationService"));
-                CheckSuccess(EnableAsusOptimization());
+                const std::wstring oldPath = Registry::ReadString(registryPath, L"InstallLocation");
+                if (!oldPath.empty())
+                {
+                    SetCurrentProgress(Translate(L"progressRemoveOldVersion"));
+                    DeleteOldVersion();
+                    CheckSuccess(true);
+                }
+
+                if (IsNeedEnableAsusOptimization())
+                {
+                    SetCurrentProgress(Translate(L"progressRestoreAsusOptimizationService"));
+                    CheckSuccess(EnableAsusOptimization());
+                }
+
+                CopyFiles(path, installPath);
             }
 
             SetCurrentProgress(Translate(L"progressInstallPackage"));
-            const std::string installedVersion = Packages::GetPackageVersion(Constants::PackageFamilyName);
-            if (!installedVersion.empty() && Updater::SemVerGreater(Constants::FolderRegistrationVersion, installedVersion))
-            {
-                Packages::RemovePackage(Constants::PackageFamilyName);
-            }
-
-            const std::wstring installPath = Paths::GetInstallPath();
-            CopyFiles(path, installPath);
-            CheckSuccess(Packages::InstallPackage((fs::path(installPath) / Constants::AppxManifestFile).wstring(), installPath));
-
+            CheckSuccess(RegisterBasePackage(installPath));
+            Packages::RemovePackage(Constants::LegacyPackageFamilyName, true);
             Config::Save();
 
-            RegisterUninstall();
-            ToolsEx::ScheduledTask::RegisterAnyFSETask(Tools::Paths::GetInstallPath());
-            if (Registry::ReadString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue) == Constants::AppUserModelId)
+            if (!m_registerOnly)
             {
+                RegisterUninstall();
+                ToolsEx::ScheduledTask::RegisterAnyFSETask(installPath);
+            }
+
+            const std::wstring homeApp = Registry::ReadString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue);
+            if (homeApp == Constants::LegacyAppUserModelId || homeApp.compare(0,
+                std::size(Constants::PackageNamePrefix) - 1, Constants::PackageNamePrefix) == 0)
+            {
+                Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Paths::GetAppUserModelId());
                 SetCurrentProgress(Translate(L"progressRegisterLauncher"));
                 CheckSuccess(Elevated::Call(Constants::ElevatedRegisterHomeApp));
             }
@@ -136,21 +189,19 @@ namespace AnyFSE
 
             SetCurrentProgress(Translate(L"progressCleanupFiles"));
             CheckSuccess(true);
-
             Autorun::UpdateHidListenerRegistration();
             Process::StartProtocol(Constants::AnyFseProtocolHidListener);
 
             if (m_hDialog)
                 ShowCompletePage();
 
-            if (fs::exists(path))
-            {
+            if (!m_registerOnly && fs::exists(path))
                 fs::remove_all(path);
-            }
+
             LogManager::DeleteLog();
             return true;
         }
-        catch (const std::exception& e)
+        catch (const std::exception &e)
         {
             log.Error(e, "Installation fail:");
             if (m_hDialog)
@@ -158,9 +209,7 @@ namespace AnyFSE
 
             // Best-effort service recovery after failed update.
             if (acseServiceWasRunning)
-            {
                 EnableInjectorService();
-            }
 
             return false;
         }

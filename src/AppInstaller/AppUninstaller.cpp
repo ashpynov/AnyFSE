@@ -584,8 +584,12 @@ namespace AnyFSE
     void AppUninstaller::Uninstall(UninstallMode mode)
     {
         ToolsEx::ScheduledTask::DeleteAnyFSETask();
-        if (!Ally::Services::DisableInjectorService() || !Process::KillAllByName(Constants::AnyFseExe))
-            throw Logging::Logger::APIError();
+        const bool serviceStopped = Ally::Services::DisableInjectorService();
+        const DWORD serviceError = serviceStopped ? ERROR_SUCCESS : GetLastError();
+        const std::wstring processNames = std::wstring(Constants::AnyFseExe) + L";" + Constants::InjectorExe;
+        const bool processesStopped = Process::KillAllByName(processNames);
+        if (!serviceStopped || !processesStopped)
+            throw Logging::Logger::APIError(serviceStopped ? GetLastError() : serviceError);
 
         Registry::DeleteValue(Constants::HidListenerAutorunKey, Constants::HidListenerAutorunValue);
 
@@ -593,14 +597,18 @@ namespace AnyFSE
             App::GamingExperience::RestoreGamingPC();
 
         if (mode == UninstallMode::Downgrade)
-            Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Constants::AppUserModelId);
+            Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Paths::GetAppUserModelId());
 
-        if (mode != UninstallMode::Update)
+        if (mode == UninstallMode::Downgrade)
             Packages::RemovePackagesByNamePrefix(Constants::HomeAppPackageNamePrefix, Constants::PackagePublisherId);
 
-        // HomeApp files are part of the base package's LocalState.
+        // Remove HomeApp registrations before their files in each base package's LocalState.
         if (mode == UninstallMode::Full)
-            Packages::RemovePackage(Constants::PackageFamilyName);
+        {
+            Packages::RemovePackagesByNamePrefix(Constants::HomeAppPackageNamePrefix, Constants::PackagePublisherId);
+            Packages::RemovePackagesByNamePrefix(Constants::PackageNamePrefix, Constants::PackagePublisherId);
+            Packages::RemovePackageForAllUsers(Constants::LegacyPackageFamilyName);
+        }
 
         const bool removeDir = DeleteFiles(Paths::GetInstallPath());
 

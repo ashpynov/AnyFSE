@@ -3,6 +3,13 @@
 
 namespace AnyFSE::Tools::Paths
 {
+    std::wstring ExpandPath(const std::wstring &path);
+    std::wstring GetUserTempPath();
+    const std::wstring &GetUserId();
+    std::wstring GetPackageName();
+    std::wstring GetPackageFamilyName();
+    std::wstring GetAppUserModelId();
+    std::wstring GetBaseAppPath();
     std::wstring GetConfigPath();
     std::wstring GetLogsPath();
     std::wstring GetTempPath();

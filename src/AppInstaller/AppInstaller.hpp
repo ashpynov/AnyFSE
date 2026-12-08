@@ -128,6 +128,7 @@ namespace AnyFSE
 
         private:
             bool m_isUpdate = false;
+            bool m_registerOnly = false;
             bool m_isDevModeEnabled = false;
 
             std::list<std::wstring> m_progressStatus;
@@ -172,6 +173,7 @@ namespace AnyFSE
             void OnCancel();
             void OnEnableHomeAppSelection();
             bool OnInstall();
+            void DetectInstallMode(bool autoUpdate = false);
             void OnSettings();
             void OnDone();
             bool DeleteOldVersion();

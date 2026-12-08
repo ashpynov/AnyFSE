@@ -30,6 +30,7 @@
 #include "GamingExperience.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Registry.hpp"
+#include "Tools/Paths.hpp"
 
 
 #pragma comment(lib, "delayimp.lib")
@@ -153,7 +154,7 @@ namespace AnyFSE::App
             {
                 std::wstring homeApp = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
                 const bool startup = Registry::ReadBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue);
-                if (!_wcsicmp(homeApp.c_str(), c::AppUserModelId) && !startup)
+                if (!_wcsicmp(homeApp.c_str(), Paths::GetAppUserModelId().c_str()) && !startup)
                 {
                     // The next boot must launch AnyFSE so it can restore the user's startup preference.
                     Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRestoreRegValue, startup);

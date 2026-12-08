@@ -38,10 +38,56 @@
 #include "Process.hpp"
 
 #pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "advapi32.lib")
 
 namespace AnyFSE::Tools::Process
 {
     static Logger log = LogManager::GetLogger("Process");
+
+    class DebugPrivilegeScope
+    {
+        HANDLE m_token = nullptr;
+        TOKEN_PRIVILEGES m_previous{};
+        DWORD m_error = ERROR_SUCCESS;
+    public:
+        DebugPrivilegeScope()
+        {
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &m_token))
+            {
+                m_error = GetLastError();
+                return;
+            }
+            TOKEN_PRIVILEGES privileges{};
+            privileges.PrivilegeCount = 1;
+            if (!LookupPrivilegeValue(nullptr, SE_DEBUG_NAME, &privileges.Privileges[0].Luid))
+            {
+                m_error = GetLastError();
+                return;
+            }
+            privileges.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+            DWORD size = sizeof(m_previous);
+            SetLastError(ERROR_SUCCESS);
+            const BOOL adjusted = AdjustTokenPrivileges(m_token, FALSE, &privileges, size, &m_previous, &size);
+            m_error = GetLastError(); // Also detects ERROR_NOT_ALL_ASSIGNED on success.
+            if (!adjusted && !m_error) m_error = ERROR_ACCESS_DENIED;
+        }
+
+        ~DebugPrivilegeScope()
+        {
+            const DWORD error = GetLastError();
+            if (m_token)
+            {
+                if (m_previous.PrivilegeCount)
+                    AdjustTokenPrivileges(m_token, FALSE, &m_previous, 0, nullptr, nullptr);
+                CloseHandle(m_token);
+            }
+            SetLastError(error);
+        }
+
+        DebugPrivilegeScope(const DebugPrivilegeScope &) = delete;
+        DebugPrivilegeScope &operator=(const DebugPrivilegeScope &) = delete;
+        DWORD Error() const { return m_error; }
+    };
 
     DWORD FindFirstByExe(const std::wstring &processPath)
     {
@@ -116,12 +162,14 @@ namespace AnyFSE::Tools::Process
             return 0;
         }
 
-        PROCESSENTRY32W pe32;
-        pe32.dwSize = sizeof(PROCESSENTRY32W);
+        PROCESSENTRY32 pe32{};
+        pe32.dwSize = sizeof(pe32);
 
-        if (!Process32FirstW(hSnapshot, &pe32))
+        if (!Process32First(hSnapshot, &pe32))
         {
+            const DWORD error = GetLastError();
             CloseHandle(hSnapshot);
+            SetLastError(error == ERROR_NO_MORE_FILES ? ERROR_SUCCESS : error);
             return 0;
         }
 
@@ -151,9 +199,13 @@ namespace AnyFSE::Tools::Process
             {
                 result.insert(pe32.th32ProcessID);
             }
-        } while (Process32NextW(hSnapshot, &pe32));
+        } while (Process32Next(hSnapshot, &pe32));
 
+        const DWORD error = GetLastError();
         CloseHandle(hSnapshot);
+        if (error != ERROR_NO_MORE_FILES)
+            result.clear();
+        SetLastError(error == ERROR_NO_MORE_FILES ? ERROR_SUCCESS : error);
         return result.size();
     }
 
@@ -312,7 +364,7 @@ namespace AnyFSE::Tools::Process
             : NULL;
     }
 
-    BOOL EnumWindowsAlt(HWND start, BOOL (*callback)(HWND, LPARAM), LPARAM lParam)
+    BOOL EnumWindowsAlt(HWND start, WNDENUMPROC callback, LPARAM lParam)
     {
         if (!callback)
             return FALSE;
@@ -422,23 +474,52 @@ namespace AnyFSE::Tools::Process
 
     bool KillAllByName(const std::wstring& processName)
     {
+        // The snapshot includes every user's sessions. Temporarily enable access
+        // to other users' processes; never retain this privilege after cleanup.
+        const DebugPrivilegeScope privilege;
+        if (privilege.Error())
+            log.Warn(log.APIError(privilege.Error()), "Cannot enable SeDebugPrivilege; using existing process access rights");
         std::set<DWORD> ids;
         FindAllByName(processName, ids);
+        if (GetLastError() != ERROR_SUCCESS)
+            return false;
         log.Info("KillAllByName: name=%ls, found=%zu", processName.c_str(), ids.size());
-        for (auto id : ids)
+        DWORD firstError = ERROR_SUCCESS;
+        for (const DWORD id : ids)
         {
-            HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, id);
-            Kill(id);
-            if (process)
+            DWORD error = ERROR_SUCCESS;
+            HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id);
+            if (!process)
             {
-                WaitForSingleObject(process, 2000);
+                error = GetLastError();
+                if (error == ERROR_INVALID_PARAMETER) continue; // Already exited.
+            }
+            else
+            {
+                const BOOL terminated = TerminateProcess(process, 0);
+                const DWORD terminateError = terminated ? ERROR_SUCCESS : GetLastError();
+                if (!terminated && WaitForSingleObject(process, 0) != WAIT_OBJECT_0)
+                    error = terminateError;
+                else
+                {
+                    const DWORD wait = WaitForSingleObject(process, 2000);
+                    if (wait != WAIT_OBJECT_0)
+                        error = wait == WAIT_TIMEOUT ? ERROR_TIMEOUT : GetLastError();
+                }
                 CloseHandle(process);
+            }
+            if (error)
+            {
+                if (!firstError) firstError = error;
+                log.Error(log.APIError(error), "Cannot stop process PID=%lu", id);
             }
         }
         FindAllByName(processName, ids);
-        for (auto id : ids)
+        if (GetLastError() != ERROR_SUCCESS)
+            return false;
+        for (const DWORD id : ids)
             log.Error("KillAllByName: remaining process PID=%lu", id);
-        SetLastError(ids.empty() ? ERROR_SUCCESS : ERROR_BUSY);
+        SetLastError(ids.empty() ? ERROR_SUCCESS : firstError ? firstError : ERROR_BUSY);
         return ids.empty();
     }
 
