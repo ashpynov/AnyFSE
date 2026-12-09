@@ -7,7 +7,8 @@
 
 ## Local builds and signing
 
-Local builds produce unsigned binaries and installers. No certificate or private key is required.
+Local application and Debug installer build tasks produce unsigned binaries. Local Release installer build tasks sign
+the components and installer using the existing certificate described below.
 Build commands and the Visual Studio environment are defined in `.vscode/tasks.json`. The environment wrapper uses
 Visual Studio Installer's `vswhere.exe` to locate Visual Studio 2022 with the C++ toolset, supporting both Community
 on developer machines and Enterprise on GitHub-hosted runners.
@@ -22,6 +23,24 @@ From PowerShell 7, run a configured task with:
 The runner reads the current tasks file, executes dependencies in order, and uses the configured Windows shell.
 The installer task builds its runtime dependencies automatically for local builds. CI runs the same task after building
 and signing the components, with `BuildProjectReferences=false` in that step's environment.
+
+The existing VS Code task `Build AnyFSE.Installer` enables local signing. `Build AnyFSE.Installer and check with VirusTotal`
+depends on this task, so it scans the signed installer. The Debug installer task does not enable signing.
+
+```powershell
+.\scripts\Invoke-BuildTask.ps1 -Label 'Build AnyFSE.Installer'
+```
+
+The Release installer task selects an existing certificate whose Subject exactly matches `CN=$(AssemblyCompany)`,
+using the value of `AssemblyCompany` from `AnyFSE.Version.props` (currently `CN=Artem Shpynov`).
+It passes `-property:SELF_SIGN=true` to the Installer project. Without `SELF_SIGN=true`, local signing is disabled.
+`scripts/Sign-Files.ps1` searches CurrentUser and LocalMachine stores (including `TrustedPeople`). It requires a valid
+end-entity certificate (not a CA), a private key, and the Code Signing EKU (`1.3.6.1.5.5.7.3.3`). If several certificates
+match, it selects the latest expiration date, then the latest start date. Ties prefer CurrentUser and sort by store and thumbprint.
+No certificate is generated, imported, or deleted. The task builds the runtime components, signs them before creating the
+payload ZIP, then builds and signs the installer itself. Other installer versions in the output directory are not signed.
+SHA-256 signing and the configured RFC 3161 timestamp service are used. A missing certificate or failed signature stops the build.
+The local signing steps are skipped when `GITHUB_ACTIONS=true`; CI continues to use its separate PFX signing jobs.
 
 ## GitHub Actions
 
@@ -113,7 +132,7 @@ be removed from GitHub settings.
 
 After configuring the secrets, push a new version tag. The pipeline signs all five binaries before
 embedding them in the installer, signs the outer installer, scans it with VirusTotal, and publishes the pre-release.
-A failed signing command stops publication. Local build tasks remain unsigned.
+A failed signing command stops publication. Local installer build tasks use the certificate store instead of PFX secrets.
 
 A self-signed or privately issued certificate does not automatically become trusted on other users' Windows installations;
 those machines need to trust its issuing certificate. The workflow does not install your certificate on users' computers.

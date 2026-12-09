@@ -42,6 +42,16 @@ static BOOL TestClose(HANDLE handle) { return handle == reinterpret_cast<HANDLE>
 
 namespace task = AnyFSE::AppElevated;
 
+namespace AnyFSE::Configuration
+{
+    LogLevels Config::LogLevel = LogLevels::Disabled;
+
+    void Config::Load()
+    {
+        throw std::runtime_error("Unexpected configuration load in the task test");
+    }
+}
+
 namespace AnyFSE::Tools::Paths
 {
     const std::filesystem::path &InstallPath() { throw std::runtime_error("Unexpected installation path lookup in the task test"); }

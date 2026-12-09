@@ -137,6 +137,7 @@ namespace AnyFSE::Configuration
 
             static std::string GetConfigFileA(bool readOnly = true);
             static void Load();
+            static bool LoadLauncherSettings();
             static bool LoadLauncherSettings(const nlohmann::json &config, const std::wstring &path, LauncherConfig &out,
                 std::optional<LauncherType> type = std::nullopt);
             static bool LoadLauncherSettings(const std::wstring &path, LauncherConfig &out,

@@ -214,6 +214,8 @@
     </ItemGroup>
     <Error Condition="!Exists('%(ApplicationFiles.Identity)')" Text="Required installer file is missing: %(ApplicationFiles.Identity)" />
     <Error Condition="'@(PayloadLocalization)' == ''" Text="No source localization files were found." />
+    <Exec Condition="'$(SELF_SIGN)' == 'true' And '$(GITHUB_ACTIONS)' != 'true'"
+          Command="pwsh.exe -NoProfile -File &quot;$(MSBuildProjectDirectory)\scripts\Sign-Files.ps1&quot; -Directory &quot;$(OutDir).&quot; -Subject &quot;CN=$(AssemblyCompany)&quot;" />
     <RemoveDir Directories="$(PayloadDir)" />
     <MakeDir Directories="$(PayloadDir)" />
     <Copy SourceFiles="@(ApplicationFiles)" DestinationFolder="$(PayloadDir)" />
@@ -226,11 +228,17 @@
     </PropertyGroup>
     <MakeDir Directories="$(IntDir)" />
     <ZipDirectory SourceDirectory="$(PayloadDir)" DestinationFile="$(PayloadZip)" Overwrite="true" />
+
+
     <Exec Command="tar -a -cf &quot;$(AssemblyProduct).$(AssemblyVersion).pdb.zip&quot; $(PDBFiles)" WorkingDirectory="$(OutDir)" />
   </Target>
 
   <Target Name="CleanInstallerStaging" AfterTargets="Build">
     <RemoveDir Directories="$(PayloadDir)" />
+  </Target>
+
+  <Target Name="SignInstaller" AfterTargets="Build" Condition="'$(SELF_SIGN)' == 'true' And '$(GITHUB_ACTIONS)' != 'true'">
+    <Exec Command="pwsh.exe -NoProfile -File &quot;$(MSBuildProjectDirectory)\scripts\Sign-Files.ps1&quot; -Directory &quot;$(OutDir).&quot; -Installer -InstallerName &quot;$(TargetName)$(TargetExt)&quot; -Subject &quot;CN=$(AssemblyCompany)&quot;" />
   </Target>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

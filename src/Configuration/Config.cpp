@@ -106,9 +106,9 @@ namespace AnyFSE::Configuration
         return fs::exists(GetConfigFileA());
     }
 
-    std::string Config::GetConfigFileA(bool readOnly)
+    std::string Config::GetConfigFileA(bool)
     {
-        return Unicode::to_string((Paths::ConfigPath() / c::AnyFseConfigFile));
+        return Unicode::to_string(Paths::ConfigPath() / c::AnyFseConfigFile);
     }
 
     json Config::GetConfig()
@@ -190,49 +190,6 @@ namespace AnyFSE::Configuration
         AllyHidModeCCPress      = config.value(jp("/AllyHid/ModeCCPress"),  std::wstring(L""));
         AllyHidModeLibraryPress = config.value(jp("/AllyHid/ModeLibraryPress"), std::wstring(L""));
 
-        std::wstring launcher   = config.value(jp("/Launcher/Path"),         std::wstring());
-
-
-        LoadLauncherSettings(config, launcher, Launcher);
-        CustomSettings = config.value(jp("/Launcher/CustomSettings"), Launcher.IsCustom);
-    }
-
-    bool Config::LoadLauncherSettings(const json& config, const std::wstring &path, LauncherConfig& out, std::optional<LauncherType> type)
-    {
-        const bool sameLauncher = path == config.value(jp("/Launcher/StartCommand"), path);
-        const auto arguments = sameLauncher ? config.value(jp("/Launcher/StartArg"), std::wstring()) : std::wstring();
-        const auto configuredType = GetConfiguredLauncher(path, arguments);
-        const auto launcherType = type.value_or(configuredType);
-        const auto defaultsPath = launcherType == LauncherType::Custom || launcherType == LauncherType::Native
-            ? path : fs::path(path).parent_path().native();
-        GetLauncherDefaults(launcherType, defaultsPath, out);
-
-        if (sameLauncher && out.Type == configuredType)
-            out.Name = config.value(jp("/Launcher/Name"), out.Name);
-
-        if ((out.Type == Custom || config.value(jp("/Launcher/CustomSettings"), out.IsCustom))
-            && sameLauncher && out.Type == configuredType)
-        {
-            out.StartCommand    = config.value(jp("/Launcher/StartCommand"),   out.StartCommand);
-            out.StartArg        = config.value(jp("/Launcher/StartArg"),       out.StartArg);
-            //out.ExStyle         = config.value(jp("/Launcher/ExStyle"),        out.ExStyle);
-            //out.NoStyle         = config.value(jp("/Launcher/NoStyle"),        out.NoStyle);
-            out.ProcessName     = config.value(jp("/Launcher/ProcessName"),    out.ProcessName);
-            out.ClassName       = config.value(jp("/Launcher/ClassName"),      out.ClassName);
-            out.WindowTitle     = config.value(jp("/Launcher/WindowTitle"),    out.WindowTitle);
-            //out.ExStyleAlt      = config.value(jp("/Launcher/ExStyleAlt"),     out.ExStyleAlt);
-            //out.NoStyleAlt      = config.value(jp("/Launcher/NoStyleAlt"),     out.NoStyleAlt);
-            out.ProcessNameAlt  = config.value(jp("/Launcher/ProcessNameAlt"), out.ProcessNameAlt);
-            out.ClassNameAlt    = config.value(jp("/Launcher/ClassNameAlt"),   out.ClassNameAlt);
-            out.WindowTitleAlt  = config.value(jp("/Launcher/WindowTitleAlt"), out.WindowTitleAlt);
-            out.IconFile        = config.value(jp("/Launcher/IconFile"),       out.IconFile);
-        }
-        return true;
-    }
-
-    bool Config::LoadLauncherSettings(const std::wstring& path, LauncherConfig& out, std::optional<LauncherType> type)
-    {
-        return LoadLauncherSettings(GetConfig(), path, out, type);
     }
 
     void Config::Save()

@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 #include "App/Constants.hpp"
+#include "Configuration/Config.hpp"
 #include "Tools/Com.hpp"
 #include "Tools/Unicode.hpp"
 #include "Tools/Paths.hpp"
@@ -123,8 +124,9 @@ namespace AnyFSE::AppElevated
 
         try
         {
+            Config::Load();
             LogManager::Initialize(IsSystemTask(commandLine) ? "AnyFSE/SystemHelper" : "AnyFSE/Elevated",
-                LogLevels::Info, Paths::DataPath() / LogDirectory);
+                Config::LogLevel, Paths::DataPath() / LogDirectory);
 
             RegisterHandlers();
             return CallHandler(commandLine) ? ERROR_SUCCESS : ERROR_GEN_FAILURE;

@@ -93,6 +93,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\AppElevated\*.cpp" />
+    <ClCompile Include="src\Configuration\Config.cpp" />
     <ClCompile Include="src\Logging\*.cpp" />
     <ClCompile Include="src\Tools\Paths.cpp" />
     <ClCompile Include="src\Tools\Process.cpp" />
