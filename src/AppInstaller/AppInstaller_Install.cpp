@@ -37,6 +37,7 @@
 #include "Tools/Packages.hpp"
 #include "Tools/Unicode.hpp"
 #include "AppInstaller/ScheduledTask.hpp"
+#include "AppInstaller/UninstallCleanup.hpp"
 
 namespace AnyFSE
 {
@@ -107,8 +108,11 @@ namespace AnyFSE
             SetCurrentProgress(Translate(L"progressDownloadFiles"));
             CheckSuccess(DownloadFiles(path));
 #endif
+            SetCurrentProgress(Translate(L"installerStopExistingApp"));
+            CheckSuccess(Installer::UninstallCleanup::StopApplications());
 
             MigrateConfiguration();
+            Packages::RemovePackage(Constants::LegacyPackageFamilyName, true);
 
             const std::wstring oldPath = Registry::ReadString(registryPath, L"InstallLocation");
             if (!oldPath.empty())
@@ -128,15 +132,11 @@ namespace AnyFSE
             ToolsEx::ScheduledTask::Register(Constants::AnyFseTaskName, Paths::InstallPath(), Constants::AnyFseTaskArgument);
             ToolsEx::ScheduledTask::Register(Constants::SystemHelperTaskName, Paths::InstallPath(), Constants::SystemHelperTaskArguments, true);
 
-            if (App::IsRegistered())
-            {
-                // Updates preserve this package; unregister before rewriting its external root in LocalState.
-                SetCurrentProgress(Translate(L"progressRegisterPackage"));
-                CheckSuccess(Packages::RemovePackage(Paths::PackageFamilyName(), true));
-            }
             SetCurrentProgress(Translate(L"progressRegisterPackage"));
-            CheckSuccess(App::Register());
-            Packages::RemovePackage(Constants::LegacyPackageFamilyName, true);
+            CheckSuccess(
+                Packages::RemovePackage(Paths::PackageFamilyName(), true)
+                && App::Register()
+            );
 
             if (acseServiceWasRunning)
             {

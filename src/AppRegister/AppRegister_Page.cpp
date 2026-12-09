@@ -1,7 +1,4 @@
-#include <thread>
-#include "FluentDesign/Dialog.hpp"
-#include "FluentDesign/Static.hpp"
-#include "FluentDesign/Button.hpp"
+#include "AppRegister_Page.hpp"
 #include "AppRegister.hpp"
 
 #include <stdexcept>
@@ -9,46 +6,19 @@
 #include "App/GamingExperience.hpp"
 #include "Logging/Logger.hpp"
 #include "Tools/Localization.hpp"
+#include "Tools/Paths.hpp"
 #include "Tools/Unicode.hpp"
 
 namespace AnyFSE::App
 {
-    class RegisterDialog : private FluentDesign::Dialog
-    {
-    public:
-        RegisterDialog();
-        ~RegisterDialog();
-        INT_PTR Show(HWND parent);
-
-    private:
-        enum class Page { Welcome, License, Progress, Done, Error };
-        Page m_page = Page::Welcome;
-        FluentDesign::Static m_caption;
-        FluentDesign::Static m_text;
-        FluentDesign::Button m_next;
-        FluentDesign::Button m_cancel;
-        std::thread m_worker;
-        std::wstring m_error;
-        std::wstring m_progressText;
-        bool m_success = false;
-        DWORD m_errorCode = ERROR_SUCCESS;
-
-        void Create() override;
-        SIZE GetDialogDesignSize() override { return {540, 300}; }
-        float GetFooterDesignHeight() const override { return 64.f; }
-        void OnCancel() override;
-        void OnOK() override;
-        INT_PTR InstanceDialogProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) override;
-        void ShowPage(Page page);
-        void StartRegistration();
-        void SetCurrentProgress(const std::wstring &status);
-        void CheckSuccess(bool success);
-    };
-
     static constexpr UINT CompleteMessage = WM_APP + 72;
+    static constexpr wchar_t Icon_EULA[] = L"C:\\Windows\\system32\\imageres.dll,-81";
+    static constexpr wchar_t Icon_Progress[] = L"C:\\Windows\\system32\\imageres.dll,-5357";
+    static constexpr wchar_t Icon_Done[] = L"C:\\Windows\\system32\\imageres.dll,-1400";
+    static constexpr wchar_t Icon_Error[] = L"C:\\Windows\\system32\\imageres.dll,-98";
 
     RegisterDialog::RegisterDialog()
-        : m_caption(m_theme), m_text(m_theme), m_next(m_theme), m_cancel(m_theme)
+        : m_image(m_theme), m_caption(m_theme), m_text(m_theme), m_next(m_theme), m_cancel(m_theme), m_language(m_theme)
     {
     }
 
@@ -63,22 +33,69 @@ namespace AnyFSE::App
         return Dialog::Show(parent);
     }
 
-    INT_PTR Show(HWND parent)
+    INT_PTR ShowRegisterDialog(HWND parent)
     {
         return RegisterDialog().Show(parent);
     }
 
     void RegisterDialog::Create()
     {
-        SetWindowText(m_hDialog, Translate(L"registerWindowTitle").c_str());
-        m_caption.Create(m_hDialog, m_theme.DpiScale(24), m_theme.DpiScale(16), m_theme.DpiScale(492), m_theme.DpiScale(48));
+        SetWindowText(m_hDialog, TranslateF(L"installerWindowTitle", Unicode::to_wstring(VER_VERSION_STR).c_str()).c_str());
+        RECT rc;
+        GetClientRect(m_hDialog, &rc);
+
+        rc.left += m_theme.DpiScale(Layout_ImageWidth + Layout_Margins * 2);
+        InflateRect(&rc, -m_theme.DpiScale(Layout_Margins), -m_theme.DpiScale(Layout_Margins));
+        int width = rc.right - rc.left;
+
+        m_image.Create(m_hDialog,
+            rc.left - m_theme.DpiScale(Layout_ImageWidth + Layout_Margins),
+            rc.top + m_theme.DpiScale(Layout_ImageTop),
+            m_theme.DpiScale(Layout_ImageWidth),
+            m_theme.DpiScale(Layout_ImageWidth)
+        );
+
+        m_caption.Create(m_hDialog,
+            rc.left,
+            rc.top,
+            width,
+            m_theme.DpiScale(Layout_CaptionHeight)
+        );
+
+        m_text.Create(m_hDialog,
+            rc.left,
+            rc.top + m_theme.DpiScale(Layout_CaptionHeight),
+            width,
+            rc.bottom - rc.top - m_theme.DpiScale(Layout_CaptionHeight + Layout_ButtonHeight + Layout_ButtonPadding)
+        );
+
+        m_next.Create(m_hDialog,
+            rc.right - m_theme.DpiScale(Layout_ButtonWidth * 2 + Layout_ButtonPadding),
+            rc.bottom - m_theme.DpiScale(Layout_ButtonHeight),
+            m_theme.DpiScale(Layout_ButtonWidth),
+            m_theme.DpiScale(Layout_ButtonHeight)
+        );
+
+        m_cancel.Create(m_hDialog,
+            rc.right - m_theme.DpiScale(Layout_ButtonWidth),
+            rc.bottom - m_theme.DpiScale(Layout_ButtonHeight),
+            m_theme.DpiScale(Layout_ButtonWidth),
+            m_theme.DpiScale(Layout_ButtonHeight)
+        );
+
+        m_language.Create(m_hDialog,
+            rc.left - m_theme.DpiScale(Layout_ImageWidth + Layout_Margins * 2),
+            rc.bottom - m_theme.DpiScale(Layout_ButtonHeight),
+            m_theme.DpiScale(Layout_ButtonHeight * 2),
+            m_theme.DpiScale(Layout_ButtonHeight)
+        ).SetIcon(L"\xE164").SetFlat(true);
+        PopulateLanguageMenu();
+
         m_caption.SetLarge(true);
         m_caption.SetColor(FluentDesign::Theme::Colors::TextAccented);
-        m_text.Create(m_hDialog, m_theme.DpiScale(24), m_theme.DpiScale(68), m_theme.DpiScale(492), m_theme.DpiScale(144));
-        m_next.Create(m_hDialog, m_theme.DpiScale(292), m_theme.DpiScale(244), m_theme.DpiScale(104), m_theme.DpiScale(32));
-        m_cancel.Create(m_hDialog, m_theme.DpiScale(412), m_theme.DpiScale(244), m_theme.DpiScale(104), m_theme.DpiScale(32));
+
         m_next.OnChanged = [this]() { OnOK(); };
-        m_cancel.OnChanged = [this]() { OnCancel(); };
+        m_cancel.OnChanged = [this]() { if (m_page == Page::Done) OnOK(); else OnCancel(); };
         if (App::GamingExperience::ApiIsAvailable)
             ShowPage(Page::Welcome);
         else
@@ -91,41 +108,74 @@ namespace AnyFSE::App
     void RegisterDialog::ShowPage(Page page)
     {
         m_page = page;
-        m_next.Show(page != Page::Error);
+        m_language.Show(page == Page::Welcome || page == Page::License);
+        m_next.Show(page != Page::Error && page != Page::Done);
         if (page != Page::Progress)
             m_next.ClearProgress();
         m_next.Enable(page != Page::Progress);
-        m_cancel.Show(page != Page::Progress && page != Page::Done);
-        m_cancel.SetText(Translate(page == Page::Error ? L"closeBtn" : L"cancelBtn"));
+        m_cancel.Show(page != Page::Progress);
+        m_cancel.SetText(Translate(page == Page::Done ? L"doneBtn" : page == Page::Error ? L"closeBtn" : L"cancelBtn"));
         switch (page)
         {
         case Page::Welcome:
-            m_caption.SetText(Translate(L"registerWelcomeCaption"));
-            m_text.SetText(Translate(L"registerWelcomeDescription"));
+            m_image.LoadIcon(Paths::ExeFileName().native(), Layout_IconSize);
+            m_caption.SetText(Translate(L"installerWelcomeCaption"));
+            m_text.SetText(TranslateF(L"registerWelcomeDescription", Unicode::to_wstring(VER_VERSION_STR).c_str()));
             m_next.SetText(Translate(L"nextBtn"));
             break;
         case Page::License:
+            m_image.LoadIcon(Icon_EULA, Layout_IconSize);
             m_caption.SetText(Translate(L"licenseCaption"));
             m_text.SetText(Translate(L"licenseDescription"));
             m_next.SetText(Translate(L"acceptBtn"));
             break;
         case Page::Progress:
-            m_caption.SetText(Translate(L"registerProgressCaption"));
+            m_image.LoadIcon(Icon_Progress, Layout_IconSize);
+            m_caption.SetText(Translate(L"installerProgressCaption"));
             m_text.SetText(Translate(L"progressPreparation"));
             m_next.SetText(L"");
             m_next.SetIndeterminateProgress();
             break;
         case Page::Done:
+            m_image.LoadIcon(Icon_Done, Layout_IconSize);
             m_caption.SetText(Translate(L"doneBtn"));
             m_text.SetText(Translate(L"registerDoneDescription"));
-            m_next.SetText(Translate(L"doneBtn"));
             break;
         case Page::Error:
-            m_caption.SetText(Translate(L"registerErrorCaption"));
-            m_text.SetText(m_error);
+            m_image.LoadIcon(Icon_Error, Layout_IconSize);
+            m_caption.SetText(Translate(L"installationErrorCaption"));
+            m_text.SetText(m_progressText.empty() ? m_error : m_progressText + L"\n\n" + m_error);
             break;
         }
         RedrawWindow(m_hDialog, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    }
+
+    void RegisterDialog::PopulateLanguageMenu()
+    {
+        std::vector<FluentDesign::Popup::PopupItem> items;
+        for (const Localization::LocaleInfo &locale : Localization::EnumerateResourceLocales())
+        {
+            items.emplace_back(
+                Unicode::to_upper(locale.code) == Unicode::to_upper(Localization::GetCurrentLocale()) ? L"\xE1D2" : L"\xEA3F",
+                locale.language,
+                [this, code = locale.code]() { OnSelectLanguage(code); }
+            );
+        }
+
+        if (!items.empty())
+        {
+            m_language.SetMenu(items, m_theme.DpiScale(Layout_LanguageMenuWidth), TPM_LEFTALIGN);
+            m_language.OnChanged = [this]() { m_language.ShowMenu(); };
+        }
+        m_language.SetText(Unicode::to_upper(Localization::GetCurrentLocale()).substr(0, 2));
+    }
+
+    void RegisterDialog::OnSelectLanguage(const std::wstring &localeCode)
+    {
+        Localization::InitializeFromLocales(localeCode);
+        PopulateLanguageMenu();
+        SetWindowText(m_hDialog, TranslateF(L"installerWindowTitle", Unicode::to_wstring(VER_VERSION_STR).c_str()).c_str());
+        ShowPage(m_page);
     }
 
     void RegisterDialog::OnCancel()
@@ -168,7 +218,7 @@ namespace AnyFSE::App
                 }
                 catch (...)
                 {
-                    m_error = Translate(L"registerErrorCaption");
+                    m_error = Translate(L"installationErrorCaption");
                 }
                 PostMessage(m_hDialog, CompleteMessage, 0, 0);
             });
@@ -199,6 +249,15 @@ namespace AnyFSE::App
 
     INT_PTR RegisterDialog::InstanceDialogProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     {
+        // Keep the same system frame and client area as the installer.
+        if (message == WM_NCCALCSIZE || message == WM_NCHITTEST)
+            return FALSE;
+        if (message == WM_INITDIALOG)
+        {
+            SetWindowLongPtr(hwnd, GWL_STYLE, GetWindowLongPtr(hwnd, GWL_STYLE) | WS_MINIMIZEBOX);
+            SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_APPWINDOW | WS_EX_COMPOSITED);
+            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
         if (message == CompleteMessage)
         {
             m_worker.join();

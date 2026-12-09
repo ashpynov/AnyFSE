@@ -82,7 +82,7 @@ namespace AnyFSE
 
         if (m_registerOnly)
         {
-            const INT_PTR result = App::Show();
+            const INT_PTR result = App::ShowRegisterDialog();
             if (result == IDOK)
                 Process::StartProtocol(App::Constants::AnyFseProtocolSettings);
             return static_cast<int>(result);

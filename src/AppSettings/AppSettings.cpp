@@ -63,7 +63,7 @@ int WINAPI Main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, i
 
     if (!AnyFSE::App::IsRegistered())
     {
-        const INT_PTR registrationResult = AnyFSE::App::Show();
+        const INT_PTR registrationResult = AnyFSE::App::ShowRegisterDialog();
         if (registrationResult != IDOK || !AnyFSE::App::IsRegistered())
             return registrationResult == -1 ? 1 : IDCANCEL;
         Config::Load();
