@@ -32,7 +32,6 @@
 #include "InstallMode.hpp"
 #include "AppRegister/AppRegister.hpp"
 #include "Logging/LogManager.hpp"
-#include "Tools/Process.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Packages.hpp"
@@ -43,24 +42,6 @@ namespace AnyFSE
 {
     namespace fs = std::filesystem;
     static Logger log = LogManager::GetLogger("Installer");
-
-    static void StopBackground()
-    {
-        const HWND window = FindWindow(Constants::BackgroundWindowClass, nullptr);
-        if (!window)
-            return;
-
-        DWORD processId = 0;
-        const DWORD threadId = GetWindowThreadProcessId(window, &processId);
-        if (!threadId)
-            return;
-
-        const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, processId);
-        if (PostThreadMessage(threadId, WM_QUIT, 0, 0) && process)
-            WaitForSingleObject(process, 5000);
-        if (process)
-            CloseHandle(process);
-    }
 
     static void MigrateConfiguration()
     {
@@ -127,19 +108,13 @@ namespace AnyFSE
             CheckSuccess(DownloadFiles(path));
 #endif
 
-            SetCurrentProgress(Translate(L"installerStopExistingApp"));
-            StopBackground();
-            const std::wstring taskProcesses = std::wstring(Constants::TaskExe) + L";" + Constants::LegacyElevatedExe;
-            CheckSuccess(DisableInjectorService() && Process::KillAllByName(taskProcesses) && Process::KillAllByName(Constants::AnyFseExe));
-
             MigrateConfiguration();
 
             const std::wstring oldPath = Registry::ReadString(registryPath, L"InstallLocation");
             if (!oldPath.empty())
             {
                 SetCurrentProgress(Translate(L"progressRemoveOldVersion"));
-                DeleteOldVersion();
-                CheckSuccess(true);
+                CheckSuccess(DeleteOldVersion());
             }
 
             if (IsNeedEnableAsusOptimization())

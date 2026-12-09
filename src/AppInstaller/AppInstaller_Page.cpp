@@ -368,13 +368,13 @@ namespace AnyFSE
             return true;
         }
         // Execute uninstaller
-        SHELLEXECUTEINFOW sei = { sizeof(sei) };
+        SHELLEXECUTEINFO sei = { sizeof(sei) };
         sei.lpFile = uninstaller.c_str();
         sei.lpParameters = App::Constants::UninstallerUpdateArguments;
         sei.nShow = SW_HIDE;
         sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
 
-        if (ShellExecuteExW(&sei) && sei.hProcess)
+        if (ShellExecuteEx(&sei) && sei.hProcess)
         {
             WaitForSingleObject(sei.hProcess, INFINITE);
             CloseHandle(sei.hProcess);

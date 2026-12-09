@@ -105,27 +105,23 @@ namespace AnyFSE::Tools::HomeApp
 
     void Register(const Configuration::LauncherConfig &launcher) noexcept
     {
+        if (launcher.Name.empty() || launcher.IconFile.empty())
+            return;
+
         try
         {
 
             const std::wstring packageName = std::wstring(Constants::HomeAppPackageNamePrefix) + Paths::UserId();
             const std::wstring packageFamilyName = packageName + L"_" + Constants::PackagePublisherId;
 
-            if (launcher.Type == LauncherType::Native || launcher.Type == LauncherType::None)
-            {
-                Packages::RemovePackage(packageFamilyName);
-                return;
-            }
-
             const Tools::DevMode developerMode;
             const fs::path homeAppAssetsRoot = Paths::HomeAppPath() / Constants::AssetsDirectory;
             const fs::path manifestPath = Paths::HomeAppPath() / Constants::AppxManifestFile;
-            const std::wstring displayName = launcher.Name.empty() ? L"AnyFSE" : launcher.Name;
 
             Packages::RemovePackage(packageFamilyName, true);
             fs::create_directories(homeAppAssetsRoot);
             Packages::CreateLink(Paths::InstallPath(), Constants::AnyFseExe, Paths::HomeAppPath());
-            Packages::WriteManifest(Paths::InstallPath() / Constants::HomeAppManifestTemplateFile, manifestPath, packageName, displayName);
+            Packages::WriteManifest(Paths::InstallPath() / Constants::HomeAppManifestTemplateFile, manifestPath, packageName, launcher.Name);
             GenerateLogos(launcher, homeAppAssetsRoot);
             GenerateResourceIndex(Paths::HomeAppPath(), packageName);
             fs::copy_file(Paths::InstallPath() / Constants::CustomCapabilityFile, Paths::HomeAppPath() / Constants::CustomCapabilityFile,

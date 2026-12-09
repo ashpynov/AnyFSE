@@ -57,6 +57,8 @@ namespace AnyFSE::Configuration
     std::wstring    Config::LogPath = L"";
     bool            Config::CustomSettings;
     LauncherConfig  Config::Launcher;
+    bool            Config::bBaseLoaded = false;
+    bool            Config::bLauncherLoaded = false;
     bool            Config::AggressiveMode = false;
     bool            Config::FseOnStartup = false;
     bool            Config::SplashShowAnimation = true;
@@ -137,8 +139,22 @@ namespace AnyFSE::Configuration
         ExitFSEOnHomeExit       = config.value(jp("/Extra/ExitFSEOnHomeExit"), false);
     }
 
+    void Config::LoadLauncherInfo()
+    {
+        bLauncherLoaded = false;
+        const json config = GetConfig();
+
+        // Registration only needs persisted data. Runtime presets and callbacks are loaded separately.
+        Launcher                = LauncherConfig{};
+        Launcher.StartCommand   = config.value(jp("/Launcher/Path"),           config.value(jp("/Launcher/StartCommand"), std::wstring()));
+        Launcher.Name           = config.value(jp("/Launcher/Name"),           std::wstring());
+        Launcher.IconFile       = config.value(jp("/Launcher/IconFile"),       std::wstring());
+        if (Launcher.IconFile.empty()) Launcher.IconFile = Launcher.StartCommand;
+    }
+
     void Config::Load()
     {
+        bBaseLoaded = false;
         LogPath = Tools::Paths::LogsPath();
 
         json config = GetConfig();
@@ -190,28 +206,36 @@ namespace AnyFSE::Configuration
         AllyHidModeCCPress      = config.value(jp("/AllyHid/ModeCCPress"),  std::wstring(L""));
         AllyHidModeLibraryPress = config.value(jp("/AllyHid/ModeLibraryPress"), std::wstring(L""));
 
+        bBaseLoaded = true;
     }
 
     void Config::Save()
     {
+        if (!bBaseLoaded || !bLauncherLoaded)
+            return;
+
         json config = GetConfig();
 
-        config["Launcher"]["Path"]              = Launcher.StartCommand;
-        config["Launcher"]["Name"]              = Launcher.Name;
-        config["Launcher"]["CustomSettings"]    = CustomSettings;
-        config["Launcher"]["StartCommand"]      = Launcher.StartCommand;
-        config["Launcher"]["StartArg"]          = Launcher.StartArg;
-        //config["Launcher"]["ExStyle"]         = Launcher.ExStyle;
-        //config["Launcher"]["NoStyle"]         = Launcher.NoStyle;
-        config["Launcher"]["ProcessName"]       = Launcher.ProcessName;
-        config["Launcher"]["ClassName"]         = Launcher.ClassName;
-        config["Launcher"]["WindowTitle"]       = Launcher.WindowTitle;
-        //config["Launcher"]["ExStyleAlt"]        = Launcher.ExStyleAlt;
-        //config["Launcher"]["NoStyleAlt"]        = Launcher.NoStyleAlt;
-        config["Launcher"]["ProcessNameAlt"]    = Launcher.ProcessNameAlt;
-        config["Launcher"]["ClassNameAlt"]      = Launcher.ClassNameAlt;
-        config["Launcher"]["WindowTitleAlt"]    = Launcher.WindowTitleAlt;
-        config["Launcher"]["IconFile"]          = Launcher.IconFile;
+        // Native launchers are selected in the registry; keep the saved AnyFSE launcher settings.
+        if (Launcher.Type != LauncherType::Native)
+        {
+            config["Launcher"]["Path"]              = Launcher.StartCommand;
+            config["Launcher"]["Name"]              = Launcher.Name;
+            config["Launcher"]["CustomSettings"]    = CustomSettings;
+            config["Launcher"]["StartCommand"]      = Launcher.StartCommand;
+            config["Launcher"]["StartArg"]          = Launcher.StartArg;
+            //config["Launcher"]["ExStyle"]         = Launcher.ExStyle;
+            //config["Launcher"]["NoStyle"]         = Launcher.NoStyle;
+            config["Launcher"]["ProcessName"]       = Launcher.ProcessName;
+            config["Launcher"]["ClassName"]         = Launcher.ClassName;
+            config["Launcher"]["WindowTitle"]       = Launcher.WindowTitle;
+            //config["Launcher"]["ExStyleAlt"]        = Launcher.ExStyleAlt;
+            //config["Launcher"]["NoStyleAlt"]        = Launcher.NoStyleAlt;
+            config["Launcher"]["ProcessNameAlt"]    = Launcher.ProcessNameAlt;
+            config["Launcher"]["ClassNameAlt"]      = Launcher.ClassNameAlt;
+            config["Launcher"]["WindowTitleAlt"]    = Launcher.WindowTitleAlt;
+            config["Launcher"]["IconFile"]          = Launcher.IconFile;
+        }
 
         config["Splash"]["ShowAnimation"]       = SplashShowAnimation;
         config["Splash"]["ShowLogo"]            = SplashShowLogo;

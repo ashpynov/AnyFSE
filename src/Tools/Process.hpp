@@ -43,7 +43,7 @@ namespace AnyFSE::Tools::Process
     bool BringWindowToForeground(HWND hWnd, int nShowCmd = SW_SHOWDEFAULT);
     std::wstring GetWindowProcessName(HWND hWnd);
     HRESULT Kill(DWORD processId);
-    // Stops matching processes across all users/sessions and waits for their exit.
+    // Stops matching processes across all users/sessions using the caller's existing privileges and waits for their exit.
     bool KillAllByName(const std::wstring& processName);
 }
 

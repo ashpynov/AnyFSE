@@ -24,6 +24,7 @@ namespace AnyFSE::App
     bool Register()
     {
         Config::Load();
+        Config::LoadLauncherInfo();
 
         {
             const Tools::DevMode developerMode;
@@ -42,13 +43,14 @@ namespace AnyFSE::App
             }
         }
 
-        Config::Save();
-
         const std::wstring homeApp = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
-        if (homeApp == c::LegacyAppUserModelId || homeApp.compare(0, std::size(c::PackageNamePrefix) - 1, c::PackageNamePrefix) == 0)
+        const bool selectedNative = !homeApp.empty() && L"@" + homeApp == Config::Launcher.IconFile;
+        if (!selectedNative
+            && (homeApp == c::LegacyAppUserModelId || homeApp.compare(0, std::size(c::PackageNamePrefix) - 1, c::PackageNamePrefix) == 0))
         {
             Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId());
-            Tools::HomeApp::Register(Config::Launcher);
+            if (!Config::Launcher.Name.empty() && !Config::Launcher.IconFile.empty())
+                Tools::HomeApp::Register(Config::Launcher);
         }
         Elevated::StartBackground();
         return true;

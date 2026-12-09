@@ -47,6 +47,7 @@
 #include "AppTask/AppTask.hpp"
 #include "Ally/Services.hpp"
 #include "AppInstaller/ScheduledTask.hpp"
+#include "AppInstaller/UninstallCleanup.hpp"
 
 
 #pragma comment(lib, "Shell32.lib")
@@ -609,12 +610,8 @@ namespace AnyFSE
 
         ToolsEx::ScheduledTask::Delete(Constants::AnyFseTaskName);
         ToolsEx::ScheduledTask::Delete(Constants::SystemHelperTaskName);
-        const bool serviceStopped = Ally::Services::DisableInjectorService();
-        const DWORD serviceError = serviceStopped ? ERROR_SUCCESS : GetLastError();
-        const std::wstring processNames = std::wstring(Constants::AnyFseExe) + L";" + Constants::TaskExe + L";" + Constants::InjectorExe;
-        const bool processesStopped = Process::KillAllByName(processNames);
-        if (!serviceStopped || !processesStopped)
-            throw Logging::Logger::APIError(serviceStopped ? GetLastError() : serviceError);
+        if (!Installer::UninstallCleanup::StopApplications())
+            throw Logging::Logger::APIError(GetLastError());
 
         if (mode == UninstallMode::Full)
             AppTask::RestoreGamingPC();

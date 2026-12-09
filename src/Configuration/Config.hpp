@@ -137,6 +137,8 @@ namespace AnyFSE::Configuration
 
             static std::string GetConfigFileA(bool readOnly = true);
             static void Load();
+            // Reads persisted launcher metadata without loading runtime presets or callbacks.
+            static void LoadLauncherInfo();
             static bool LoadLauncherSettings();
             static bool LoadLauncherSettings(const nlohmann::json &config, const std::wstring &path, LauncherConfig &out,
                 std::optional<LauncherType> type = std::nullopt);
@@ -166,6 +168,9 @@ namespace AnyFSE::Configuration
             static LauncherConfig GetLauncherDefaults(LauncherType type, const std::wstring& path);
 
             static LauncherConfig Launcher;
+
+            static bool bBaseLoaded;
+            static bool bLauncherLoaded;
 
             static bool    CustomSettings;
 

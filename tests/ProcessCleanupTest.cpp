@@ -23,9 +23,11 @@ static std::size_t nextEntry;
 static std::set<DWORD> attempted;
 static bool debugEnabled = false;
 static bool restored = false;
+static int tokenOpens = 0;
+static bool backgroundStopped = false;
 
 static BOOL TestClose(HANDLE) { SetLastError(ERROR_INVALID_HANDLE); return TRUE; }
-static BOOL TestOpenToken(HANDLE, DWORD, PHANDLE token) { *token = reinterpret_cast<HANDLE>(500); return TRUE; }
+static BOOL TestOpenToken(HANDLE, DWORD, PHANDLE token) { ++tokenOpens; *token = reinterpret_cast<HANDLE>(500); return TRUE; }
 static BOOL TestLookupPrivilege(LPCWSTR, LPCWSTR, PLUID luid) { luid->LowPart = 1; luid->HighPart = 0; return TRUE; }
 static BOOL TestAdjustPrivileges(HANDLE, BOOL, PTOKEN_PRIVILEGES state, DWORD, PTOKEN_PRIVILEGES previous, PDWORD)
 {
@@ -62,6 +64,7 @@ static BOOL TestNext(HANDLE, LPPROCESSENTRY32 entry)
 static BOOL TestFirst(HANDLE handle, LPPROCESSENTRY32 entry) { return TestNext(handle, entry); }
 static HANDLE TestOpenProcess(DWORD access, BOOL, DWORD id)
 {
+    if (access == SYNCHRONIZE) return reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(id));
     if (access != (PROCESS_TERMINATE | SYNCHRONIZE)) { SetLastError(ERROR_ACCESS_DENIED); return nullptr; }
     if (id == 22 && scenario == "denied") { SetLastError(ERROR_ACCESS_DENIED); return nullptr; }
     if (id == 22 && scenario == "gone") { alive.erase(id); SetLastError(ERROR_INVALID_PARAMETER); return nullptr; }
@@ -82,6 +85,17 @@ static DWORD TestWait(HANDLE process, DWORD)
     return alive.count(static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(process))) ? WAIT_TIMEOUT : WAIT_OBJECT_0;
 }
 
+static HWND TestFindWindow(LPCWSTR, LPCWSTR) { return scenario == "background" ? reinterpret_cast<HWND>(1) : nullptr; }
+static DWORD TestWindowThread(HWND, LPDWORD processId) { *processId = 11; return 100; }
+static BOOL TestPostThread(DWORD thread, UINT message, WPARAM, LPARAM)
+{
+    CHECK(thread == 100);
+    CHECK(message == WM_QUIT);
+    backgroundStopped = true;
+    alive.erase(11);
+    return TRUE;
+}
+
 #define CloseHandle TestClose
 #define OpenProcessToken TestOpenToken
 #undef LookupPrivilegeValue
@@ -95,7 +109,23 @@ static DWORD TestWait(HANDLE process, DWORD)
 #define OpenProcess TestOpenProcess
 #define TerminateProcess TestTerminate
 #define WaitForSingleObject TestWait
+#undef FindWindow
+#define FindWindow TestFindWindow
+#define GetWindowThreadProcessId TestWindowThread
+#undef PostThreadMessage
+#define PostThreadMessage TestPostThread
 #include "../src/Tools/Process.cpp"
+#include "../src/AppInstaller/UninstallCleanup.cpp"
+
+namespace Ally::Services
+{
+    bool DisableInjectorService()
+    {
+        if (scenario != "service-failed") return true;
+        SetLastError(ERROR_SERVICE_REQUEST_TIMEOUT);
+        return false;
+    }
+}
 
 // Logging is inert so that tests neither create log files nor alter the mocked Win32 error state.
 namespace AnyFSE::Logging
@@ -116,18 +146,24 @@ static void CheckCleanup(const std::string &name)
     alive = { 11, 22 };
     attempted.clear();
     debugEnabled = restored = false;
+    tokenOpens = 0;
+    backgroundStopped = false;
     if (scenario == "empty") alive.clear();
-    const bool succeeded = AnyFSE::Tools::Process::KillAllByName(L"anyfse.EXE");
+    const bool succeeded = AnyFSE::Installer::UninstallCleanup::StopApplications();
     const DWORD error = GetLastError();
     const bool denied = scenario == "denied" || scenario == "terminate-denied";
     const bool enumerationFailed = scenario == "snapshot-failed" || scenario == "enumeration-failed";
-    const bool expectedFailure = denied || enumerationFailed || scenario == "timeout";
+    const bool expectedFailure = denied || enumerationFailed || scenario == "timeout" || scenario == "service-failed";
     REQUIRE_MESSAGE((succeeded != expectedFailure), "Wrong cleanup result");
-    REQUIRE_MESSAGE((error == (denied || enumerationFailed ? ERROR_ACCESS_DENIED : scenario == "timeout" ? ERROR_TIMEOUT : ERROR_SUCCESS)),
+    const DWORD expectedError = denied || enumerationFailed ? ERROR_ACCESS_DENIED : scenario == "timeout" ? ERROR_TIMEOUT
+        : scenario == "service-failed" ? ERROR_SERVICE_REQUEST_TIMEOUT : ERROR_SUCCESS;
+    REQUIRE_MESSAGE((error == expectedError),
         "Wrong cleanup error code");
     REQUIRE_MESSAGE((!debugEnabled && (restored || scenario == "no-privilege")), "Debug privilege was not restored");
+    CHECK(tokenOpens == 1);
+    CHECK(backgroundStopped == (scenario == "background"));
     if (enumerationFailed) REQUIRE_MESSAGE((attempted.empty()), "Used an incomplete process snapshot");
-    else if (expectedFailure) REQUIRE_MESSAGE((attempted.count(11) && alive.count(22)), "Did not try the other user's process");
+    else if (denied || scenario == "timeout") REQUIRE_MESSAGE((attempted.count(11) && alive.count(22)), "Did not try the other user's process");
     else REQUIRE_MESSAGE((alive.empty()), "A user's process remained running");
 }
 
@@ -140,3 +176,18 @@ TEST_CASE("Process cleanup / snapshot-failed") { CheckCleanup("snapshot-failed")
 TEST_CASE("Process cleanup / enumeration-failed") { CheckCleanup("enumeration-failed"); }
 TEST_CASE("Process cleanup / no-privilege") { CheckCleanup("no-privilege"); }
 TEST_CASE("Process cleanup / empty") { CheckCleanup("empty"); }
+TEST_CASE("Process cleanup / graceful background shutdown") { CheckCleanup("background"); }
+TEST_CASE("Process cleanup / service failure is preserved") { CheckCleanup("service-failed"); }
+
+TEST_CASE("Shared process cleanup does not request debug privilege")
+{
+    scenario = "success";
+    alive = {11, 22};
+    tokenOpens = 0;
+    debugEnabled = restored = false;
+    CHECK(AnyFSE::Tools::Process::KillAllByName(L"anyfse.EXE"));
+    CHECK(tokenOpens == 0);
+    CHECK_FALSE(debugEnabled);
+    CHECK_FALSE(restored);
+    CHECK(alive.empty());
+}

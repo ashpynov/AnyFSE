@@ -219,7 +219,7 @@ The task uses the public VirusTotal file-upload API. Uploaded files may be share
 The free public API is rate-limited, so the scan can take several minutes. The script also accepts an explicit file when run manually:
 
 ```powershell
-.\scripts\Test-VirusTotal.ps1 -FilePath .\build\Release\AnyFSE.Installer.0.90.26.exe
+.\scripts\Check-VirusTotal.ps1 -FilePath .\build\Release\AnyFSE.Installer.0.90.26.exe
 ```
 
 ## Disable update checks

@@ -116,7 +116,7 @@
                 "-ExecutionPolicy",
                 "Bypass",
                 "-File",
-                "${workspaceFolder}\\scripts\\Test-VirusTotal.ps1"
+                "${workspaceFolder}\\scripts\\Check-VirusTotal.ps1"
             ],
             "problemMatcher": [],
             "group": {

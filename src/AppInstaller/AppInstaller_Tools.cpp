@@ -103,11 +103,6 @@ namespace AnyFSE
         return Process::FindFirstByExe(App::Constants::InjectorExe) != 0;
     }
 
-    bool AppInstaller::DisableInjectorService()
-    {
-        return Ally::Services::DisableInjectorService();
-    }
-
     bool AppInstaller::EnableInjectorService()
     {
         return Ally::Services::EnableInjectorService();

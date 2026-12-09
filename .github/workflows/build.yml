@@ -157,7 +157,7 @@ jobs:
           RELEASE_VERSION: ${{ needs.build-installer.outputs.version }}
         run: |
           $version = $env:RELEASE_VERSION
-          ./scripts/Test-VirusTotal.ps1 -FilePath "release-assets/AnyFSE.Installer.$version.exe" -ResultPath build/virustotal-result.json
+          ./scripts/Check-VirusTotal.ps1 -FilePath "release-assets/AnyFSE.Installer.$version.exe" -ResultPath build/virustotal-result.json
           $result = Get-Content build/virustotal-result.json -Raw | ConvertFrom-Json
           "report-url=$($result.reportUrl)" >> $env:GITHUB_OUTPUT
           "sha256=$($result.sha256)" >> $env:GITHUB_OUTPUT

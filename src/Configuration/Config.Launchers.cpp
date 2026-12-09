@@ -319,10 +319,12 @@ namespace AnyFSE::Configuration
 
     bool Config::LoadLauncherSettings()
     {
+        bLauncherLoaded = false;
         const json config = GetConfig();
         const std::wstring launcher = config.value(json::json_pointer("/Launcher/Path"), std::wstring());
         CustomSettings = config.value(json::json_pointer("/Launcher/CustomSettings"), Launcher.IsCustom);
-        return LoadLauncherSettings(config, launcher, Launcher);
+        bLauncherLoaded = LoadLauncherSettings(config, launcher, Launcher);
+        return bLauncherLoaded;
     }
 
     bool Config::LoadLauncherSettings(const json& config, const std::wstring &path, LauncherConfig& out, std::optional<LauncherType> type)

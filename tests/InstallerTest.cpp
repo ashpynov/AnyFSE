@@ -64,6 +64,9 @@ namespace Test
     void Reset()
     {
         state = State{};
+        AnyFSE::Configuration::Config::Launcher = AnyFSE::Configuration::LauncherConfig{};
+        AnyFSE::Configuration::Config::Launcher.Name = L"Saved launcher";
+        AnyFSE::Configuration::Config::Launcher.IconFile = L"launcher.ico";
         SetLastError(ERROR_SUCCESS);
     }
 
@@ -91,6 +94,7 @@ namespace AnyFSE::Configuration
 {
     LauncherConfig Config::Launcher;
     void Config::Load() { Test::Step("config.load"); }
+    void Config::LoadLauncherInfo() { Test::Step("config.launcher"); }
     void Config::Save() { Test::Step("config.save"); }
 }
 
@@ -141,16 +145,15 @@ namespace AnyFSE::Tools::Elevated
 
 namespace AnyFSE::Tools::HomeApp
 {
-    bool Register(const Configuration::LauncherConfig &launcher) noexcept
+    void Register(const Configuration::LauncherConfig &launcher) noexcept
     {
         CHECK(&launcher == &Configuration::Config::Launcher);
         try
         {
-            return Test::Step("home.register");
+            Test::Step("home.register");
         }
         catch (...)
         {
-            return false;
         }
     }
 }
@@ -255,8 +258,8 @@ TEST_CASE("Registration uses the shared installation and current user's package 
     Test::Reset();
     REQUIRE(app::Register());
     const std::vector<std::string> expected = {
-        "config.load", "devmode.enable", "link.exe", "link.assets", "manifest", "index", "package.install",
-        "package.verify", "devmode.disable", "config.save", "home.read", "listener"
+        "config.load", "config.launcher", "devmode.enable", "link.exe", "link.assets", "manifest", "index", "package.install",
+        "package.verify", "devmode.disable", "home.read", "listener"
     };
     CHECK(Test::state.events == expected);
     REQUIRE(Test::state.links.size() == 2);
@@ -295,7 +298,7 @@ TEST_CASE("Registration reports package failure and preserves its error after De
 
 TEST_CASE("Registration exceptions restore Developer Mode and stop subsequent operations")
 {
-    for (const char *step : {"link.exe", "link.assets", "manifest", "index", "package.install", "package.verify", "config.save"})
+    for (const char *step : {"link.exe", "link.assets", "manifest", "index", "package.install", "package.verify"})
     {
         CAPTURE(step);
         Test::Reset();
@@ -347,19 +350,48 @@ TEST_CASE("Registration migrates an AnyFSE home app but preserves an unrelated h
     CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "home.register") == 1);
 }
 
-TEST_CASE("Home app registration failures are reported before Background startup")
+TEST_CASE("Home app migration failures do not prevent Background startup")
 {
     for (const char *step : {"home.write", "home.register"})
     {
         CAPTURE(step);
         Test::Reset();
         Test::state.homeApp = c::LegacyAppUserModelId;
-        Test::state.failAt = step;
-        const bool success = app::Register();
-        const DWORD error = GetLastError();
-        CHECK_FALSE(success);
-        CHECK(error == ERROR_INSTALL_FAILURE);
+        if (std::string(step) == "home.register") Test::state.throwAt = step;
+        else Test::state.failAt = step;
+        CHECK(app::Register());
         CHECK(Test::state.developerMode == 0);
-        CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "listener") == Test::state.events.end());
+        CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "home.register") == 1);
+        CHECK(Test::state.events.back() == "listener");
     }
+}
+
+TEST_CASE("Matching native home app icon skips HomeApp registration but registers the AnyFSE package")
+{
+    Test::Reset();
+    Test::state.homeApp = c::LegacyAppUserModelId;
+    AnyFSE::Configuration::Config::Launcher.IconFile = L"@" + Test::state.homeApp;
+    REQUIRE(app::Register());
+    CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "package.install") == 1);
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "home.write") == Test::state.events.end());
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "home.register") == Test::state.events.end());
+    CHECK(Test::state.homeApp == c::LegacyAppUserModelId);
+    CHECK(Test::state.events.back() == "listener");
+}
+
+TEST_CASE("HomeApp registration requires both a saved name and icon")
+{
+    Test::Reset();
+    Test::state.homeApp = c::LegacyAppUserModelId;
+    SUBCASE("Missing name") { AnyFSE::Configuration::Config::Launcher.Name.clear(); }
+    SUBCASE("Missing icon") { AnyFSE::Configuration::Config::Launcher.IconFile.clear(); }
+    SUBCASE("Missing both")
+    {
+        AnyFSE::Configuration::Config::Launcher.Name.clear();
+        AnyFSE::Configuration::Config::Launcher.IconFile.clear();
+    }
+    REQUIRE(app::Register());
+    CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "package.install") == 1);
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "home.register") == Test::state.events.end());
+    CHECK(Test::state.events.back() == "listener");
 }
