@@ -65,6 +65,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     LogManager::Initialize("AnyFSE", Config::LogLevel, Config::LogPath);
     log.Debug("\nApplication is started args: [%s]\n", lpCmdLine);
 
+    Config::LoadLauncherSettings();
+
     int exitCode = 0;
 
     if (

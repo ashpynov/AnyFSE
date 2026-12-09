@@ -37,10 +37,10 @@ static BOOL TestClose(HANDLE handle) { return handle == reinterpret_cast<HANDLE>
 #define GetTokenInformation TestTokenInformation
 #define CloseHandle TestClose
 #include "../src/Tools/Elevated.cpp"
-#include "../src/AppElevated/AppElevated.cpp"
-#include "../src/AppElevated/AppElevated.Handlers.cpp"
+#include "../src/AppTask/AppTask.cpp"
+#include "../src/AppTask/AppTask.Handlers.cpp"
 
-namespace task = AnyFSE::AppElevated;
+namespace task = AnyFSE::AppTask;
 
 namespace AnyFSE::Configuration
 {
@@ -118,13 +118,13 @@ TEST_CASE("SYSTEM Developer Mode handler writes the requested state and reports 
     TestDevModeWrite::succeeds = true;
     for (bool enable : { false, true })
     {
-        AnyFSE::AppElevated::SystemSetDevMode(enable);
+        AnyFSE::AppTask::SystemSetDevMode(enable);
         CHECK(TestDevModeWrite::key == c::AppModelUnlockRegKey);
         CHECK(TestDevModeWrite::valueName == c::AllowDevelopmentRegValue);
         CHECK(TestDevModeWrite::value == (enable ? 1u : 0u));
     }
     TestDevModeWrite::succeeds = false;
-    CHECK_THROWS_AS(AnyFSE::AppElevated::SystemSetDevMode(true), std::runtime_error);
+    CHECK_THROWS_AS(AnyFSE::AppTask::SystemSetDevMode(true), std::runtime_error);
     TestDevModeWrite::succeeds = true;
 }
 

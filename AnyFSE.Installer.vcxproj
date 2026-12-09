@@ -144,7 +144,7 @@
     <ClCompile Include="src\Configuration\Config.Launchers.cpp" />
     <ClCompile Include="src\App\Launchers.cpp" />
     <ClCompile Include="src\Tools\Elevated.cpp" />
-    <ClCompile Include="src\AppElevated\AppElevated.Handlers.cpp" />
+    <ClCompile Include="src\AppTask\AppTask.Handlers.cpp" />
     <ClCompile Include="src\Tools\WindowClosedEvent.cpp" />
     <ClCompile Include="src\Tools\Unicode.cpp" />
     <ClCompile Include="src\Tools\Window.cpp" />

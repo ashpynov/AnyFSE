@@ -141,11 +141,17 @@ namespace AnyFSE::Tools::Elevated
 
 namespace AnyFSE::Tools::HomeApp
 {
-    void Register(const Configuration::LauncherConfig &launcher)
+    bool Register(const Configuration::LauncherConfig &launcher) noexcept
     {
         CHECK(&launcher == &Configuration::Config::Launcher);
-        if (!Test::Step("home.register"))
-            throw std::runtime_error("Simulated HomeApp registration failure");
+        try
+        {
+            return Test::Step("home.register");
+        }
+        catch (...)
+        {
+            return false;
+        }
     }
 }
 

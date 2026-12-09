@@ -1,9 +1,9 @@
-#include "AppElevated.hpp"
+#include "AppTask.hpp"
 #include <stdexcept>
 #include "App/Constants.hpp"
 #include "Tools/Registry.hpp"
 
-namespace AnyFSE::AppElevated
+namespace AnyFSE::AppTask
 {
     namespace c = App::Constants;
 

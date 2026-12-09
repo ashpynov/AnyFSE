@@ -116,7 +116,7 @@
     <ClCompile Include="src\FluentDesign\Popup.cpp" />
     <ClCompile Include="src\Tools\Packages.cpp" />
     <ClCompile Include="src\Tools\Elevated.cpp" />
-    <ClCompile Include="src\AppElevated\AppElevated.Handlers.cpp" />
+    <ClCompile Include="src\AppTask\AppTask.Handlers.cpp" />
     <ClCompile Include="src\Tools\Event.cpp" />
     <ClCompile Include="src\Tools\Registry.cpp" />
     <ClCompile Include="src\Tools\Unicode.cpp" />

@@ -103,37 +103,49 @@ namespace AnyFSE::Tools::HomeApp
             || appUserModelId.compare(0, std::size(Constants::PackageNamePrefix) - 1, Constants::PackageNamePrefix) == 0;
     }
 
-    void Register(const Configuration::LauncherConfig &launcher)
+    void Register(const Configuration::LauncherConfig &launcher) noexcept
     {
-        const std::wstring packageName = std::wstring(Constants::HomeAppPackageNamePrefix) + Paths::UserId();
-        const std::wstring packageFamilyName = packageName + L"_" + Constants::PackagePublisherId;
-
-        if (launcher.Type == LauncherType::Native || launcher.Type == LauncherType::None)
+        try
         {
-            Packages::RemovePackage(packageFamilyName);
-            return;
+
+            const std::wstring packageName = std::wstring(Constants::HomeAppPackageNamePrefix) + Paths::UserId();
+            const std::wstring packageFamilyName = packageName + L"_" + Constants::PackagePublisherId;
+
+            if (launcher.Type == LauncherType::Native || launcher.Type == LauncherType::None)
+            {
+                Packages::RemovePackage(packageFamilyName);
+                return;
+            }
+
+            const Tools::DevMode developerMode;
+            const fs::path homeAppAssetsRoot = Paths::HomeAppPath() / Constants::AssetsDirectory;
+            const fs::path manifestPath = Paths::HomeAppPath() / Constants::AppxManifestFile;
+            const std::wstring displayName = launcher.Name.empty() ? L"AnyFSE" : launcher.Name;
+
+            Packages::RemovePackage(packageFamilyName, true);
+            fs::create_directories(homeAppAssetsRoot);
+            Packages::CreateLink(Paths::InstallPath(), Constants::AnyFseExe, Paths::HomeAppPath());
+            Packages::WriteManifest(Paths::InstallPath() / Constants::HomeAppManifestTemplateFile, manifestPath, packageName, displayName);
+            GenerateLogos(launcher, homeAppAssetsRoot);
+            GenerateResourceIndex(Paths::HomeAppPath(), packageName);
+            fs::copy_file(Paths::InstallPath() / Constants::CustomCapabilityFile, Paths::HomeAppPath() / Constants::CustomCapabilityFile,
+                fs::copy_options::overwrite_existing);
+
+            if (!Packages::InstallPackage(manifestPath, Paths::HomeAppPath()))
+                throw std::runtime_error("HomeApp package registration failed");
+
+            const std::wstring appUserModelId = packageFamilyName + L"!" + Constants::PackageApplicationId;
+            Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, appUserModelId);
+
+            log.Info("Registered HomeApp: %s", Unicode::to_string(appUserModelId).c_str());
         }
-
-        const Tools::DevMode developerMode;
-        const fs::path homeAppAssetsRoot = Paths::HomeAppPath() / Constants::AssetsDirectory;
-        const fs::path manifestPath = Paths::HomeAppPath() / Constants::AppxManifestFile;
-        const std::wstring displayName = launcher.Name.empty() ? L"AnyFSE" : launcher.Name;
-
-        Packages::RemovePackage(packageFamilyName, true);
-        fs::create_directories(homeAppAssetsRoot);
-        Packages::CreateLink(Paths::InstallPath(), Constants::AnyFseExe, Paths::HomeAppPath());
-        Packages::WriteManifest(Paths::InstallPath() / Constants::HomeAppManifestTemplateFile, manifestPath, packageName, displayName);
-        GenerateLogos(launcher, homeAppAssetsRoot);
-        GenerateResourceIndex(Paths::HomeAppPath(), packageName);
-        fs::copy_file(Paths::InstallPath() / Constants::CustomCapabilityFile, Paths::HomeAppPath() / Constants::CustomCapabilityFile,
-            fs::copy_options::overwrite_existing);
-
-        if (!Packages::InstallPackage(manifestPath, Paths::HomeAppPath()))
-            throw std::runtime_error("HomeApp package registration failed");
-
-        const std::wstring appUserModelId = packageFamilyName + L"!" + Constants::PackageApplicationId;
-        Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, appUserModelId);
-
-        log.Info("Registered HomeApp: %s", Unicode::to_string(appUserModelId).c_str());
+        catch(const std::exception& e)
+        {
+            log.Error(e, "Registration failed");
+        }
+        catch (...)
+        {
+            log.Error("Registration failed");
+        }
     }
 }

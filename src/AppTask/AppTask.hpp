@@ -3,7 +3,7 @@
 #include <functional>
 #include <string>
 
-namespace AnyFSE::AppElevated
+namespace AnyFSE::AppTask
 {
     // Register handlers at startup, before calling CallHandler().
     void Register(const std::wstring &name, std::function<void()> handler, bool runAsSystem = false);

@@ -37,7 +37,6 @@
 #include "Tools/List.hpp"
 #include "Tools/Unicode.hpp"
 #include "App/Constants.hpp"
-#include "Tools/HomeApp.hpp"
 #include "Tools/DoubleBufferedPaint.hpp"
 #include "Tools/Window.hpp"
 #include "Tools/Process.hpp"
@@ -863,9 +862,6 @@ namespace AnyFSE::App::AppSettings::Settings
 
     void SettingsDialog::SaveSettings()
     {
-        const std::wstring launcherName = Config::Launcher.Name;
-        const std::wstring launcherPath = Config::Launcher.StartCommand;
-
         for (Page::SettingsPage* page : m_pages)
         {
             page->SaveControls();
@@ -873,17 +869,6 @@ namespace AnyFSE::App::AppSettings::Settings
 
         Config::Save();
 
-        if (launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand)
-        {
-            try
-            {
-                HomeApp::Register(Config::Launcher);
-            }
-            catch (const std::exception &error)
-            {
-                log.Error(error, "Cannot register the launcher HomeApp package");
-            }
-        }
         if (!Ally::UpdateBackground())
             Ally::EnsureBackground();
     }

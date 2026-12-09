@@ -107,10 +107,10 @@ HomeApp регистрируется для пользовательского l
 
 Обе задачи создаёт установщик в корне планировщика. Реализация: [ScheduledTask.cpp](src/AppInstaller/ScheduledTask.cpp)
 Вызов задач остаётся в [Tools/Elevated.cpp](src/Tools/Elevated.cpp),
-обработка команд находится в [AppElevated.cpp](src/AppElevated/AppElevated.cpp), namespace `AnyFSE::AppElevated`.
-Обработчики собраны в `AnyFSE.Task.exe` ([точка входа](src/AppElevated/AppElevated.cpp)).
+обработка команд находится в [AppTask.cpp](src/AppTask/AppTask.cpp), namespace `AnyFSE::AppTask`.
+Обработчики собраны в `AnyFSE.Task.exe` ([точка входа](src/AppTask/AppTask.cpp)).
 Основное приложение, Settings, установщик и деинсталлятор подключают только реализацию вызова задач.
-Установщик и деинсталлятор также подключают `AppElevated.Handlers.cpp` для прямого изменения Device Form.
+Установщик и деинсталлятор также подключают `AppTask.Handlers.cpp` для прямого изменения Device Form.
 
 | Задача | Контекст | Команда | Назначение |
 | --- | --- | --- | --- |

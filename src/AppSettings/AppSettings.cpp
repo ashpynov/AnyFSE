@@ -28,6 +28,7 @@
 #include "Tools/Process.hpp"
 #include "Tools/Localization.hpp"
 #include "Tools/Paths.hpp"
+#include "Tools/HomeApp.hpp"
 
 #include "AppSettings/SettingsDialog.hpp"
 #include "AppRegister/AppRegister.hpp"
@@ -54,6 +55,7 @@ int WINAPI Main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, i
     }
 
     Config::Load();
+    Config::LoadLauncherSettings();
     Config::GetStartupConfigured();
     AnyFSE::Tools::Localization::Initialize(Config::Locale);
 
@@ -65,15 +67,26 @@ int WINAPI Main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, i
         if (registrationResult != IDOK || !AnyFSE::App::IsRegistered())
             return registrationResult == -1 ? 1 : IDCANCEL;
         Config::Load();
+        Config::LoadLauncherSettings();
         Config::GetStartupConfigured();
     }
     AnyFSE::Logging::LogManager::Initialize("AnyFSE.Settings", Config::LogLevel, Config::LogPath);
 
+    bool registerHomeApp = false;
     int result = 0;
     do
     {
+        const std::wstring launcherName = Config::Launcher.Name;
+        const std::wstring launcherPath = Config::Launcher.StartCommand;
         result = (int)AnyFSE::App::AppSettings::Settings::SettingsDialog().Show(hInstance);
+        registerHomeApp = registerHomeApp || launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand;
     } while (result == IDRETRY);
+
+    // Apply the final launcher once all settings dialogs have closed, including language changes.
+    if (registerHomeApp)
+    {
+        HomeApp::Register(Config::Launcher);
+    }
     return result;
 };
 

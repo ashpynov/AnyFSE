@@ -44,7 +44,7 @@
 #include "Tools/Localization.hpp"
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
-#include "AppElevated/AppElevated.hpp"
+#include "AppTask/AppTask.hpp"
 #include "Ally/Services.hpp"
 #include "AppInstaller/ScheduledTask.hpp"
 
@@ -617,7 +617,7 @@ namespace AnyFSE
             throw Logging::Logger::APIError(serviceStopped ? GetLastError() : serviceError);
 
         if (mode == UninstallMode::Full)
-            AppElevated::RestoreGamingPC();
+            AppTask::RestoreGamingPC();
 
         if (mode == UninstallMode::Downgrade)
             Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Paths::AppUserModelId());

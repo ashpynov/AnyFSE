@@ -1,4 +1,4 @@
-#include "AppElevated.hpp"
+#include "AppTask.hpp"
 
 #include <windows.h>
 #include <exception>
@@ -18,7 +18,7 @@
 
 #pragma comment(lib, "advapi32.lib")
 
-namespace AnyFSE::AppElevated
+namespace AnyFSE::AppTask
 {
     namespace c = App::Constants;
 
@@ -157,5 +157,5 @@ namespace AnyFSE::AppElevated
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int)
 {
-    return AnyFSE::AppElevated::Run(commandLine);
+    return AnyFSE::AppTask::Run(commandLine);
 }

@@ -1,8 +1,6 @@
 #include "AppRegister.hpp"
 
 #include <filesystem>
-#include <exception>
-#include "Logging/LogManager.hpp"
 #include "App/Constants.hpp"
 #include "Configuration/Config.hpp"
 #include "Tools/HomeApp.hpp"
@@ -49,21 +47,8 @@ namespace AnyFSE::App
         const std::wstring homeApp = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
         if (homeApp == c::LegacyAppUserModelId || homeApp.compare(0, std::size(c::PackageNamePrefix) - 1, c::PackageNamePrefix) == 0)
         {
-            if (!Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId()))
-            {
-                SetLastError(ERROR_INSTALL_FAILURE);
-                return false;
-            }
-            try
-            {
-                Tools::HomeApp::Register(Config::Launcher);
-            }
-            catch (const std::exception &error)
-            {
-                LogManager::GetLogger("Register").Error(error, "Cannot register the launcher HomeApp package");
-                SetLastError(ERROR_INSTALL_FAILURE);
-                return false;
-            }
+            Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId());
+            Tools::HomeApp::Register(Config::Launcher);
         }
         Elevated::StartBackground();
         return true;

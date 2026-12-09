@@ -27,7 +27,7 @@
 
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
-#include "AppElevated/AppElevated.hpp"
+#include "AppTask/AppTask.hpp"
 #include "AppInstaller.hpp"
 #include "InstallMode.hpp"
 #include "AppRegister/AppRegister.hpp"
@@ -102,7 +102,7 @@ namespace AnyFSE
                 return false;
             }
             if (!GamingExperience::IsGamingHandheld()
-                && (!AppElevated::EnableGamingHandheld() || !GamingExperience::IsGamingHandheld()))
+                && (!AppTask::EnableGamingHandheld() || !GamingExperience::IsGamingHandheld()))
             {
                 log.Error("Cannot enable Gaming Handheld mode");
                 return false;

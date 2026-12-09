@@ -39,7 +39,7 @@
 #include "Tools/Localization.hpp"
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
-#include "AppElevated/AppElevated.hpp"
+#include "AppTask/AppTask.hpp"
 #include "AppInstaller.hpp"
 #include "AppInstaller/Zip.hpp"
 #include "Logging/LogManager.hpp"
@@ -230,7 +230,7 @@ namespace AnyFSE
 
     void AppInstaller::OnEnableHomeAppSelection()
     {
-        if (AppElevated::EnableGamingHandheld())
+        if (AppTask::EnableGamingHandheld())
         {
             OnInstall();
         }

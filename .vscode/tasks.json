@@ -33,23 +33,6 @@
         },
         {
             "type": "shell",
-            "label": "Check installer syntax",
-            "command": "powershell.exe",
-            "args": [
-                "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/Check-Syntax.ps1", "-Architecture", "x64",
-                "/nologo", "/Zs", "/std:c++17", "/EHsc", "/DUNICODE", "/D_UNICODE", "/DOFFLINE_INSTALLER", "/Isrc",
-                "src/AppInstaller/AppInstaller.cpp", "src/AppInstaller/AppInstaller_Install.cpp",
-                "src/AppInstaller/AppInstaller_Page.cpp", "src/Tools/Packages.cpp",
-                "src/Tools/Paths.cpp", "src/App/Launchers.cpp", "src/Ally/ProfileParser.cpp",
-                "src/AppInstaller/AppUninstaller.cpp", "src/Tools/Process.cpp", "src/AppInstaller/ScheduledTask.cpp",
-                "src/Tools/Elevated.cpp", "src/AppElevated/AppElevated.Handlers.cpp",
-                "src/AppElevated/AppElevated.cpp",
-                "src/App/CmdLine.cpp", "src/App/Main.cpp"
-            ],
-            "problemMatcher": ["$msCompile"]
-        },
-        {
-            "type": "shell",
             "label": "Build AnyFSE Release",
             "command": "msbuild.exe",
             "args": [
@@ -113,7 +96,7 @@
                 "-property:Offline=Offline",
                 "-property:Configuration=Release",
                 "-property:Platform=x64",
-                "-property:SELF_SIGN=true"
+                "-property:SELF_SIGN=false"
             ],
             "problemMatcher": [
                 "$msCompile"
