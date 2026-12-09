@@ -44,6 +44,24 @@ namespace AnyFSE
     namespace fs = std::filesystem;
     static Logger log = LogManager::GetLogger("Installer");
 
+    static void StopBackground()
+    {
+        const HWND window = FindWindow(Constants::BackgroundWindowClass, nullptr);
+        if (!window)
+            return;
+
+        DWORD processId = 0;
+        const DWORD threadId = GetWindowThreadProcessId(window, &processId);
+        if (!threadId)
+            return;
+
+        const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, processId);
+        if (PostThreadMessage(threadId, WM_QUIT, 0, 0) && process)
+            WaitForSingleObject(process, 5000);
+        if (process)
+            CloseHandle(process);
+    }
+
     static void MigrateConfiguration()
     {
         const fs::path configPath = Paths::ConfigPath() / Constants::AnyFseConfigFile;
@@ -110,8 +128,9 @@ namespace AnyFSE
 #endif
 
             SetCurrentProgress(Translate(L"installerStopExistingApp"));
-            CheckSuccess(DisableInjectorService() && Process::KillAllByName(Constants::AnyFseExe)
-                && Process::KillAllByName(Constants::ElevatedExe));
+            StopBackground();
+            const std::wstring taskProcesses = std::wstring(Constants::TaskExe) + L";" + Constants::LegacyElevatedExe;
+            CheckSuccess(DisableInjectorService() && Process::KillAllByName(taskProcesses) && Process::KillAllByName(Constants::AnyFseExe));
 
             MigrateConfiguration();
 

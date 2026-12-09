@@ -65,14 +65,14 @@ namespace Ally
 
     inline std::map<Ally::EventCode,  std::function<void()>> ButtonBind;
     void Load();
-    DWORD WINAPI HIDListener(LPVOID lpParam);
+    DWORD WINAPI Background(LPVOID lpParam);
 
     void EnableACSEInjector(bool bEnable);
     bool IsNativeHandlerEnabled();
     bool IsInjectorEnabled();
-    bool UpdateHidListener();
+    bool UpdateBackground();
 
-    bool EnsureListener();
+    bool EnsureBackground();
     bool CheckListener();
     bool SetupListener();
     bool WaitListener();

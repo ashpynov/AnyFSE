@@ -31,7 +31,7 @@ Crockford Base32 в нижнем регистре, затем через деф�
 ```text
 %PROGRAMFILES%\AnyFSE\
   AnyFSE.exe
-  AnyFSE.Elevated.exe
+  AnyFSE.Task.exe
   AnyFSE.Settings.dll
   AnyFSE.ACSEFilterHook.dll
   AnyFSE.ACSEFilterInjector.exe
@@ -108,25 +108,25 @@ HomeApp регистрируется для пользовательского l
 Обе задачи создаёт установщик в корне планировщика. Реализация: [ScheduledTask.cpp](src/AppInstaller/ScheduledTask.cpp)
 Вызов задач остаётся в [Tools/Elevated.cpp](src/Tools/Elevated.cpp),
 обработка команд находится в [AppElevated.cpp](src/AppElevated/AppElevated.cpp), namespace `AnyFSE::AppElevated`.
-Обработчики собраны в отдельный `AnyFSE.Elevated.exe` ([точка входа](src/AppElevated/AppElevated.cpp)).
+Обработчики собраны в `AnyFSE.Task.exe` ([точка входа](src/AppElevated/AppElevated.cpp)).
 Основное приложение, Settings, установщик и деинсталлятор подключают только реализацию вызова задач.
 Установщик и деинсталлятор также подключают `AppElevated.Handlers.cpp` для прямого изменения Device Form.
 
 | Задача | Контекст | Команда | Назначение |
 | --- | --- | --- | --- |
-| `AnyFSE System Helper` | SYSTEM, `S-1-5-18` | `AnyFSE.Elevated.exe /systemtask-$(Arg0) /event-$(Arg1)` | Включение и восстановление режима разработчика |
-| `AnyFSE` | Группа Administrators, `S-1-5-32-544`, наивысшие привилегии | `AnyFSE.Elevated.exe /task-$(Arg0) /event-$(Arg1)` | Запуск launcher, startup-приложений и HID listener через основной EXE; изменение Device Form |
+| `AnyFSE System Helper` | SYSTEM, `S-1-5-18` | `AnyFSE.Task.exe /systemtask-$(Arg0) /event-$(Arg1)` | Включение и восстановление режима разработчика |
+| `AnyFSE Task` | Группа Users, `S-1-5-32-545`, наивысшие доступные права | `AnyFSE.Task.exe /task-$(Arg0) /event-$(Arg1)` | Запуск launcher, startup-приложений и Background через основной EXE, изменение Device Form |
 
 Исполняемый файл и рабочая папка задач находятся в общей папке установки. Задачи не создаются отдельно для каждого пользователя.
-Админская задача запускается через `RunEx` с идентификатором сеанса вызывающего процесса; системная — через `Run`.
+Приложение запускает `AnyFSE Task` через `RunEx` с идентификатором сеанса вызывающего процесса, а системную задачу через `Run`.
 Аргумент команды выбирает заранее зарегистрированный обработчик, аргумент события используется для ожидания завершения.
 
-`AnyFSE.Elevated.exe` не загружает пользовательскую конфигурацию.
-Системные обработчики пишут в `%PROGRAMDATA%\AnyFSE\logs\AnyFSE.SystemHelper.log`, админские — в `AnyFSE.Elevated.log` в том же каталоге.
-Обработчики запуска вызывают `AnyFSE.exe /launcher` и `AnyFSE.exe /adminapps`; дочерний процесс наследует повышенный токен,
-загружает конфигурацию и запускает launcher или startup-приложения с признаком `AsAdmin`.
-HID-обработчик запускает основной `AnyFSE.exe /HidListenerJob` из общей папки установки.
-Манифест `AnyFSE.Elevated.exe` требует административных прав; контекст SYSTEM или администратора задаёт планировщик.
+Системные обработчики пишут в `%PROGRAMDATA%\AnyFSE\logs\AnyFSE.SystemHelper.log`, пользовательские пишут `AnyFSE.Task.log` в журнал пользователя.
+Обработчики запуска вызывают `AnyFSE.exe /launcher` и `AnyFSE.exe /adminapps`. Дочерний процесс наследует токен задачи и загружает конфигурацию.
+При входе пользователя и подключении к локальному сеансу Планировщик запускает `AnyFSE Task` без подстановки аргументов.
+В этом случае `AnyFSE.Task.exe` проверяет файл конфигурации, окно `AnyFSE Background` и настройки, затем при необходимости запускает
+`AnyFSE.exe /Background`. Приложение запрашивает запуск слушателя через `Elevated::StartBackground()`.
+Манифест `AnyFSE.Task.exe` использует `AsInvoker`. Планировщик выбирает токен SYSTEM или наивысший доступный токен пользователя.
 Регистрация HomeApp выполняется непосредственно в процессе Settings или регистрации базового пакета.
 Для подготовки символических ссылок режим разработчика временно включается через SYSTEM Helper.
 

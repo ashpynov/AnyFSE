@@ -124,7 +124,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="AnyFSE.Elevated.vcxproj">
+        <ProjectReference Include="AnyFSE.Task.vcxproj">
             <Project>{C7BEA04E-A7DC-48F5-8E3A-9CFFCD78BE47}</Project>
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <LinkLibraryDependencies>false</LinkLibraryDependencies>

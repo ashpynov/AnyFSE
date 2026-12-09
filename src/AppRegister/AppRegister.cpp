@@ -5,13 +5,12 @@
 #include "Logging/LogManager.hpp"
 #include "App/Constants.hpp"
 #include "Configuration/Config.hpp"
-#include "Tools/Autorun.hpp"
 #include "Tools/HomeApp.hpp"
 #include "Tools/DevMode.hpp"
+#include "Tools/Elevated.hpp"
 #include "Tools/Packages.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/PriIndexer.hpp"
-#include "Tools/Process.hpp"
 #include "Tools/Registry.hpp"
 
 namespace AnyFSE::App
@@ -66,8 +65,7 @@ namespace AnyFSE::App
                 return false;
             }
         }
-        Autorun::UpdateHidListenerRegistration();
-        Process::StartProtocol(c::AnyFseProtocolHidListener);
+        Elevated::StartBackground();
         return true;
     }
 }

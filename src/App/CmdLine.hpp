@@ -27,17 +27,14 @@
 
 namespace AnyFSE::App::CmdLine
 {
-    bool AsHidListener(LPSTR lpCmdLine);
-    bool AsHidListenerJob(LPSTR lpCmdLine);
     bool AsFSE(LPSTR lpCmdLine);
     bool AsFSENow(LPSTR lpCmdLine);
     bool AsFSEReboot(LPSTR lpCmdLine);
     bool AsSettings(LPSTR lpCmdLine);
 
-    bool HidListenerJob(LPSTR lpCmdLine, int &result);
+    bool Background(LPSTR lpCmdLine, int &result);
     bool Launcher(LPSTR lpCmdLine, int &result);
     bool AdminApps(LPSTR lpCmdLine, int &result);
-    bool HidListener(LPSTR lpCmdLine, int &result);
     bool FSE(LPSTR lpCmdLine, int &result);
     bool Settings(LPSTR lpCmdLine, int &result);
 };

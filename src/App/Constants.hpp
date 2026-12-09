@@ -18,7 +18,8 @@ namespace AnyFSE::App::Constants
     // Product files
     inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
-    inline constexpr wchar_t ElevatedExe[] = L"AnyFSE.Elevated.exe";
+    inline constexpr wchar_t TaskExe[] = L"AnyFSE.Task.exe";
+    inline constexpr wchar_t LegacyElevatedExe[] = L"AnyFSE.Elevated.exe";
     inline constexpr wchar_t LauncherArgument[] = L"/launcher";
     inline constexpr char LauncherArgumentA[] = "/launcher";
     inline constexpr wchar_t AdminAppsArgument[] = L"/adminapps";
@@ -28,12 +29,12 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t AppLocalCacheDirectory[] = L"LocalCache";
     inline constexpr wchar_t AppTempStateDirectory[] = L"TempState";
     inline constexpr const wchar_t* PopupperProcessNames[] = { L"SystemSettings.exe", L"RtkUWP.exe", L"Nahimic3.exe" };
-    inline constexpr wchar_t AnyFseTaskName[] = L"AnyFSE";
+    inline constexpr wchar_t AnyFseTaskName[] = L"AnyFSE Task";
     inline constexpr wchar_t ElevatedStartLauncher[] = L"StartLauncher";
     inline constexpr wchar_t ElevatedStartupApps[] = L"StartupApps";
     inline constexpr wchar_t ElevatedEnableGamingHandheld[] = L"EnableGamingHandheld";
     inline constexpr wchar_t ElevatedRestoreGamingPC[] = L"RestoreGamingPC";
-    inline constexpr wchar_t ElevatedHidListener[] = L"ElevatedHidListener";
+    inline constexpr wchar_t ElevatedBackground[] = L"Background";
 
     inline constexpr wchar_t AnyFseTaskArgument[] = L"/task-$(Arg0) /event-$(Arg1)";
     inline constexpr char AnyFseTaskArgumentA[] = "/task-";
@@ -133,10 +134,8 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t UpdaterCommandMessage[] = L"AnyFSE.Updater.Command";
     inline constexpr wchar_t AnyFseProtocolSettings[] = L"anyfse://settings";
     inline constexpr wchar_t ProtocolSeparator[] = L"://";
-    inline constexpr wchar_t AnyFseProtocolHidListener[] = L"anyfse://HidListener";
-    inline constexpr wchar_t HidListenerArgument[] = L"/HidListener";
-    inline constexpr wchar_t HidListenerAutorunKey[] = L"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-    inline constexpr wchar_t HidListenerAutorunValue[] = L"AnyFSE Hotkeys";
+    inline constexpr wchar_t BackgroundArgument[] = L"/Background";
+    inline constexpr wchar_t BackgroundWindowClass[] = L"AnyFSE Background";
     inline constexpr wchar_t MainWindowClass[] = L"AnyFSE";
     inline constexpr wchar_t VideoWindowClass[] = L"AnyFSE.VideoWindow";
     inline constexpr wchar_t SettingsDialogClass[] = L"AnyFSESettingsDialogClass";

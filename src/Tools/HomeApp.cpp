@@ -117,7 +117,7 @@ namespace AnyFSE::Tools::HomeApp
         const Tools::DevMode developerMode;
         const fs::path homeAppAssetsRoot = Paths::HomeAppPath() / Constants::AssetsDirectory;
         const fs::path manifestPath = Paths::HomeAppPath() / Constants::AppxManifestFile;
-        const std::wstring displayName = launcher.Name.empty() ? Constants::AnyFseTaskName : launcher.Name;
+        const std::wstring displayName = launcher.Name.empty() ? L"AnyFSE" : launcher.Name;
 
         Packages::RemovePackage(packageFamilyName, true);
         fs::create_directories(homeAppAssetsRoot);

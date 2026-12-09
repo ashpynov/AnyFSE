@@ -8,6 +8,7 @@
 #include "Ally/Handlers.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
+#include "Tools/Elevated.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Registry.hpp"
@@ -33,8 +34,7 @@ namespace Ally
         const char* combination;
     };
 
-    static Logger log = LogManager::GetLogger("HIDListener");
-    static const wchar_t *HidListenerClass = L"HIDListener";
+    static Logger log = LogManager::GetLogger("Background");
     static constexpr int HotkeyEnterFSEWithReboot = (int)GamingExperience::ConfirmationMode::Reboot;
     static constexpr int HotkeyEnterFSENow = (int)GamingExperience::ConfirmationMode::Now;
     static constexpr UINT ControlModeModifiers = MOD_WIN | MOD_ALT | MOD_CONTROL | MOD_NOREPEAT;
@@ -355,6 +355,12 @@ namespace Ally
             ButtonBind[key]();
     }
 
+    static void ReleaseMode(bool &modePressed, Controller &controller)
+    {
+        modePressed = false;
+        controller.Stop();
+    }
+
     void OnInput(bool hidEnabled, HANDLE hDevice, HRAWINPUT rawInput, bool* pbModePressed, Controller& controller,
                  HWND hwnd, EventCode& pressedKey)
     {
@@ -399,8 +405,7 @@ namespace Ally
             {
                 if (*pbModePressed)
                 {
-                    *pbModePressed = false;
-                    controller.Stop();
+                    ReleaseMode(*pbModePressed, controller);
                 }
             }
             else if (*pbModePressed &&
@@ -493,8 +498,11 @@ namespace Ally
         }
     }
 
-    DWORD WINAPI HIDListener(LPVOID lpParam)
+    DWORD WINAPI Background(LPVOID lpParam)
     {
+        if (FindWindow(Constants::BackgroundWindowClass, NULL) != NULL)
+            return 0;
+
         bool hidEnabled = (Config::AllyHidEnable || Config::AllyHidModeMouse) && Ally::IsSupported();
         if (!hidEnabled && !Config::HotkeysEnable && !(Config::AllyControlModeHotkeys && Ally::IsSupported()))
         {
@@ -502,11 +510,6 @@ namespace Ally
         }
 
         HANDLE hDevice = hidEnabled ? Ally::FindHIDDevice() : NULL;
-
-        if (FindWindow(HidListenerClass,NULL) != NULL)
-        {
-            return -1;
-        }
 
         AnyFSE::Tools::EnablePowerEfficencyMode(true);
         if (hidEnabled)
@@ -518,10 +521,10 @@ namespace Ally
         WNDCLASS wc = {0};
         wc.lpfnWndProc = DefWindowProc;
         wc.hInstance = GetModuleHandle(NULL);
-        wc.lpszClassName = HidListenerClass;
+        wc.lpszClassName = Constants::BackgroundWindowClass;
         RegisterClass(&wc);
 
-        HWND hwnd = CreateWindow(HidListenerClass, NULL, 0, 0, 0, 0, 0, NULL, NULL, GetModuleHandle(NULL), NULL);
+        HWND hwnd = CreateWindow(Constants::BackgroundWindowClass, NULL, 0, 0, 0, 0, 0, NULL, NULL, GetModuleHandle(NULL), NULL);
         if (!hwnd)
         {
             return -1;
@@ -578,7 +581,7 @@ namespace Ally
             DispatchMessage(&msg);
         }
         FinishPress(hwnd, pressedKey, false);
-        controller.Stop();
+        ReleaseMode(bModePressed, controller);
         UnregisterHotKey(hwnd, HotkeyEnterFSEWithReboot);
         UnregisterHotKey(hwnd, HotkeyEnterFSENow);
         for (const ControlModeHotkey& hotkey : controlModeHotkeys)
@@ -632,9 +635,9 @@ namespace Ally
         return 0 != Process::FindFirstByExe(Constants::InjectorExe);
     }
 
-    bool UpdateHidListener()
+    bool UpdateBackground()
     {
-        HWND hWnd = FindWindow(Ally::HidListenerClass, L"");
+        HWND hWnd = FindWindow(Constants::BackgroundWindowClass, L"");
         if (hWnd)
         {
             if (PostMessage(hWnd, WM_USER, 0, 0))
@@ -644,12 +647,12 @@ namespace Ally
         return false;
     }
 
-    bool EnsureListener()
+    bool EnsureBackground()
     {
         if (Ally::CheckListener())
         {
             log.Debug("Background HID/hotkey listener is not running; starting it\n");
-            Process::StartProtocol(Constants::AnyFseProtocolHidListener);
+            Elevated::StartBackground();
         }
         return false;
     }
@@ -658,13 +661,13 @@ namespace Ally
     {
         return (Config::HotkeysEnable ||
             ((Config::AllyHidEnable || Config::AllyHidModeMouse || Config::AllyControlModeHotkeys) && Ally::IsSupported()))
-            && FindWindow(HidListenerClass, NULL) == NULL;
+            && FindWindow(Constants::BackgroundWindowClass, NULL) == NULL;
     }
 
     bool SetupListener()
     {
         DWORD threadId = 0;
-        hHidThread = CreateThread(NULL, 0, HIDListener, NULL, 0, &threadId);
+        hHidThread = CreateThread(NULL, 0, Background, NULL, 0, &threadId);
         return hHidThread != NULL;
     }
 

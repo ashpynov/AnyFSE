@@ -45,6 +45,9 @@ namespace task = AnyFSE::AppElevated;
 namespace AnyFSE::Configuration
 {
     LogLevels Config::LogLevel = LogLevels::Disabled;
+    std::wstring Config::LogPath;
+    bool Config::IsConfigured() { return false; }
+    bool Config::IsBackgroundEnabled() { return false; }
 
     void Config::Load()
     {

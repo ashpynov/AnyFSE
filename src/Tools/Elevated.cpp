@@ -108,9 +108,9 @@ namespace AnyFSE::Tools::Elevated
         return Call(c::ElevatedStartupApps);
     }
 
-    bool StartHidListener()
+    bool StartBackground()
     {
-        return Call(c::ElevatedHidListener);
+        return Call(c::ElevatedBackground);
     }
 
     bool EnableGamingHandheld()

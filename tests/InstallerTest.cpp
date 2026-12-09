@@ -10,13 +10,11 @@
 #include "AppRegister/AppRegister.hpp"
 #include "Configuration/Config.hpp"
 #include "Logging/LogManager.hpp"
-#include "Tools/Autorun.hpp"
 #include "Tools/HomeApp.hpp"
 #include "Tools/Elevated.hpp"
 #include "Tools/Packages.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/PriIndexer.hpp"
-#include "Tools/Process.hpp"
 #include "Tools/Registry.hpp"
 
 namespace Test
@@ -59,7 +57,6 @@ namespace Test
         bool verifiedAllUsers = false;
         std::wstring homeAppKey;
         std::wstring homeAppValue;
-        std::wstring protocol;
     };
 
     State state;
@@ -126,6 +123,8 @@ namespace AnyFSE::Tools::Registry
 
 namespace AnyFSE::Tools::Elevated
 {
+    bool StartBackground() { return Test::Step("listener"); }
+
     bool SetDevMode(bool enable)
     {
         if (Test::state.developerMode == (enable ? 1u : 0u))
@@ -191,20 +190,6 @@ namespace AnyFSE::Tools::PriIndexer
     }
 }
 
-namespace AnyFSE::Tools::Autorun
-{
-    void UpdateHidListenerRegistration() { Test::Step("autorun"); }
-}
-
-namespace AnyFSE::Tools::Process
-{
-    DWORD StartProtocol(const std::wstring &command)
-    {
-        Test::state.protocol = command;
-        return Test::Step("listener") ? 1 : 0;
-    }
-}
-
 namespace AnyFSE::Logging
 {
     Logger::Logger(const std::string &name) : m_loggerName(name) {}
@@ -265,7 +250,7 @@ TEST_CASE("Registration uses the shared installation and current user's package 
     REQUIRE(app::Register());
     const std::vector<std::string> expected = {
         "config.load", "devmode.enable", "link.exe", "link.assets", "manifest", "index", "package.install",
-        "package.verify", "devmode.disable", "config.save", "home.read", "autorun", "listener"
+        "package.verify", "devmode.disable", "config.save", "home.read", "listener"
     };
     CHECK(Test::state.events == expected);
     REQUIRE(Test::state.links.size() == 2);
@@ -284,7 +269,6 @@ TEST_CASE("Registration uses the shared installation and current user's package 
     CHECK(Test::state.externalLocation == Test::PackageRoot);
     CHECK(Test::state.verifiedFamily == Test::FamilyName);
     CHECK_FALSE(Test::state.verifiedAllUsers);
-    CHECK(Test::state.protocol == c::AnyFseProtocolHidListener);
     CHECK(Test::state.developerMode == 0);
 }
 
@@ -357,7 +341,7 @@ TEST_CASE("Registration migrates an AnyFSE home app but preserves an unrelated h
     CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "home.register") == 1);
 }
 
-TEST_CASE("Home app registration failures are reported before autorun and listener startup")
+TEST_CASE("Home app registration failures are reported before Background startup")
 {
     for (const char *step : {"home.write", "home.register"})
     {
@@ -370,7 +354,6 @@ TEST_CASE("Home app registration failures are reported before autorun and listen
         CHECK_FALSE(success);
         CHECK(error == ERROR_INSTALL_FAILURE);
         CHECK(Test::state.developerMode == 0);
-        CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "autorun") == Test::state.events.end());
         CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "listener") == Test::state.events.end());
     }
 }

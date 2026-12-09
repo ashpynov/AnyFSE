@@ -611,12 +611,10 @@ namespace AnyFSE
         ToolsEx::ScheduledTask::Delete(Constants::SystemHelperTaskName);
         const bool serviceStopped = Ally::Services::DisableInjectorService();
         const DWORD serviceError = serviceStopped ? ERROR_SUCCESS : GetLastError();
-        const std::wstring processNames = std::wstring(Constants::AnyFseExe) + L";" + Constants::ElevatedExe + L";" + Constants::InjectorExe;
+        const std::wstring processNames = std::wstring(Constants::AnyFseExe) + L";" + Constants::TaskExe + L";" + Constants::InjectorExe;
         const bool processesStopped = Process::KillAllByName(processNames);
         if (!serviceStopped || !processesStopped)
             throw Logging::Logger::APIError(serviceStopped ? GetLastError() : serviceError);
-
-        Registry::DeleteValue(Constants::HidListenerAutorunKey, Constants::HidListenerAutorunValue);
 
         if (mode == UninstallMode::Full)
             AppElevated::RestoreGamingPC();

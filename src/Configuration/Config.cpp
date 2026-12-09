@@ -126,9 +126,9 @@ namespace AnyFSE::Configuration
         return config;
     }
 
-    bool Config::IsHidListenerEnabled()
+    bool Config::IsBackgroundEnabled()
     {
-        return HotkeysEnable || AllyHidEnable;
+        return HotkeysEnable || AllyHidEnable || AllyHidModeMouse || AllyControlModeHotkeys;
     }
 
     void Config::LoadExitFSEOnHomeExit()

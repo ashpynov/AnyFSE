@@ -18,7 +18,7 @@ namespace AnyFSE::ToolsEx::ScheduledTask
     namespace c = App::Constants;
 
     constexpr wchar_t SystemAccountSid[] = L"S-1-5-18";
-    constexpr wchar_t AdministratorsGroupSid[] = L"S-1-5-32-544";
+    constexpr wchar_t UsersGroupSid[] = L"S-1-5-32-545";
     constexpr wchar_t TaskSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;BU)";
 
     static Com::Ptr<ITaskService> Connect()
@@ -31,15 +31,18 @@ namespace AnyFSE::ToolsEx::ScheduledTask
 
     void Register(const std::wstring &taskName, const std::wstring &installPath, const std::wstring &arguments, bool runAsSystem)
     {
-        const wchar_t *accountSid = runAsSystem ? SystemAccountSid : AdministratorsGroupSid;
+        const wchar_t *accountSid = runAsSystem ? SystemAccountSid : UsersGroupSid;
         const TASK_LOGON_TYPE logonType = runAsSystem ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_GROUP;
-        const std::wstring executable = (std::filesystem::path(installPath) / c::ElevatedExe);
+        const std::wstring executable = (std::filesystem::path(installPath) / c::TaskExe);
 
         Com::Scope com;
         Com::Ptr<ITaskFolder> folder;
         Com::Ptr<ITaskDefinition> task;
         Com::Ptr<IPrincipal> principal;
         Com::Ptr<ITaskSettings> settings;
+        Com::Ptr<ITriggerCollection> triggers;
+        Com::Ptr<ITrigger> trigger;
+        Com::Ptr<ISessionStateChangeTrigger> session;
         Com::Ptr<IActionCollection> actions;
         Com::Ptr<IAction> action;
         Com::Ptr<IExecAction> exec;
@@ -67,6 +70,15 @@ namespace AnyFSE::ToolsEx::ScheduledTask
         TRY(settings->put_DisallowStartIfOnBatteries(VARIANT_FALSE));
         TRY(settings->put_StopIfGoingOnBatteries(VARIANT_FALSE));
         TRY(settings->put_MultipleInstances(TASK_INSTANCES_QUEUE));
+
+        if (!runAsSystem)
+        {
+            TRY(task->get_Triggers(&triggers));
+            TRY(triggers->Create(TASK_TRIGGER_LOGON, &trigger));
+            TRY(triggers->Create(TASK_TRIGGER_SESSION_STATE_CHANGE, &trigger));
+            TRY(trigger.As(&session));
+            TRY(session->put_StateChange(TASK_CONSOLE_CONNECT));
+        }
 
         TRY(task->get_Actions(&actions));
         TRY(actions->Create(TASK_ACTION_EXEC, &action));

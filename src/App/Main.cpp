@@ -70,11 +70,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     if (
            CmdLine::Launcher(lpCmdLine, exitCode)
         || CmdLine::AdminApps(lpCmdLine, exitCode)
-        || CmdLine::HidListenerJob(lpCmdLine, exitCode)
-        || CmdLine::HidListener(lpCmdLine, exitCode)
+        || CmdLine::Background(lpCmdLine, exitCode)
         || !App::ApiIsAvailable(hInstance)
         || GamingExperience::RestoreEnterFSEConfirmation()
-        || Ally::EnsureListener()
+        || Ally::EnsureBackground()
         || !Localization::Initialize(Config::Locale)
         || JumpList::RegisterJumpList()
         || CmdLine::FSE(lpCmdLine, exitCode)

@@ -27,11 +27,11 @@
             "preLaunchTask": "Build AnyFSE Debug"
         },
         {
-            "name": "Debug AnyFSE HidListener",
+            "name": "Debug AnyFSE Background",
             "type": "cppvsdbg",
             "request": "launch",
             "program": "AnyFSE.exe",
-            "args": ["/HidListenerJob"],
+            "args": ["/Background"],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}/build/Debug",
             "environment": [],

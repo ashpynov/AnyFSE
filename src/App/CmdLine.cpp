@@ -1,7 +1,6 @@
 #include <filesystem>
 
 #include "Tools/Registry.hpp"
-#include "Tools/Elevated.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/HomeApp.hpp"
@@ -18,28 +17,9 @@ namespace AnyFSE::App::CmdLine
 {
     static Logger log = LogManager::GetLogger("CmdLine");
 
-    bool AsHidListener(LPSTR lpCmdLine)
+    static bool AsBackground(LPSTR lpCmdLine)
     {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/HidListener", 12) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsHidListenerJob(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/HidListenerJob", 15) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
+        return _stricmp(lpCmdLine, "/Background") == 0;
     }
 
     bool AsFSE(LPSTR lpCmdLine)
@@ -148,36 +128,20 @@ namespace AnyFSE::App::CmdLine
         return true;
     }
 
-    bool HidListenerJob(LPSTR lpCmdLine, int& result)
+    bool Background(LPSTR lpCmdLine, int& result)
     {
-        if (!AsHidListenerJob(lpCmdLine))
+        if (!AsBackground(lpCmdLine))
         {
             return false;
         }
 
-        if (Config::HotkeysEnable ||
-            ((Config::AllyHidEnable || Config::AllyHidModeMouse || Config::AllyControlModeHotkeys) && Ally::IsSupported()))
+        if (Config::IsBackgroundEnabled())
         {
             log.Debug("Starting background HID/hotkey listener\n");
-            AnyFSE::Logging::LogManager::Initialize("AnyFSE/BackgroundListener", Config::LogLevel, Config::LogPath);
-            result = Ally::HIDListener(NULL);
+            AnyFSE::Logging::LogManager::Initialize("AnyFSE/Background", Config::LogLevel, Config::LogPath);
+            result = Ally::Background(NULL);
         }
 
-        return true;
-    }
-
-    bool HidListener(LPSTR lpCmdLine, int& result)
-    {
-        if (!AsHidListener(lpCmdLine))
-        {
-            return false;
-        }
-
-        if (Config::HotkeysEnable ||
-            ((Config::AllyHidEnable || Config::AllyHidModeMouse || Config::AllyControlModeHotkeys) && Ally::IsSupported()))
-        {
-            Elevated::StartHidListener();
-        }
         return true;
     }
 

@@ -140,7 +140,6 @@
     <ClCompile Include="src\Tools\PriIndexer.cpp" />
     <ClCompile Include="src\Tools\Event.cpp" />
     <ClCompile Include="src\Tools\Registry.cpp" />
-    <ClCompile Include="src\Tools\Autorun.cpp" />
     <ClCompile Include="src\Configuration\Config.cpp" />
     <ClCompile Include="src\Configuration\Config.Launchers.cpp" />
     <ClCompile Include="src\App\Launchers.cpp" />
@@ -182,7 +181,7 @@
     <ProjectReference Include="AnyFSE.vcxproj">
       <Project>{9D1A8C46-5C52-4E5A-B0EE-123456789ABC}</Project>
     </ProjectReference>
-    <ProjectReference Include="AnyFSE.Elevated.vcxproj">
+    <ProjectReference Include="AnyFSE.Task.vcxproj">
       <Project>{C7BEA04E-A7DC-48F5-8E3A-9CFFCD78BE47}</Project>
     </ProjectReference>
     <ProjectReference Include="AnyFSE.Settings.vcxproj">
@@ -202,7 +201,7 @@
   <Target Name="CreateInstallerArchives" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences">
     <ItemGroup>
       <ApplicationFiles Include="$(OutDir)AnyFSE.exe" />
-      <ApplicationFiles Include="$(OutDir)AnyFSE.Elevated.exe" />
+      <ApplicationFiles Include="$(OutDir)AnyFSE.Task.exe" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.Settings.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterHook.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterInjector.exe" />

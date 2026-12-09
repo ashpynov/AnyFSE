@@ -26,7 +26,7 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AnyFSE.Installer", "AnyFSE.
 	EndProjectSection
 EndProject
 
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AnyFSE.Elevated", "AnyFSE.Elevated.vcxproj", "{C7BEA04E-A7DC-48F5-8E3A-9CFFCD78BE47}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AnyFSE.Task", "AnyFSE.Task.vcxproj", "{C7BEA04E-A7DC-48F5-8E3A-9CFFCD78BE47}"
 EndProject
 
 Global

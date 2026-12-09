@@ -31,7 +31,18 @@ namespace AnyFSE::AppElevated
 
     static constexpr wchar_t LogDirectory[] = L"logs";
 
-    static constexpr wchar_t HidListenerArguments[] = L"/HidListenerJob";
+    static int StartBackground(bool loadConfiguration)
+    {
+        if (!Config::IsConfigured() || FindWindow(c::BackgroundWindowClass, nullptr))
+            return ERROR_SUCCESS;
+
+        if (loadConfiguration)
+            Config::Load();
+        if (!Config::IsBackgroundEnabled())
+            return ERROR_SUCCESS;
+
+        return Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::BackgroundArgument) ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
+    }
 
     static void RegisterHandlers()
     {
@@ -45,9 +56,10 @@ namespace AnyFSE::AppElevated
         });
         Register(c::ElevatedEnableGamingHandheld, EnableGamingHandheld);
         Register(c::ElevatedRestoreGamingPC, RestoreGamingPC);
-        Register(c::ElevatedHidListener, []()
+        Register(c::ElevatedBackground, []()
         {
-            Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, HidListenerArguments);
+            if (StartBackground(false) != ERROR_SUCCESS)
+                throw std::runtime_error("Cannot start Background");
         });
         Register(c::SystemDevModeEnable, []() { SystemSetDevMode(true); }, true);
         Register(c::SystemDevModeDisable, []() { SystemSetDevMode(false); }, true);
@@ -124,9 +136,13 @@ namespace AnyFSE::AppElevated
 
         try
         {
+            if (Unicode::to_wstring(commandLine) == c::AnyFseTaskArgument)
+                return StartBackground(true);
+
+            const bool runAsSystem = IsSystemTask(commandLine);
             Config::Load();
-            LogManager::Initialize(IsSystemTask(commandLine) ? "AnyFSE/SystemHelper" : "AnyFSE/Elevated",
-                Config::LogLevel, Paths::DataPath() / LogDirectory);
+            LogManager::Initialize(runAsSystem ? "AnyFSE/SystemHelper" : "AnyFSE/Task",
+                Config::LogLevel, runAsSystem ? (Paths::DataPath() / LogDirectory).wstring() : Config::LogPath);
 
             RegisterHandlers();
             return CallHandler(commandLine) ? ERROR_SUCCESS : ERROR_GEN_FAILURE;

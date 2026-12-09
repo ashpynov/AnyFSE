@@ -37,7 +37,6 @@
 #include "Tools/List.hpp"
 #include "Tools/Unicode.hpp"
 #include "App/Constants.hpp"
-#include "Tools/Autorun.hpp"
 #include "Tools/HomeApp.hpp"
 #include "Tools/DoubleBufferedPaint.hpp"
 #include "Tools/Window.hpp"
@@ -885,9 +884,8 @@ namespace AnyFSE::App::AppSettings::Settings
                 log.Error(error, "Cannot register the launcher HomeApp package");
             }
         }
-        Autorun::UpdateHidListenerRegistration();
-        if (!Ally::UpdateHidListener())
-            Ally::EnsureListener();
+        if (!Ally::UpdateBackground())
+            Ally::EnsureBackground();
     }
 
     void SettingsDialog::OpenSettingsPage()
