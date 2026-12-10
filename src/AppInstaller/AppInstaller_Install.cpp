@@ -129,8 +129,8 @@ namespace AnyFSE
 
             CopyFiles(path, Paths::InstallPath());
             RegisterUninstall();
-            ToolsEx::ScheduledTask::Register(Constants::AnyFseTaskName, Paths::InstallPath(), Constants::AnyFseTaskArgument);
-            ToolsEx::ScheduledTask::Register(Constants::SystemHelperTaskName, Paths::InstallPath(), Constants::SystemHelperTaskArguments, true);
+            ToolsEx::ScheduledTask::Register(Constants::AnyFseTaskName, Paths::InstallPath());
+            ToolsEx::ScheduledTask::Register(Constants::SystemHelperTaskName, Paths::InstallPath(), true);
 
             SetCurrentProgress(Translate(L"progressRegisterPackage"));
             CheckSuccess(

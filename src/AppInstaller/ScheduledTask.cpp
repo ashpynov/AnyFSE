@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include "App/Constants.hpp"
 #include "Tools/Com.hpp"
+#include "Tools/Registry.hpp"
+#include "AppTask/Constants.hpp"
 
 #pragma comment(lib, "taskschd.lib")
 #pragma comment(lib, "comsuppw.lib")
@@ -16,6 +18,7 @@
 namespace AnyFSE::ToolsEx::ScheduledTask
 {
     namespace c = App::Constants;
+    namespace tc = AppTask::Constants;
 
     constexpr wchar_t SystemAccountSid[] = L"S-1-5-18";
     constexpr wchar_t UsersGroupSid[] = L"S-1-5-32-545";
@@ -29,15 +32,10 @@ namespace AnyFSE::ToolsEx::ScheduledTask
         return service;
     }
 
-    void Register(const std::wstring &taskName, const std::wstring &installPath, const std::wstring &arguments, bool runAsSystem)
+    static void ConfigureDefinition(ITaskDefinition *task, bool runAsSystem)
     {
         const wchar_t *accountSid = runAsSystem ? SystemAccountSid : UsersGroupSid;
         const TASK_LOGON_TYPE logonType = runAsSystem ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_GROUP;
-        const std::wstring executable = (std::filesystem::path(installPath) / c::TaskExe);
-
-        Com::Scope com;
-        Com::Ptr<ITaskFolder> folder;
-        Com::Ptr<ITaskDefinition> task;
         Com::Ptr<IPrincipal> principal;
         Com::Ptr<ITaskSettings> settings;
         Com::Ptr<ITriggerCollection> triggers;
@@ -45,12 +43,7 @@ namespace AnyFSE::ToolsEx::ScheduledTask
         Com::Ptr<ISessionStateChangeTrigger> session;
         Com::Ptr<IActionCollection> actions;
         Com::Ptr<IAction> action;
-        Com::Ptr<IExecAction> exec;
-        Com::Ptr<IRegisteredTask> registered;
-
-        const Com::Ptr<ITaskService> service = Connect();
-        TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
-        TRY(service->NewTask(0, &task));
+        Com::Ptr<IComHandlerAction> handler;
 
         TRY(task->get_Principal(&principal));
         if (runAsSystem)
@@ -81,12 +74,32 @@ namespace AnyFSE::ToolsEx::ScheduledTask
         }
 
         TRY(task->get_Actions(&actions));
-        TRY(actions->Create(TASK_ACTION_EXEC, &action));
-        TRY(action.As(&exec));
+        TRY(actions->Create(TASK_ACTION_COM_HANDLER, &action));
+        TRY(action.As(&handler));
 
-        TRY(exec->put_Path(_bstr_t(executable.c_str())));
-        TRY(exec->put_Arguments(_bstr_t(arguments.c_str())));
-        TRY(exec->put_WorkingDirectory(_bstr_t(installPath.c_str())));
+        TRY(handler->put_ClassId(_bstr_t(tc::TaskHandlerClassIdText)));
+        TRY(handler->put_Data(_bstr_t(c::AnyFseTaskArgument)));
+    }
+
+    void Register(const std::wstring &taskName, const std::wstring &installPath, bool runAsSystem)
+    {
+        const wchar_t *accountSid = runAsSystem ? SystemAccountSid : UsersGroupSid;
+        const TASK_LOGON_TYPE logonType = runAsSystem ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_GROUP;
+        const std::wstring library = (std::filesystem::path(installPath) / c::TaskDll);
+        const std::wstring serverKey = std::wstring(tc::TaskHandlerRegKey) + tc::InprocServerSubKey;
+
+        Com::Scope com;
+        Com::Ptr<ITaskFolder> folder;
+        Com::Ptr<ITaskDefinition> task;
+        Com::Ptr<IRegisteredTask> registered;
+
+        const Com::Ptr<ITaskService> service = Connect();
+        TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
+        TRY(service->NewTask(0, &task));
+
+        ConfigureDefinition(task.Get(), runAsSystem);
+        TRY(Registry::WriteString(serverKey, L"", library) ? S_OK : E_ACCESSDENIED);
+        TRY(Registry::WriteString(serverKey, tc::ThreadingModelRegValue, tc::ThreadingModel) ? S_OK : E_ACCESSDENIED);
 
         // Users may read/run either task; only administrators and SYSTEM may change them.
         TRY(folder->RegisterTaskDefinition(_bstr_t(taskName.c_str()), task.Get(), TASK_CREATE_OR_UPDATE | TASK_DONT_ADD_PRINCIPAL_ACE,
@@ -114,5 +127,10 @@ namespace AnyFSE::ToolsEx::ScheduledTask
 
         TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
         TRY_IGNORE(folder->DeleteTask(_bstr_t(taskName.c_str()), 0), ERROR_FILE_NOT_FOUND);
+    }
+
+    void UnregisterHandler()
+    {
+        Registry::DeleteKey(tc::TaskHandlerRegKey);
     }
 }

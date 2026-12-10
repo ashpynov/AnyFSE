@@ -1,5 +1,5 @@
 #include "doctest.h"
-// Test command dispatch and SYSTEM-only execution without changing HKLM or launching tasks.
+// Test command dispatch and COM task handlers without changing HKLM or launching registered tasks.
 #include <windows.h>
 #include <taskschd.h>
 #include <sddl.h>
@@ -10,35 +10,16 @@
 #include <stdexcept>
 #include <utility>
 #include <iostream>
+#include <atomic>
 #include "Tools/Elevated.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
 
-static bool systemAccount = true;
-static bool tokenAccessible = true;
-alignas(SID) static BYTE systemSid[SECURITY_MAX_SID_SIZE];
-alignas(SID) static BYTE userSid[SECURITY_MAX_SID_SIZE];
-
-static BOOL TestOpenToken(HANDLE, DWORD, PHANDLE token)
-{
-    if (!tokenAccessible) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
-    *token = reinterpret_cast<HANDLE>(42);
-    return TRUE;
-}
-static BOOL TestTokenInformation(HANDLE, TOKEN_INFORMATION_CLASS, LPVOID buffer, DWORD, PDWORD required)
-{
-    *required = sizeof(TOKEN_USER);
-    static_cast<TOKEN_USER *>(buffer)->User.Sid = systemAccount ? systemSid : userSid;
-    return TRUE;
-}
-static BOOL TestClose(HANDLE handle) { return handle == reinterpret_cast<HANDLE>(42) ? TRUE : CloseHandle(handle); }
-
-#define OpenProcessToken TestOpenToken
-#define GetTokenInformation TestTokenInformation
-#define CloseHandle TestClose
 #include "../src/Tools/Elevated.cpp"
 #include "../src/AppTask/AppTask.cpp"
 #include "../src/AppTask/AppTask.Handlers.cpp"
+#include "../src/AppTask/AppTask.Com.cpp"
+#include "../src/AppInstaller/ScheduledTask.cpp"
 
 namespace task = AnyFSE::AppTask;
 
@@ -79,6 +60,14 @@ namespace TestDevModeWrite
 
 namespace AnyFSE::Tools::Registry
 {
+    bool WriteString(const std::wstring &, const std::wstring &, const std::wstring &)
+    {
+        throw std::runtime_error("Unexpected COM registration in the task definition test");
+    }
+    bool DeleteKey(const std::wstring &)
+    {
+        throw std::runtime_error("Unexpected COM unregistration in the task definition test");
+    }
     DWORD ReadDWORD(const std::wstring &, const std::wstring &, DWORD)
     {
         throw std::runtime_error("Unexpected registry read in the task test");
@@ -297,48 +286,197 @@ TEST_CASE("HRESULT macros evaluate once and report the call site")
     REQUIRE_MESSAGE((failureReported && evaluations == 3), "TRY_IGNORE suppressed another failure or repeated its command");
 }
 
-TEST_CASE("Elevated and SYSTEM commands use separate handlers")
+TEST_CASE("Task commands share one dispatcher and reject malformed input")
 {
-    systemAccount = tokenAccessible = true;
-    DWORD size = sizeof(systemSid);
-    REQUIRE_MESSAGE((CreateWellKnownSid(WinLocalSystemSid, nullptr, systemSid, &size)), "Cannot create SYSTEM test SID");
-    size = sizeof(userSid);
-    REQUIRE_MESSAGE((CreateWellKnownSid(WinBuiltinUsersSid, nullptr, userSid, &size)), "Cannot create user test SID");
     namespace c = AnyFSE::App::Constants;
     int state = -1;
     int calls = 0;
-    task::Register(c::SystemDevModeEnable, [&]() { state = 1; ++calls; }, true);
-    task::Register(c::SystemDevModeDisable, [&]() { state = 0; ++calls; }, true);
-    int elevatedCalls = 0;
-    task::Register(c::ElevatedStartLauncher, [&]() { ++elevatedCalls; });
-    task::Register(c::SystemDevModeEnable, [&]() { ++elevatedCalls; });
-    REQUIRE_MESSAGE((task::IsTask("/task-StartLauncher") && !task::IsSystemTask("/task-StartLauncher")), "Wrong elevated prefix");
-    REQUIRE_MESSAGE((task::IsSystemTask("/systemtask-devmode-enable") && !task::IsTask("/systemtask-devmode-enable")), "Wrong SYSTEM prefix");
-    REQUIRE_MESSAGE((Dispatch("/task-StartLauncher") && elevatedCalls == 1), "Elevated command was not dispatched");
-    REQUIRE_MESSAGE((Dispatch("/task-devmode-enable") && elevatedCalls == 2 && calls == 0), "Handler principal was not isolated");
-    REQUIRE_MESSAGE((!Dispatch("/systemtask-StartLauncher")), "SYSTEM prefix executed an ordinary handler");
-    REQUIRE_MESSAGE((!Dispatch("/task-devmode-disable") && calls == 0), "Ordinary prefix executed a SYSTEM handler");
-    REQUIRE_MESSAGE((std::wstring(c::AnyFseTaskArgument) == L"/task-$(Arg0) /event-$(Arg1)"
-        && std::wstring(c::SystemHelperTaskArguments) == L"/systemtask-$(Arg0) /event-$(Arg1)"), "Task actions do not substitute command arguments");
+    int launcherCalls = 0;
+    task::Register(c::SystemDevModeEnable, [&]() { state = 1; ++calls; });
+    task::Register(c::SystemDevModeDisable, [&]() { state = 0; ++calls; });
+    task::Register(c::ElevatedStartLauncher, [&]() { ++launcherCalls; });
+    REQUIRE(task::IsTask("/task-StartLauncher"));
+    REQUIRE(task::IsTask("/task-devmode-enable"));
+    REQUIRE(Dispatch("/task-StartLauncher"));
+    CHECK(launcherCalls == 1);
+    REQUIRE(Dispatch("/task-devmode-enable"));
+    CHECK(state == 1);
+    REQUIRE(Dispatch("/task-devmode-disable"));
+    CHECK(state == 0);
+    CHECK(calls == 2);
 
-    REQUIRE_MESSAGE((Dispatch("/systemtask-devmode-enable") && state == 1), "Enable command was not dispatched");
-    REQUIRE_MESSAGE((Dispatch("/systemtask-devmode-disable") && state == 0), "Disable command was not dispatched");
-    REQUIRE_MESSAGE((calls == 2), "Wrong handler call count");
-    const char *invalidArguments[] = { "/systemtask", "/systemtask{-devmode-enable}", "/systemtask -devmode-enable",
-        "/systemtask-unknown", "/systemtask-devmode-enable /Settings", "/task", "/task-", "/task StartLauncher",
-        "/task-{StartLauncher}", "/task-StartLauncher /Settings", "", nullptr };
+    const char *invalidArguments[] = { "/systemtask-devmode-enable", "/task-unknown", "/task-devmode-enable /Settings",
+        "/task", "/task-", "/task StartLauncher", "/task-{StartLauncher}", "/task-StartLauncher /Settings", "", nullptr };
     for (const char *argument : invalidArguments)
     {
-        REQUIRE_MESSAGE((!Dispatch(argument)), "Malformed command was accepted");
-        REQUIRE_MESSAGE((calls == 2), "Malformed command executed a handler");
+        CHECK_FALSE(Dispatch(argument));
+        CHECK(calls == 2);
+        CHECK(launcherCalls == 1);
     }
-    systemAccount = false;
-    REQUIRE_MESSAGE((!Dispatch("/systemtask-devmode-enable") && calls == 2), "Non-SYSTEM caller executed a handler");
-    REQUIRE_MESSAGE((Dispatch("/task-StartLauncher") && elevatedCalls == 3), "Ordinary handler incorrectly required SYSTEM");
-    systemAccount = true;
-    tokenAccessible = false;
-    REQUIRE_MESSAGE((!Dispatch("/systemtask-devmode-enable") && calls == 2), "Unverified caller executed a handler");
-    tokenAccessible = true;
-    task::Register(L"failure", []() { throw std::runtime_error("Expected handler failure"); }, true);
-    REQUIRE_MESSAGE((!Dispatch("/systemtask-failure")), "Handler failure was ignored");
+    task::Register(L"failure", []() { throw std::runtime_error("Expected handler failure"); });
+    CHECK_FALSE(Dispatch("/task-failure"));
+}
+
+TEST_CASE("COM tasks share the handler and commands while preserving queued execution and different principals")
+{
+    namespace c = AnyFSE::App::Constants;
+    namespace tc = AnyFSE::AppTask::Constants;
+    for (const bool runAsSystem : {false, true})
+    {
+        Com::Scope com;
+        Com::Ptr<ITaskService> scheduler;
+        Com::Ptr<ITaskDefinition> definition;
+        Com::Ptr<ITaskSettings> settings;
+        Com::Ptr<IPrincipal> principal;
+        Com::Ptr<IActionCollection> actions;
+        Com::Ptr<IAction> action;
+        Com::Ptr<IComHandlerAction> handler;
+        Com::Ptr<ITriggerCollection> triggers;
+        _bstr_t classId;
+        _bstr_t data;
+        _bstr_t identity;
+        alignas(SID) BYTE principalSid[SECURITY_MAX_SID_SIZE]{};
+        wchar_t principalDomain[256]{};
+        DWORD principalSidSize = sizeof(principalSid);
+        DWORD principalDomainSize = sizeof(principalDomain) / sizeof(principalDomain[0]);
+        SID_NAME_USE principalType{};
+        TASK_INSTANCES_POLICY policy = TASK_INSTANCES_PARALLEL;
+        TASK_ACTION_TYPE actionType = TASK_ACTION_EXEC;
+        TASK_RUNLEVEL_TYPE runLevel = TASK_RUNLEVEL_LUA;
+        LONG actionCount = 0;
+        LONG triggerCount = 0;
+        const wchar_t *arguments = c::AnyFseTaskArgument;
+
+        TRY(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&scheduler)));
+        TRY(scheduler->NewTask(0, &definition));
+        AnyFSE::ToolsEx::ScheduledTask::ConfigureDefinition(definition.Get(), runAsSystem);
+        TRY(definition->get_Settings(&settings));
+        TRY(settings->get_MultipleInstances(&policy));
+        TRY(definition->get_Principal(&principal));
+        TRY(principal->get_RunLevel(&runLevel));
+        if (runAsSystem) TRY(principal->get_UserId(identity.GetAddress()));
+        else TRY(principal->get_GroupId(identity.GetAddress()));
+        TRY(LookupAccountName(nullptr, identity, principalSid, &principalSidSize, principalDomain, &principalDomainSize, &principalType)
+            ? S_OK : HRESULT_FROM_WIN32(GetLastError()));
+        TRY(definition->get_Actions(&actions));
+        TRY(actions->get_Count(&actionCount));
+        TRY(actions->get_Item(1, &action));
+        TRY(action->get_Type(&actionType));
+        TRY(action.As(&handler));
+        TRY(handler->get_ClassId(classId.GetAddress()));
+        TRY(handler->get_Data(data.GetAddress()));
+        TRY(definition->get_Triggers(&triggers));
+        TRY(triggers->get_Count(&triggerCount));
+
+        CHECK(policy == TASK_INSTANCES_QUEUE);
+        CHECK(runLevel == TASK_RUNLEVEL_HIGHEST);
+        CHECK(IsWellKnownSid(principalSid, runAsSystem ? WinLocalSystemSid : WinBuiltinUsersSid));
+        CHECK(actionCount == 1);
+        CHECK(actionType == TASK_ACTION_COM_HANDLER);
+        CHECK(std::wstring(static_cast<const wchar_t *>(classId)) == tc::TaskHandlerClassIdText);
+        CHECK(std::wstring(static_cast<const wchar_t *>(data)) == arguments);
+        CHECK(triggerCount == (runAsSystem ? 0 : 2));
+    }
+}
+
+TEST_CASE("Task DLL uses the shared prefix for commands and automatic startup")
+{
+    namespace c = AnyFSE::App::Constants;
+    CHECK(task::Run(c::AnyFseTaskArgument) == ERROR_SUCCESS);
+    CHECK(task::Run(L"/task- /event-") == ERROR_SUCCESS);
+    CHECK(task::Run(L"") == ERROR_INVALID_PARAMETER);
+    CHECK(task::Run(L"/systemtask-devmode-enable") == ERROR_INVALID_PARAMETER);
+}
+
+class TestTaskStatus final : public ITaskHandlerStatus
+{
+    std::atomic<ULONG> m_references{1};
+    Com::Ptr<IUnknown> m_marshaler;
+
+public:
+    HANDLE completed = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    std::atomic<HRESULT> result{E_PENDING};
+
+    TestTaskStatus() { TRY(CoCreateFreeThreadedMarshaler(static_cast<ITaskHandlerStatus *>(this), &m_marshaler)); }
+    ~TestTaskStatus() { CloseHandle(completed); }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void **output) override
+    {
+        if (!output) return E_POINTER;
+        *output = nullptr;
+        if (iid == IID_IMarshal) return m_marshaler->QueryInterface(iid, output);
+        if (iid != IID_IUnknown && iid != __uuidof(ITaskHandlerStatus)) return E_NOINTERFACE;
+        *output = static_cast<ITaskHandlerStatus *>(this);
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_references; }
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        const ULONG references = --m_references;
+        if (!references) delete this;
+        return references;
+    }
+    HRESULT STDMETHODCALLTYPE UpdateStatus(short, BSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE TaskCompleted(HRESULT status) override
+    {
+        result = status;
+        SetEvent(completed);
+        return S_OK;
+    }
+};
+
+TEST_CASE("Task DLL exposes its COM class and tracks factory and handler lifetimes")
+{
+    namespace tc = AnyFSE::AppTask::Constants;
+    CHECK(DllCanUnloadNow() == S_OK);
+    {
+        Com::Scope com;
+        Com::Ptr<IClassFactory> factory;
+        Com::Ptr<ITaskHandler> handler;
+
+        CHECK(DllGetClassObject(GUID_NULL, IID_PPV_ARGS(&factory)) == CLASS_E_CLASSNOTAVAILABLE);
+        CHECK_FALSE(factory);
+        TRY(DllGetClassObject(tc::TaskHandlerClassId, IID_PPV_ARGS(&factory)));
+        CHECK(DllCanUnloadNow() == S_FALSE);
+        CHECK(factory->CreateInstance(factory.Get(), IID_PPV_ARGS(&handler)) == CLASS_E_NOAGGREGATION);
+        TRY(factory->CreateInstance(nullptr, IID_PPV_ARGS(&handler)));
+        CHECK(handler->Start(nullptr, nullptr) == E_POINTER);
+        CHECK(handler->Pause() == E_NOTIMPL);
+        CHECK(handler->Resume() == E_NOTIMPL);
+        CHECK(handler->Stop(nullptr) == E_POINTER);
+        TRY(factory->LockServer(TRUE));
+        handler = Com::Ptr<ITaskHandler>();
+        factory = Com::Ptr<IClassFactory>();
+        CHECK(DllCanUnloadNow() == S_FALSE);
+        TRY(DllGetClassObject(tc::TaskHandlerClassId, IID_PPV_ARGS(&factory)));
+        TRY(factory->LockServer(FALSE));
+    }
+    CHECK(DllCanUnloadNow() == S_OK);
+}
+
+TEST_CASE("Task DLL runs asynchronously and reports completion through ITaskHandlerStatus")
+{
+    namespace tc = AnyFSE::AppTask::Constants;
+    for (const bool cancelled : {false, true})
+    {
+        Com::Scope com;
+        Com::Ptr<IClassFactory> factory;
+        Com::Ptr<ITaskHandler> handler;
+        const std::unique_ptr<TestTaskStatus, void (*)(TestTaskStatus *)> status(new TestTaskStatus,
+            [](TestTaskStatus *value) { value->Release(); });
+        const _bstr_t data(AnyFSE::App::Constants::AnyFseTaskArgument);
+        HRESULT result = E_PENDING;
+
+        TRY(DllGetClassObject(tc::TaskHandlerClassId, IID_PPV_ARGS(&factory)));
+        TRY(factory->CreateInstance(nullptr, IID_PPV_ARGS(&handler)));
+        if (cancelled) TRY(handler->Stop(&result));
+        TRY(handler->Start(status.get(), data));
+        CHECK(handler->Start(status.get(), data) == HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED));
+        REQUIRE(WaitForSingleObject(status->completed, 10000) == WAIT_OBJECT_0);
+        CHECK(status->result == (cancelled ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK));
+    }
+    const ULONGLONG deadline = GetTickCount64() + 5000;
+    while (DllCanUnloadNow() != S_OK && GetTickCount64() < deadline) Sleep(1);
+    CHECK(DllCanUnloadNow() == S_OK);
 }

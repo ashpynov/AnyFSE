@@ -18,7 +18,8 @@ namespace AnyFSE::App::Constants
     // Product files
     inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
-    inline constexpr wchar_t TaskExe[] = L"AnyFSE.Task.exe";
+    inline constexpr wchar_t TaskDll[] = L"AnyFSE.Task.dll";
+    inline constexpr wchar_t LegacyTaskExe[] = L"AnyFSE.Task.exe";
     inline constexpr wchar_t LegacyElevatedExe[] = L"AnyFSE.Elevated.exe";
     inline constexpr wchar_t LauncherArgument[] = L"/launcher";
     inline constexpr char LauncherArgumentA[] = "/launcher";
@@ -40,7 +41,6 @@ namespace AnyFSE::App::Constants
     inline constexpr char AnyFseTaskArgumentA[] = "/task-";
     inline constexpr wchar_t EventPrefix[] = L"Global\\AnyFSE.Task.";
     inline constexpr wchar_t SystemHelperTaskName[] = L"AnyFSE System Helper";
-    inline constexpr wchar_t SystemHelperTaskArguments[] = L"/systemtask-$(Arg0) /event-$(Arg1)";
     inline constexpr wchar_t SystemDevModeEnable[] = L"devmode-enable";
     inline constexpr wchar_t SystemDevModeDisable[] = L"devmode-disable";
     inline constexpr wchar_t TaskSchedulerRoot[] = L"\\";

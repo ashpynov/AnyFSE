@@ -199,7 +199,7 @@
   <Target Name="CreateInstallerArchives" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences">
     <ItemGroup>
       <ApplicationFiles Include="$(OutDir)AnyFSE.exe" />
-      <ApplicationFiles Include="$(OutDir)AnyFSE.Task.exe" />
+      <ApplicationFiles Include="$(OutDir)AnyFSE.Task.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.Settings.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterHook.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterInjector.exe" />

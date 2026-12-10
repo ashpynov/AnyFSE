@@ -610,6 +610,7 @@ namespace AnyFSE
 
         ToolsEx::ScheduledTask::Delete(Constants::AnyFseTaskName);
         ToolsEx::ScheduledTask::Delete(Constants::SystemHelperTaskName);
+        ToolsEx::ScheduledTask::UnregisterHandler();
         if (!Installer::UninstallCleanup::StopApplications())
             throw Logging::Logger::APIError(GetLastError());
 

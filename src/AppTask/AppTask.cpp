@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <mutex>
 #include "App/Constants.hpp"
 #include "Configuration/Config.hpp"
 #include "Tools/Com.hpp"
@@ -22,14 +23,14 @@ namespace AnyFSE::AppTask
 {
     namespace c = App::Constants;
 
-    constexpr char SystemTaskArgument[] = "/systemtask-";
     constexpr std::wstring_view EventArgument = L" /event-";
 
-    static std::map<std::pair<bool, std::wstring>, std::function<void()>> s_handlers;
+    static std::map<std::wstring, std::function<void()>> s_handlers;
+    static std::mutex s_runLock;
     static Logger log = LogManager::GetLogger("Elevated");
     typedef std::unique_ptr<void, decltype(&CloseHandle)> Handle;
 
-    static constexpr wchar_t LogDirectory[] = L"logs";
+    static constexpr wchar_t EmptyTaskData[] = L"/task- /event-";
 
     static int StartBackground(bool loadConfiguration)
     {
@@ -61,31 +62,13 @@ namespace AnyFSE::AppTask
             if (StartBackground(false) != ERROR_SUCCESS)
                 throw std::runtime_error("Cannot start Background");
         });
-        Register(c::SystemDevModeEnable, []() { SystemSetDevMode(true); }, true);
-        Register(c::SystemDevModeDisable, []() { SystemSetDevMode(false); }, true);
+        Register(c::SystemDevModeEnable, []() { SystemSetDevMode(true); });
+        Register(c::SystemDevModeDisable, []() { SystemSetDevMode(false); });
     }
 
-    static bool IsLocalSystem()
+    void Register(const std::wstring &name, std::function<void()> handler)
     {
-        HANDLE rawToken = nullptr;
-        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &rawToken))
-            return false;
-        const Handle token(rawToken, CloseHandle);
-        alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE]{};
-        DWORD size = 0;
-        if (!GetTokenInformation(token.get(), TokenUser, buffer, sizeof(buffer), &size))
-            return false;
-        return IsWellKnownSid(reinterpret_cast<const TOKEN_USER *>(buffer)->User.Sid, WinLocalSystemSid) != FALSE;
-    }
-
-    void Register(const std::wstring &name, std::function<void()> handler, bool runAsSystem)
-    {
-        s_handlers.insert_or_assign(std::make_pair(runAsSystem, name), std::move(handler));
-    }
-
-    bool IsSystemTask(const char *commandLine)
-    {
-        return commandLine && _strnicmp(commandLine, SystemTaskArgument, sizeof(SystemTaskArgument) - 1) == 0;
+        s_handlers.insert_or_assign(name, std::move(handler));
     }
 
     bool IsTask(const char *commandLine)
@@ -99,18 +82,17 @@ namespace AnyFSE::AppTask
         bool success = false;
         try
         {
-            const bool runAsSystem = IsSystemTask(commandLine);
-            if ((!runAsSystem && !IsTask(commandLine)) || (runAsSystem && !IsLocalSystem()))
+            if (!IsTask(commandLine))
                 return false;
             const std::wstring parameters = Unicode::to_wstring(commandLine);
-            const size_t nameOffset = (runAsSystem ? sizeof(SystemTaskArgument) : sizeof(c::AnyFseTaskArgumentA)) - 1;
+            const size_t nameOffset = sizeof(c::AnyFseTaskArgumentA) - 1;
             const size_t eventOffset = parameters.find(EventArgument, nameOffset);
             if (eventOffset == std::wstring::npos) throw std::invalid_argument("Missing task completion event");
             const std::wstring name = parameters.substr(nameOffset, eventOffset - nameOffset);
             const std::wstring eventName = std::wstring(c::EventPrefix) + parameters.substr(eventOffset + EventArgument.size());
             completion.reset(OpenEvent(EVENT_MODIFY_STATE, FALSE, eventName.c_str()));
             if (!completion) TRY(HRESULT_FROM_WIN32(GetLastError()));
-            s_handlers.at(std::make_pair(runAsSystem, name))();
+            s_handlers.at(name)();
             success = true;
         }
         catch (const std::exception &error)
@@ -129,20 +111,22 @@ namespace AnyFSE::AppTask
         return success;
     }
 
-    static int Run(const char *commandLine)
+    DWORD Run(const std::wstring &parameters)
     {
-        if (!IsSystemTask(commandLine) && !IsTask(commandLine))
+        // A taskhost process may load multiple handler objects; Config and logging are process-wide.
+        const std::lock_guard<std::mutex> lock(s_runLock);
+        const std::string command = Unicode::to_string(parameters);
+        const char *commandLine = command.c_str();
+        if (!IsTask(commandLine))
             return ERROR_INVALID_PARAMETER;
 
         try
         {
-            if (Unicode::to_wstring(commandLine) == c::AnyFseTaskArgument)
+            if (parameters == c::AnyFseTaskArgument || parameters == EmptyTaskData)
                 return StartBackground(true);
 
-            const bool runAsSystem = IsSystemTask(commandLine);
             Config::Load();
-            LogManager::Initialize(runAsSystem ? "AnyFSE/SystemHelper" : "AnyFSE/Task",
-                Config::LogLevel, runAsSystem ? (Paths::DataPath() / LogDirectory).wstring() : Config::LogPath);
+            LogManager::Initialize("AnyFSE/Task", Config::LogLevel, Config::LogPath);
 
             RegisterHandlers();
             return CallHandler(commandLine) ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
@@ -153,9 +137,4 @@ namespace AnyFSE::AppTask
             return ERROR_GEN_FAILURE;
         }
     }
-}
-
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int)
-{
-    return AnyFSE::AppTask::Run(commandLine);
 }
