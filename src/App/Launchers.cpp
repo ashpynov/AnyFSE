@@ -172,9 +172,10 @@ namespace AnyFSE::App::Launchers
             Config::Launcher.StartCommand.c_str(),
             Config::Launcher.StartArg.c_str()
         );
-        if (0 == Process::StartProcess(Config::Launcher.StartCommand, Config::Launcher.StartArg))
+        const DWORD error = Process::StartProcess(Config::Launcher.StartCommand, Config::Launcher.StartArg);
+        if (error != ERROR_SUCCESS)
         {
-            log.Error(log.APIError(), "Can't start launcher:" );
+            log.Error(log.APIError(error), "Can't start launcher:" );
         }
     }
 

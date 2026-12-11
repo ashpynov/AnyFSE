@@ -84,7 +84,7 @@ namespace AnyFSE
                 return false;
             }
             if (!GamingExperience::IsGamingHandheld()
-                && (!AppTask::EnableGamingHandheld() || !GamingExperience::IsGamingHandheld()))
+                && (FAILED(AppTask::EnableGamingHandheld()) || !GamingExperience::IsGamingHandheld()))
             {
                 log.Error("Cannot enable Gaming Handheld mode");
                 return false;

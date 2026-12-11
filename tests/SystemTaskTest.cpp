@@ -17,17 +17,26 @@
 
 #include "../src/Tools/Elevated.cpp"
 #include "../src/AppTask/AppTask.cpp"
-#include "../src/AppTask/AppTask.Handlers.cpp"
 #include "../src/AppTask/AppTask.Com.cpp"
 #include "../src/AppInstaller/ScheduledTask.cpp"
 
 namespace task = AnyFSE::AppTask;
 
+namespace TestRegistration
+{
+    static bool configured = false;
+    static bool waitRequested = false;
+    static std::function<DWORD(const std::wstring &)> start;
+    struct Scope { ~Scope() { configured = false; waitRequested = false; start = {}; } };
+}
+
+#include "../src/AppTask/AppTask.Handlers.cpp"
+
 namespace AnyFSE::Configuration
 {
     LogLevels Config::LogLevel = LogLevels::Disabled;
     std::wstring Config::LogPath;
-    bool Config::IsConfigured() { return false; }
+    bool Config::IsConfigured() { return TestRegistration::configured; }
     bool Config::IsBackgroundEnabled() { return false; }
 
     void Config::Load()
@@ -38,15 +47,23 @@ namespace AnyFSE::Configuration
 
 namespace AnyFSE::Tools::Paths
 {
-    const std::filesystem::path &InstallPath() { throw std::runtime_error("Unexpected installation path lookup in the task test"); }
+    const std::filesystem::path &InstallPath()
+    {
+        if (!TestRegistration::start) throw std::runtime_error("Unexpected installation path lookup in the task test");
+        static const std::filesystem::path path = L"C:\\Program Files\\AnyFSE";
+        return path;
+    }
     const std::filesystem::path &DataPath() { throw std::runtime_error("Unexpected data path lookup in the task test"); }
 }
 
 namespace AnyFSE::Tools::Process
 {
-    DWORD StartProcess(const std::wstring &, const std::wstring &)
+    DWORD StartProcess(const std::wstring &executable, const std::wstring &arguments, bool wait)
     {
-        throw std::runtime_error("Unexpected process launch in the task test");
+        if (!TestRegistration::start) throw std::runtime_error("Unexpected process launch in the task test");
+        CHECK(executable == L"C:\\Program Files\\AnyFSE\\AnyFSE.exe");
+        TestRegistration::waitRequested = wait;
+        return TestRegistration::start(arguments);
     }
 }
 
@@ -107,13 +124,16 @@ TEST_CASE("SYSTEM Developer Mode handler writes the requested state and reports 
     TestDevModeWrite::succeeds = true;
     for (bool enable : { false, true })
     {
-        AnyFSE::AppTask::SystemSetDevMode(enable);
+        CHECK((enable ? task::EnableDevMode() : task::DisableDevMode()) == S_OK);
         CHECK(TestDevModeWrite::key == c::AppModelUnlockRegKey);
         CHECK(TestDevModeWrite::valueName == c::AllowDevelopmentRegValue);
         CHECK(TestDevModeWrite::value == (enable ? 1u : 0u));
     }
     TestDevModeWrite::succeeds = false;
-    CHECK_THROWS_AS(AnyFSE::AppTask::SystemSetDevMode(true), std::runtime_error);
+    SetLastError(ERROR_ACCESS_DENIED);
+    CHECK(task::EnableDevMode() == HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED));
+    SetLastError(ERROR_ACCESS_DENIED);
+    CHECK(task::DisableDevMode() == HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED));
     TestDevModeWrite::succeeds = true;
 }
 
@@ -140,9 +160,9 @@ struct TestCompletion
 
 static bool Dispatch(const char *command)
 {
-    if (!command) return task::CallHandler(nullptr);
+    if (!command) return SUCCEEDED(task::CallHandler(nullptr));
     TestCompletion completion;
-    const bool success = task::CallHandler(completion.Command(command).c_str());
+    const bool success = SUCCEEDED(task::CallHandler(completion.Command(command).c_str()));
     if (success) REQUIRE_MESSAGE((WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0), "Handler did not signal completion");
     return success;
 }
@@ -151,19 +171,19 @@ TEST_CASE("Completion events belong to individual calls")
 {
     TestCompletion first, second;
     int calls = 0;
-    task::Register(L"Complete", [&]() { ++calls; });
-    REQUIRE_MESSAGE((!task::CallHandler("/task-Complete") && calls == 0), "Handler executed without an event argument");
+    task::Register(L"Complete", [&]() { ++calls; return S_OK; });
+    REQUIRE_MESSAGE((FAILED(task::CallHandler("/task-Complete")) && calls == 0), "Handler executed without an event argument");
     REQUIRE_MESSAGE((WaitForSingleObject(first.event.get(), 0) == WAIT_TIMEOUT), "Completion event was initially signaled");
-    REQUIRE_MESSAGE((task::CallHandler(first.Command("/task-Complete").c_str()) && calls == 1), "Handler failed with an existing event");
+    REQUIRE_MESSAGE((task::CallHandler(first.Command("/task-Complete").c_str()) == S_OK && calls == 1), "Handler failed with an existing event");
     REQUIRE_MESSAGE((WaitForSingleObject(first.event.get(), 0) == WAIT_OBJECT_0), "First completion was not signaled");
     REQUIRE_MESSAGE((WaitForSingleObject(second.event.get(), 0) == WAIT_TIMEOUT), "Different call's event was signaled");
-    task::Register(L"Complete", [&]() { ++calls; throw std::runtime_error("Expected failure"); });
-    REQUIRE_MESSAGE((!task::CallHandler(second.Command("/task-Complete").c_str()) && calls == 2), "Handler failure was not logged as failure");
+    task::Register(L"Complete", [&]() -> HRESULT { ++calls; throw std::runtime_error("Expected failure"); });
+    REQUIRE_MESSAGE((FAILED(task::CallHandler(second.Command("/task-Complete").c_str())) && calls == 2), "Handler failure was not logged as failure");
     REQUIRE_MESSAGE((WaitForSingleObject(second.event.get(), 0) == WAIT_OBJECT_0), "Failed handler did not signal completion");
-    task::Register(L"\u0417\u0430\u0434\u0430\u0447\u0430", [&]() { ++calls; });
+    task::Register(L"\u0417\u0430\u0434\u0430\u0447\u0430", [&]() { ++calls; return S_OK; });
     REQUIRE_MESSAGE((Dispatch(u8"/task-\u0417\u0430\u0434\u0430\u0447\u0430") && calls == 3), "UTF-8 command was not decoded to its wide handler name");
     first.event.reset();
-    REQUIRE_MESSAGE((!task::CallHandler(first.Command("/task-Complete").c_str()) && calls == 3), "Handler executed after its event was closed");
+    REQUIRE_MESSAGE((FAILED(task::CallHandler(first.Command("/task-Complete").c_str())) && calls == 3), "Handler executed after its event was closed");
 }
 
 struct ComCounts
@@ -292,9 +312,9 @@ TEST_CASE("Task commands share one dispatcher and reject malformed input")
     int state = -1;
     int calls = 0;
     int launcherCalls = 0;
-    task::Register(c::SystemDevModeEnable, [&]() { state = 1; ++calls; });
-    task::Register(c::SystemDevModeDisable, [&]() { state = 0; ++calls; });
-    task::Register(c::ElevatedStartLauncher, [&]() { ++launcherCalls; });
+    task::Register(c::SystemDevModeEnable, [&]() { state = 1; ++calls; return S_OK; });
+    task::Register(c::SystemDevModeDisable, [&]() { state = 0; ++calls; return S_OK; });
+    task::Register(c::ElevatedStartLauncher, [&]() { ++launcherCalls; return S_OK; });
     REQUIRE(task::IsTask("/task-StartLauncher"));
     REQUIRE(task::IsTask("/task-devmode-enable"));
     REQUIRE(Dispatch("/task-StartLauncher"));
@@ -313,7 +333,7 @@ TEST_CASE("Task commands share one dispatcher and reject malformed input")
         CHECK(calls == 2);
         CHECK(launcherCalls == 1);
     }
-    task::Register(L"failure", []() { throw std::runtime_error("Expected handler failure"); });
+    task::Register(L"failure", []() -> HRESULT { throw std::runtime_error("Expected handler failure"); });
     CHECK_FALSE(Dispatch("/task-failure"));
 }
 
@@ -382,10 +402,69 @@ TEST_CASE("COM tasks share the handler and commands while preserving queued exec
 TEST_CASE("Task DLL uses the shared prefix for commands and automatic startup")
 {
     namespace c = AnyFSE::App::Constants;
-    CHECK(task::Run(c::AnyFseTaskArgument) == ERROR_SUCCESS);
-    CHECK(task::Run(L"/task- /event-") == ERROR_SUCCESS);
-    CHECK(task::Run(L"") == ERROR_INVALID_PARAMETER);
-    CHECK(task::Run(L"/systemtask-devmode-enable") == ERROR_INVALID_PARAMETER);
+    CHECK(task::Run(c::AnyFseTaskArgument) == S_OK);
+    CHECK(task::Run(L"/task- /event-") == S_OK);
+    CHECK(task::Run(L"") == E_INVALIDARG);
+    CHECK(task::Run(L"/systemtask-devmode-enable") == E_INVALIDARG);
+}
+
+TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion notification")
+{
+    const TestRegistration::Scope scope;
+    TestCompletion completion;
+    std::wstring arguments;
+    bool launchSucceeds = true;
+    bool completionExpected = false;
+    TestRegistration::start = [&](const std::wstring &value)
+    {
+        CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_TIMEOUT);
+        arguments = value;
+        if (!launchSucceeds) return DWORD{ERROR_ACCESS_DENIED};
+        return DWORD{ERROR_SUCCESS};
+    };
+    SUBCASE("Dialog")
+    {
+        CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterDialog"))) == S_OK);
+        CHECK(arguments == L"/register");
+        CHECK_FALSE(TestRegistration::waitRequested);
+    }
+    SUBCASE("Existing configuration")
+    {
+        TestRegistration::configured = true;
+        CHECK(task::Run(L"/task-RegisterDialog") == S_FALSE);
+        CHECK(arguments.empty());
+    }
+    SUBCASE("Silent")
+    {
+        completionExpected = true;
+        CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterSilent"))) == S_OK);
+        CHECK(arguments == L"/register /silent");
+        CHECK(TestRegistration::waitRequested);
+    }
+    SUBCASE("Child process failure")
+    {
+        completionExpected = true;
+        TestRegistration::start = [&](const std::wstring &)
+        {
+            CHECK(TestRegistration::waitRequested);
+            CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_TIMEOUT);
+            return DWORD{ERROR_INSTALL_FAILURE};
+        };
+        CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterSilent"))) == HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE));
+    }
+    SUBCASE("Launch failure")
+    {
+        completionExpected = true;
+        launchSucceeds = false;
+        CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterSilent"))) == HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED));
+        CHECK(TestRegistration::waitRequested);
+    }
+    SUBCASE("Missing event")
+    {
+        CHECK(FAILED(task::Run(L"/task-RegisterSilent")));
+        CHECK(arguments.empty());
+    }
+    CHECK(WaitForSingleObject(completion.event.get(), 0) == (completionExpected ? WAIT_OBJECT_0 : WAIT_TIMEOUT));
 }
 
 class TestTaskStatus final : public ITaskHandlerStatus
@@ -458,23 +537,26 @@ TEST_CASE("Task DLL exposes its COM class and tracks factory and handler lifetim
 TEST_CASE("Task DLL runs asynchronously and reports completion through ITaskHandlerStatus")
 {
     namespace tc = AnyFSE::AppTask::Constants;
-    for (const bool cancelled : {false, true})
+    for (const HRESULT expected : {S_OK, S_FALSE, E_INVALIDARG, HRESULT_FROM_WIN32(ERROR_CANCELLED)})
     {
         Com::Scope com;
         Com::Ptr<IClassFactory> factory;
         Com::Ptr<ITaskHandler> handler;
+        const TestRegistration::Scope scope;
         const std::unique_ptr<TestTaskStatus, void (*)(TestTaskStatus *)> status(new TestTaskStatus,
             [](TestTaskStatus *value) { value->Release(); });
-        const _bstr_t data(AnyFSE::App::Constants::AnyFseTaskArgument);
+        const _bstr_t data(expected == S_FALSE ? L"/task-RegisterDialog"
+            : expected == E_INVALIDARG ? L"" : AnyFSE::App::Constants::AnyFseTaskArgument);
         HRESULT result = E_PENDING;
 
+        TestRegistration::configured = expected == S_FALSE;
         TRY(DllGetClassObject(tc::TaskHandlerClassId, IID_PPV_ARGS(&factory)));
         TRY(factory->CreateInstance(nullptr, IID_PPV_ARGS(&handler)));
-        if (cancelled) TRY(handler->Stop(&result));
+        if (expected == HRESULT_FROM_WIN32(ERROR_CANCELLED)) TRY(handler->Stop(&result));
         TRY(handler->Start(status.get(), data));
         CHECK(handler->Start(status.get(), data) == HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED));
         REQUIRE(WaitForSingleObject(status->completed, 10000) == WAIT_OBJECT_0);
-        CHECK(status->result == (cancelled ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK));
+        CHECK(status->result == expected);
     }
     const ULONGLONG deadline = GetTickCount64() + 5000;
     while (DllCanUnloadNow() != S_OK && GetTickCount64() < deadline) Sleep(1);

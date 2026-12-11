@@ -230,7 +230,7 @@ namespace AnyFSE
 
     void AppInstaller::OnEnableHomeAppSelection()
     {
-        if (AppTask::EnableGamingHandheld())
+        if (SUCCEEDED(AppTask::EnableGamingHandheld()))
         {
             OnInstall();
         }

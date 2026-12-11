@@ -1,4 +1,5 @@
 #include "AppTask.hpp"
+#include "Constants.hpp"
 
 #include <windows.h>
 #include <exception>
@@ -14,7 +15,6 @@
 #include "Tools/Com.hpp"
 #include "Tools/Unicode.hpp"
 #include "Tools/Paths.hpp"
-#include "Tools/Process.hpp"
 #include "Logging/LogManager.hpp"
 
 #pragma comment(lib, "advapi32.lib")
@@ -22,51 +22,30 @@
 namespace AnyFSE::AppTask
 {
     namespace c = App::Constants;
+    namespace tc = Constants;
 
-    constexpr std::wstring_view EventArgument = L" /event-";
 
-    static std::map<std::wstring, std::function<void()>> s_handlers;
+    static std::map<std::wstring, std::function<HRESULT()>> s_handlers;
     static std::mutex s_runLock;
     static Logger log = LogManager::GetLogger("Elevated");
     typedef std::unique_ptr<void, decltype(&CloseHandle)> Handle;
 
     static constexpr wchar_t EmptyTaskData[] = L"/task- /event-";
 
-    static int StartBackground(bool loadConfiguration)
-    {
-        if (!Config::IsConfigured() || FindWindow(c::BackgroundWindowClass, nullptr))
-            return ERROR_SUCCESS;
-
-        if (loadConfiguration)
-            Config::Load();
-        if (!Config::IsBackgroundEnabled())
-            return ERROR_SUCCESS;
-
-        return Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::BackgroundArgument) ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
-    }
-
     static void RegisterHandlers()
     {
-        Register(c::ElevatedStartLauncher, []()
-        {
-            Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::LauncherArgument);
-        });
-        Register(c::ElevatedStartupApps, []()
-        {
-            Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::AdminAppsArgument);
-        });
+        Register(c::ElevatedStartLauncher, StartLauncher);
+        Register(c::ElevatedStartupApps, StartStartupApps);
         Register(c::ElevatedEnableGamingHandheld, EnableGamingHandheld);
         Register(c::ElevatedRestoreGamingPC, RestoreGamingPC);
-        Register(c::ElevatedBackground, []()
-        {
-            if (StartBackground(false) != ERROR_SUCCESS)
-                throw std::runtime_error("Cannot start Background");
-        });
-        Register(c::SystemDevModeEnable, []() { SystemSetDevMode(true); });
-        Register(c::SystemDevModeDisable, []() { SystemSetDevMode(false); });
+        Register(c::ElevatedBackground, StartBackground);
+        Register(c::SystemDevModeEnable, EnableDevMode);
+        Register(c::SystemDevModeDisable, DisableDevMode);
+        Register(c::ElevatedRegisterDialog, RegisterDialog);
+        Register(c::ElevatedRegisterSilent, RegisterSilent);
     }
 
-    void Register(const std::wstring &name, std::function<void()> handler)
+    void Register(const std::wstring &name, std::function<HRESULT()> handler)
     {
         s_handlers.insert_or_assign(name, std::move(handler));
     }
@@ -76,24 +55,26 @@ namespace AnyFSE::AppTask
         return commandLine && _strnicmp(commandLine, c::AnyFseTaskArgumentA, sizeof(c::AnyFseTaskArgumentA) - 1) == 0;
     }
 
-    bool CallHandler(const char *commandLine)
+    HRESULT CallHandler(const char *commandLine)
     {
         Handle completion(nullptr, CloseHandle);
-        bool success = false;
+        HRESULT result = E_FAIL;
         try
         {
             if (!IsTask(commandLine))
-                return false;
+                return E_INVALIDARG;
             const std::wstring parameters = Unicode::to_wstring(commandLine);
             const size_t nameOffset = sizeof(c::AnyFseTaskArgumentA) - 1;
-            const size_t eventOffset = parameters.find(EventArgument, nameOffset);
-            if (eventOffset == std::wstring::npos) throw std::invalid_argument("Missing task completion event");
+            const size_t eventOffset = parameters.find(tc::EventArgument, nameOffset);
             const std::wstring name = parameters.substr(nameOffset, eventOffset - nameOffset);
-            const std::wstring eventName = std::wstring(c::EventPrefix) + parameters.substr(eventOffset + EventArgument.size());
-            completion.reset(OpenEvent(EVENT_MODIFY_STATE, FALSE, eventName.c_str()));
-            if (!completion) TRY(HRESULT_FROM_WIN32(GetLastError()));
-            s_handlers.at(name)();
-            success = true;
+            if (name != c::ElevatedRegisterDialog)
+            {
+                if (eventOffset == std::wstring::npos) return E_INVALIDARG;
+                const std::wstring eventName = std::wstring(c::EventPrefix) + parameters.substr(eventOffset + tc::EventArgument.size());
+                completion.reset(OpenEvent(EVENT_MODIFY_STATE, FALSE, eventName.c_str()));
+                if (!completion) return HRESULT_FROM_WIN32(GetLastError());
+            }
+            result = s_handlers.at(name)();
         }
         catch (const std::exception &error)
         {
@@ -105,36 +86,46 @@ namespace AnyFSE::AppTask
         }
         if (completion && !SetEvent(completion.get()))
         {
-            log.Error("Cannot signal task completion event: %lu", GetLastError());
-            return false;
+            const DWORD error = GetLastError();
+            log.Error("Cannot signal task completion event: %lu", error);
+            return HRESULT_FROM_WIN32(error);
         }
-        return success;
+        return result;
     }
 
-    DWORD Run(const std::wstring &parameters)
+    HRESULT Run(const std::wstring &parameters)
     {
         // A taskhost process may load multiple handler objects; Config and logging are process-wide.
         const std::lock_guard<std::mutex> lock(s_runLock);
         const std::string command = Unicode::to_string(parameters);
         const char *commandLine = command.c_str();
         if (!IsTask(commandLine))
-            return ERROR_INVALID_PARAMETER;
+            return E_INVALIDARG;
 
         try
         {
             if (parameters == c::AnyFseTaskArgument || parameters == EmptyTaskData)
-                return StartBackground(true);
+            {
+                if (!Config::IsConfigured()) return S_OK;
+                Config::Load();
+                return StartBackground();
+            }
 
-            Config::Load();
-            LogManager::Initialize("AnyFSE/Task", Config::LogLevel, Config::LogPath);
-
+            const size_t offset = sizeof(c::AnyFseTaskArgumentA) - 1;
+            const size_t eventOffset = parameters.find(tc::EventArgument, offset);
+            const std::wstring name = parameters.substr(offset, eventOffset - offset);
             RegisterHandlers();
-            return CallHandler(commandLine) ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
+            if (name != c::ElevatedRegisterDialog && name != c::ElevatedRegisterSilent)
+            {
+                Config::Load();
+                LogManager::Initialize("AnyFSE/Task", Config::LogLevel, Config::LogPath);
+            }
+            return CallHandler(commandLine);
         }
         catch (const std::exception &error)
         {
             LogManager::GetLogger("Elevated").Error(error, "Elevated task failed");
-            return ERROR_GEN_FAILURE;
+            return E_FAIL;
         }
     }
 }

@@ -124,5 +124,9 @@
     },
     "github-actions.workflows.pinned.workflows": [
         ".github/workflows/build.yml"
-    ]
+    ],
+    "C_Cpp.files.exclude": {
+    "**/tests": true,
+    "**/build": true
+    }
 }

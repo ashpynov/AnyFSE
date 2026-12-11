@@ -1,5 +1,8 @@
 #include "AppTask.hpp"
-#include <stdexcept>
+#include "Constants.hpp"
+#include "Configuration/Config.hpp"
+#include "Tools/Paths.hpp"
+#include "Tools/Process.hpp"
 #include "App/Constants.hpp"
 #include "Tools/Registry.hpp"
 
@@ -7,28 +10,27 @@ namespace AnyFSE::AppTask
 {
     namespace c = App::Constants;
 
-    void SystemSetDevMode(bool enable)
+    static HRESULT HRESULT_FROM_LAST_ERROR(bool result)
     {
-        if (!Registry::WriteDWORD(c::AppModelUnlockRegKey, c::AllowDevelopmentRegValue, enable ? 1 : 0))
-            throw std::runtime_error("Cannot set Developer Mode");
+        return result ? S_OK : HRESULT_FROM_WIN32(GetLastError());
     }
 
-    bool EnableGamingHandheld()
+    HRESULT EnableGamingHandheld()
     {
         const DWORD deviceForm = Registry::ReadDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue, 0);
-        if (deviceForm == c::HandheldDeviceForm)
-            return true;
-
-        Registry::WriteDWORD(c::DeviceFormRegKey, c::DeviceFormBackupRegValue, deviceForm);
-        Registry::WriteDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue, c::HandheldDeviceForm);
-        return true;
+        if (deviceForm != c::HandheldDeviceForm)
+        {
+            Registry::WriteDWORD(c::DeviceFormRegKey, c::DeviceFormBackupRegValue, deviceForm);
+            Registry::WriteDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue, c::HandheldDeviceForm);
+        }
+        return S_OK;
     }
 
-    bool RestoreGamingPC()
+    HRESULT RestoreGamingPC()
     {
         if (Registry::ReadDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue) != c::HandheldDeviceForm
             || !Registry::ValueExists(c::DeviceFormRegKey, c::DeviceFormBackupRegValue))
-            return false;
+            return S_FALSE;
 
         const DWORD deviceForm = Registry::ReadDWORD(c::DeviceFormRegKey, c::DeviceFormBackupRegValue, 0);
         if (deviceForm == 0)
@@ -37,8 +39,48 @@ namespace AnyFSE::AppTask
             Registry::WriteDWORD(c::DeviceFormRegKey, c::DeviceFormRegValue, deviceForm);
 
         Registry::DeleteValue(c::DeviceFormRegKey, c::DeviceFormBackupRegValue);
-        return true;
+        return S_OK;
     }
 
-    
+    HRESULT RegisterDialog()
+    {
+        if (Config::IsConfigured()) return S_FALSE;
+        return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::RegisterArgument));
+    }
+
+    HRESULT RegisterSilent()
+    {
+        return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::RegisterSilentArguments, true));
+    }
+
+    HRESULT StartBackground()
+    {
+        if (   !Config::IsConfigured()
+            || FindWindow(c::BackgroundWindowClass, nullptr)
+            || !Config::IsBackgroundEnabled() )
+            return S_OK;
+
+        return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::BackgroundArgument));
+    }
+
+    HRESULT StartLauncher()
+    {
+        return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::LauncherArgument));
+    }
+
+    HRESULT StartStartupApps()
+    {
+        return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::AdminAppsArgument));
+    }
+
+    HRESULT EnableDevMode()
+    {
+        return HRESULT_FROM_LAST_ERROR(Registry::WriteDWORD(c::AppModelUnlockRegKey, c::AllowDevelopmentRegValue, 1));
+    }
+
+    HRESULT DisableDevMode()
+    {
+        return HRESULT_FROM_LAST_ERROR(Registry::WriteDWORD(c::AppModelUnlockRegKey, c::AllowDevelopmentRegValue, 0));
+    }
+
 }

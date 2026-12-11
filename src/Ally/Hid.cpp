@@ -96,11 +96,10 @@ namespace Ally::Hid
             const DWORD result = WaitForSingleObject(handle, request.timeout);
             if (result != WAIT_OBJECT_0 && result != WAIT_ABANDONED)
             {
-                const DWORD error = GetLastError();
                 if (result == WAIT_TIMEOUT)
                     log.Warn("Controller mutex '%ls' timed out after %lu ms", request.name, request.timeout);
                 else
-                    log.Warn(log.APIError(error), "Could not acquire controller mutex '%ls' (wait result %lu)", request.name, result);
+                    log.Warn(log.APIError(), "Could not acquire controller mutex '%ls' (wait result %lu)", request.name, result);
                 CloseHandle(handle);
                 Release();
                 return;

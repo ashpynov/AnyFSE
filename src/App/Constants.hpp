@@ -36,6 +36,10 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t ElevatedEnableGamingHandheld[] = L"EnableGamingHandheld";
     inline constexpr wchar_t ElevatedRestoreGamingPC[] = L"RestoreGamingPC";
     inline constexpr wchar_t ElevatedBackground[] = L"Background";
+    inline constexpr wchar_t ElevatedRegisterDialog[] = L"RegisterDialog";
+    inline constexpr wchar_t ElevatedRegisterSilent[] = L"RegisterSilent";
+    inline constexpr wchar_t RegisterArgument[] = L"/register";
+    inline constexpr wchar_t RegisterSilentArguments[] = L"/register /silent";
 
     inline constexpr wchar_t AnyFseTaskArgument[] = L"/task-$(Arg0) /event-$(Arg1)";
     inline constexpr char AnyFseTaskArgumentA[] = "/task-";

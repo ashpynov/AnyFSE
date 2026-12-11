@@ -25,8 +25,36 @@ static bool debugEnabled = false;
 static bool restored = false;
 static int tokenOpens = 0;
 static bool backgroundStopped = false;
+static int processWaits = 0;
+static int exitCodeReads = 0;
+static int launchHandlesClosed = 0;
 
-static BOOL TestClose(HANDLE) { SetLastError(ERROR_INVALID_HANDLE); return TRUE; }
+static BOOL TestClose(HANDLE handle)
+{
+    if (handle == reinterpret_cast<HANDLE>(7001) || handle == reinterpret_cast<HANDLE>(7002)) ++launchHandlesClosed;
+    SetLastError(ERROR_INVALID_HANDLE);
+    return TRUE;
+}
+static BOOL TestCreateProcess(LPCWSTR, LPWSTR commandLine, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL inheritHandles,
+    DWORD, LPVOID, LPCWSTR, LPSTARTUPINFO, LPPROCESS_INFORMATION information)
+{
+    CHECK(std::wstring(commandLine) == L"\"C:\\Program Files\\AnyFSE\\AnyFSE.exe\" /register /silent");
+    CHECK_FALSE(inheritHandles);
+    if (scenario == "start-denied") { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
+    information->hProcess = reinterpret_cast<HANDLE>(7001);
+    information->hThread = reinterpret_cast<HANDLE>(7002);
+    information->dwProcessId = 123;
+    return TRUE;
+}
+static BOOL TestExitCode(HANDLE process, LPDWORD code)
+{
+    CHECK(process == reinterpret_cast<HANDLE>(7001));
+    CHECK(processWaits == 1);
+    ++exitCodeReads;
+    if (scenario == "start-query-failed") { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
+    *code = 91;
+    return TRUE;
+}
 static BOOL TestOpenToken(HANDLE, DWORD, PHANDLE token) { ++tokenOpens; *token = reinterpret_cast<HANDLE>(500); return TRUE; }
 static BOOL TestLookupPrivilege(LPCWSTR, LPCWSTR, PLUID luid) { luid->LowPart = 1; luid->HighPart = 0; return TRUE; }
 static BOOL TestAdjustPrivileges(HANDLE, BOOL, PTOKEN_PRIVILEGES state, DWORD, PTOKEN_PRIVILEGES previous, PDWORD)
@@ -78,8 +106,15 @@ static BOOL TestTerminate(HANDLE process, UINT)
     if (!(id == 22 && scenario == "timeout")) alive.erase(id);
     return TRUE;
 }
-static DWORD TestWait(HANDLE process, DWORD)
+static DWORD TestWait(HANDLE process, DWORD timeout)
 {
+    if (process == reinterpret_cast<HANDLE>(7001))
+    {
+        CHECK(timeout == INFINITE);
+        ++processWaits;
+        if (scenario == "start-wait-failed") { SetLastError(ERROR_INVALID_FUNCTION); return WAIT_FAILED; }
+        return WAIT_OBJECT_0;
+    }
     // Deliberately clobber LastError: the termination error must have been captured already.
     SetLastError(ERROR_INVALID_FUNCTION);
     return alive.count(static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(process))) ? WAIT_TIMEOUT : WAIT_OBJECT_0;
@@ -97,6 +132,9 @@ static BOOL TestPostThread(DWORD thread, UINT message, WPARAM, LPARAM)
 }
 
 #define CloseHandle TestClose
+#undef CreateProcess
+#define CreateProcess TestCreateProcess
+#define GetExitCodeProcess TestExitCode
 #define OpenProcessToken TestOpenToken
 #undef LookupPrivilegeValue
 #define LookupPrivilegeValue TestLookupPrivilege
@@ -190,4 +228,30 @@ TEST_CASE("Shared process cleanup does not request debug privilege")
     CHECK_FALSE(debugEnabled);
     CHECK_FALSE(restored);
     CHECK(alive.empty());
+}
+
+TEST_CASE("Process launch returns errors or the exit code and closes owned handles")
+{
+    for (const bool wait : { false, true })
+    {
+        for (const std::string name : { "start-success", "start-denied", "start-wait-failed", "start-query-failed" })
+        {
+            scenario = name;
+            CAPTURE(wait);
+            CAPTURE(scenario);
+            processWaits = exitCodeReads = launchHandlesClosed = 0;
+            const DWORD result = Process::StartProcess(L"C:\\Program Files\\AnyFSE\\AnyFSE.exe", L"/register /silent", wait);
+            const bool launched = name != "start-denied";
+            const bool waited = launched && wait;
+            const bool queried = waited && name != "start-wait-failed";
+            const DWORD expected = !launched ? ERROR_ACCESS_DENIED
+                : !wait ? ERROR_SUCCESS
+                : name == "start-wait-failed" ? ERROR_INVALID_FUNCTION
+                : name == "start-query-failed" ? ERROR_ACCESS_DENIED : 91;
+            CHECK(result == expected);
+            CHECK(processWaits == (waited ? 1 : 0));
+            CHECK(exitCodeReads == (queried ? 1 : 0));
+            CHECK(launchHandlesClosed == (launched ? 2 : 0));
+        }
+    }
 }

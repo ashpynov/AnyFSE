@@ -59,7 +59,7 @@ namespace AnyFSE::AppTask
                 try
                 {
                     result = work->handler->m_cancelled ? HRESULT_FROM_WIN32(ERROR_CANCELLED)
-                        : HRESULT_FROM_WIN32(Run(work->data));
+                        : Run(work->data);
                     if (work->handler->m_cancelled) result = HRESULT_FROM_WIN32(ERROR_CANCELLED);
                 }
                 catch (...) { result = E_FAIL; }

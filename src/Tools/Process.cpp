@@ -203,11 +203,12 @@ namespace AnyFSE::Tools::Process
         }
     }
 
-    DWORD StartProcess(const std::wstring &command, const std::wstring &arguments)
+    DWORD StartProcess(const std::wstring &command, const std::wstring &arguments, bool wait)
     {
         if (command.find(L"://") != std::wstring::npos)
         {
-            return StartProtocol(command);
+            if (wait) return ERROR_NOT_SUPPORTED;
+            return StartProtocol(command) ? ERROR_SUCCESS : GetLastError();
         }
 
         STARTUPINFOW si = {0};
@@ -224,7 +225,7 @@ namespace AnyFSE::Tools::Process
         std::vector<wchar_t> cmdLine(MAX_PATH);
         wcscpy_s(cmdLine.data(), MAX_PATH, fullCommand.c_str());
 
-        if (!CreateProcessW(
+        if (!CreateProcess(
             NULL,           // No module name (use command line)
             cmdLine.data(), // Command line
             NULL,           // Process handle not inheritable
@@ -236,17 +237,25 @@ namespace AnyFSE::Tools::Process
             &si,            // Pointer to STARTUPINFO structure
             &pi))           // Pointer to PROCESS_INFORMATION structure
         {
-            log.Error(log.APIError(), "Can't CreateProcess: %ls", cmdLine.data());
-            return 0;
+            const DWORD error = GetLastError();
+            log.Error(log.APIError(error), "Can't CreateProcess: %ls", cmdLine.data());
+            return error;
         }
 
-        DWORD processId = GetProcessId(pi.hProcess);
+        DWORD result = ERROR_SUCCESS;
+        if (wait)
+        {
+            if (WaitForSingleObject(pi.hProcess, INFINITE) != WAIT_OBJECT_0)
+                result = GetLastError();
+            else if (!GetExitCodeProcess(pi.hProcess, &result))
+                result = GetLastError();
+        }
 
         // Close process and thread handles
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
 
-        return processId;
+        return result;
     }
 
     // Callback function for EnumWindows
