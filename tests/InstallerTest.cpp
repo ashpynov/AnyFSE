@@ -214,8 +214,8 @@ TEST_CASE("Installer selects installation, update and registration without chang
 {
     struct Scenario
     {
-        bool registered;
-        bool helper;
+        bool profile;
+        bool installed;
         bool autoUpdate;
         installer::InstallMode expected;
     };
@@ -231,15 +231,17 @@ TEST_CASE("Installer selects installation, update and registration without chang
     };
     for (const Scenario &scenario : scenarios)
     {
-        CAPTURE(scenario.registered);
-        CAPTURE(scenario.helper);
+        CAPTURE(scenario.profile);
+        CAPTURE(scenario.installed);
         CAPTURE(scenario.autoUpdate);
-        CHECK(installer::SelectInstallMode(scenario.registered, scenario.helper, scenario.autoUpdate, L"1.2.3", L"1.2.3") == scenario.expected);
+        CHECK(installer::SelectInstallMode(scenario.profile, scenario.installed, scenario.autoUpdate, L"1.2.3", L"1.2.3") == scenario.expected);
     }
 }
 
 TEST_CASE("Registration-only mode requires the exact installer version in the Uninstall entry")
 {
+    CHECK_FALSE(installer::HasMatchingInstallation(false, L"1.2.3", L"1.2.3"));
+    CHECK(installer::HasMatchingInstallation(true, L"1.2.3", L"1.2.3"));
     for (bool autoUpdate : {false, true})
     {
         CAPTURE(autoUpdate);

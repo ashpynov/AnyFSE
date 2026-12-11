@@ -43,6 +43,7 @@ namespace AnyFSE::AppTask
         Register(c::SystemDevModeDisable, DisableDevMode);
         Register(c::ElevatedRegisterDialog, RegisterDialog);
         Register(c::ElevatedRegisterSilent, RegisterSilent);
+        Register(c::ElevatedHasRegistration, HasRegistration);
     }
 
     void Register(const std::wstring &name, std::function<HRESULT()> handler)
@@ -67,13 +68,13 @@ namespace AnyFSE::AppTask
             const size_t nameOffset = sizeof(c::AnyFseTaskArgumentA) - 1;
             const size_t eventOffset = parameters.find(tc::EventArgument, nameOffset);
             const std::wstring name = parameters.substr(nameOffset, eventOffset - nameOffset);
-            if (name != c::ElevatedRegisterDialog)
+            if (eventOffset != std::wstring::npos)
             {
-                if (eventOffset == std::wstring::npos) return E_INVALIDARG;
                 const std::wstring eventName = std::wstring(c::EventPrefix) + parameters.substr(eventOffset + tc::EventArgument.size());
                 completion.reset(OpenEvent(EVENT_MODIFY_STATE, FALSE, eventName.c_str()));
                 if (!completion) return HRESULT_FROM_WIN32(GetLastError());
             }
+            else if (name != c::ElevatedRegisterDialog) return E_INVALIDARG;
             result = s_handlers.at(name)();
         }
         catch (const std::exception &error)
@@ -115,7 +116,7 @@ namespace AnyFSE::AppTask
             const size_t eventOffset = parameters.find(tc::EventArgument, offset);
             const std::wstring name = parameters.substr(offset, eventOffset - offset);
             RegisterHandlers();
-            if (name != c::ElevatedRegisterDialog && name != c::ElevatedRegisterSilent)
+            if (name != c::ElevatedRegisterDialog && name != c::ElevatedRegisterSilent && name != c::ElevatedHasRegistration)
             {
                 Config::Load();
                 LogManager::Initialize("AnyFSE/Task", Config::LogLevel, Config::LogPath);

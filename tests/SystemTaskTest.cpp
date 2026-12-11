@@ -414,9 +414,11 @@ TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion n
     TestCompletion completion;
     std::wstring arguments;
     bool launchSucceeds = true;
+    bool launched = false;
     bool completionExpected = false;
     TestRegistration::start = [&](const std::wstring &value)
     {
+        launched = true;
         CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_TIMEOUT);
         arguments = value;
         if (!launchSucceeds) return DWORD{ERROR_ACCESS_DENIED};
@@ -424,14 +426,16 @@ TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion n
     };
     SUBCASE("Dialog")
     {
+        completionExpected = true;
         CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterDialog"))) == S_OK);
-        CHECK(arguments == L"/register");
+        CHECK(arguments.empty());
         CHECK_FALSE(TestRegistration::waitRequested);
     }
     SUBCASE("Existing configuration")
     {
         TestRegistration::configured = true;
-        CHECK(task::Run(L"/task-RegisterDialog") == S_FALSE);
+        CHECK(task::Run(L"/task-RegisterDialog") == S_OK);
+        CHECK(launched);
         CHECK(arguments.empty());
     }
     SUBCASE("Silent")
@@ -465,6 +469,17 @@ TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion n
         CHECK(arguments.empty());
     }
     CHECK(WaitForSingleObject(completion.event.get(), 0) == (completionExpected ? WAIT_OBJECT_0 : WAIT_TIMEOUT));
+}
+
+TEST_CASE("HasRegistration checks the user profile and returns S_FALSE through the task result")
+{
+    const TestRegistration::Scope scope;
+    TestCompletion completion;
+    SUBCASE("Profile missing") { TestRegistration::configured = false; }
+    SUBCASE("Profile present") { TestRegistration::configured = true; }
+    const HRESULT expected = TestRegistration::configured ? S_OK : S_FALSE;
+    CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-HasRegistration"))) == expected);
+    CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0);
 }
 
 class TestTaskStatus final : public ITaskHandlerStatus
@@ -537,21 +552,24 @@ TEST_CASE("Task DLL exposes its COM class and tracks factory and handler lifetim
 TEST_CASE("Task DLL runs asynchronously and reports completion through ITaskHandlerStatus")
 {
     namespace tc = AnyFSE::AppTask::Constants;
-    for (const HRESULT expected : {S_OK, S_FALSE, E_INVALIDARG, HRESULT_FROM_WIN32(ERROR_CANCELLED)})
+    for (const HRESULT expected : {S_OK, S_FALSE, E_INVALIDARG, HRESULT_FROM_WIN32(ERROR_CANCELLED), HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE)})
     {
         Com::Scope com;
         Com::Ptr<IClassFactory> factory;
         Com::Ptr<ITaskHandler> handler;
         const TestRegistration::Scope scope;
+        const TestCompletion completion;
         const std::unique_ptr<TestTaskStatus, void (*)(TestTaskStatus *)> status(new TestTaskStatus,
             [](TestTaskStatus *value) { value->Release(); });
-        const _bstr_t data(expected == S_FALSE ? L"/task-RegisterDialog"
+        const _bstr_t data(expected == S_FALSE ? Unicode::to_wstring(completion.Command("/task-HasRegistration")).c_str()
+            : expected == HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE) ? Unicode::to_wstring(completion.Command("/task-RegisterSilent")).c_str()
             : expected == E_INVALIDARG ? L"" : AnyFSE::App::Constants::AnyFseTaskArgument);
         HRESULT result = E_PENDING;
 
-        TestRegistration::configured = expected == S_FALSE;
         TRY(DllGetClassObject(tc::TaskHandlerClassId, IID_PPV_ARGS(&factory)));
         TRY(factory->CreateInstance(nullptr, IID_PPV_ARGS(&handler)));
+        if (expected == HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE))
+            TestRegistration::start = [](const std::wstring &) { return DWORD{ERROR_INSTALL_FAILURE}; };
         if (expected == HRESULT_FROM_WIN32(ERROR_CANCELLED)) TRY(handler->Stop(&result));
         TRY(handler->Start(status.get(), data));
         CHECK(handler->Start(status.get(), data) == HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED));

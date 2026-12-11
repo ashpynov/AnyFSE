@@ -38,8 +38,12 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t ElevatedBackground[] = L"Background";
     inline constexpr wchar_t ElevatedRegisterDialog[] = L"RegisterDialog";
     inline constexpr wchar_t ElevatedRegisterSilent[] = L"RegisterSilent";
+    inline constexpr wchar_t ElevatedHasRegistration[] = L"HasRegistration";
     inline constexpr wchar_t RegisterArgument[] = L"/register";
+    inline constexpr char RegisterArgumentA[] = "/register";
+    inline constexpr char SilentArgumentA[] = "/silent";
     inline constexpr wchar_t RegisterSilentArguments[] = L"/register /silent";
+    inline constexpr char RegisterSilentArgumentsA[] = "/register /silent";
 
     inline constexpr wchar_t AnyFseTaskArgument[] = L"/task-$(Arg0) /event-$(Arg1)";
     inline constexpr char AnyFseTaskArgumentA[] = "/task-";

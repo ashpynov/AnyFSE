@@ -14,6 +14,7 @@ namespace AnyFSE::AppTask
 
     HRESULT RegisterDialog();
     HRESULT RegisterSilent();
+    HRESULT HasRegistration();
     HRESULT StartBackground();
     HRESULT StartLauncher();
     HRESULT StartStartupApps();

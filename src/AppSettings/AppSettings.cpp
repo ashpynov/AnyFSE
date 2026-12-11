@@ -29,6 +29,7 @@
 #include "Tools/Localization.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/HomeApp.hpp"
+#include "App/Constants.hpp"
 
 #include "AppSettings/SettingsDialog.hpp"
 #include "AppRegister/AppRegister.hpp"
@@ -46,6 +47,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved)
 __declspec(dllexport)
 int WINAPI Main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
+    if (lpCmdLine && _stricmp(lpCmdLine, AnyFSE::App::Constants::RegisterSilentArgumentsA) == 0)
+        return AnyFSE::App::Register() ? ERROR_SUCCESS : static_cast<int>(GetLastError());
+
     HWND hDialogWnd = FindWindow(AnyFSE::App::AppSettings::Settings::SettingsDialog::DialogClassName, NULL);
     if (hDialogWnd)
     {

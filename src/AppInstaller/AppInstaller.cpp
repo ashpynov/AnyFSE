@@ -33,7 +33,11 @@
 #include <map>
 
 #include "AppInstaller.hpp"
-#include "AppRegister/AppRegister.hpp"
+#include "Configuration/Config.hpp"
+#include "Tools/Elevated.hpp"
+#include "Tools/Registry.hpp"
+#include "InstallMode.hpp"
+#include <memory>
 #include "Tools/Admin.hpp"
 #include "Resource.h"
 #include "Logging/LogManager.hpp"
@@ -66,30 +70,66 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
     InitCommonControlsEx(&icex);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-   return !_wcsnicmp(lpCmdLine, L"/s", 2)
-        ? AnyFSE::AppInstaller().SilentInstall()
-        : AnyFSE::AppInstaller().Show(hInstance, !_wcsnicmp(lpCmdLine, L"/autoupdate", 11));
+    return AnyFSE::AppInstaller().Main(hInstance, lpCmdLine);
 }
 namespace AnyFSE
 {
     Logger log = LogManager::GetLogger("Installer");
 
-    int AppInstaller::Show(HINSTANCE hInstance, bool bAutoUpdate)
+    int AppInstaller::Main(HINSTANCE hInstance, const wchar_t *arguments)
+    {
+        try
+        {
+            namespace c = App::Constants;
+            int argumentCount = 0;
+            const std::unique_ptr<void, decltype(&LocalFree)> argumentList(CommandLineToArgvW(GetCommandLine(), &argumentCount), LocalFree);
+            if (!argumentList) return 1;
+            const wchar_t *const *values = static_cast<wchar_t **>(argumentList.get());
+            bool silent = false;
+            bool autoUpdate = false;
+            for (int index = 1; index < argumentCount; ++index)
+            {
+                silent = silent || _wcsicmp(values[index], c::InstallerSilentArgument) == 0;
+                autoUpdate = autoUpdate || _wcsicmp(values[index], c::InstallerAutoUpdateArgument) == 0;
+            }
+
+            Tools::Localization::InitializeFromLocales();
+            const bool elevated = Admin::IsRunningAsAdministrator();
+            const std::wstring installedVersion = Registry::ReadString(registryPath, c::UninstallDisplayVersionRegValue);
+            const bool installed = std::filesystem::is_regular_file(Paths::InstallPath() / c::AnyFseExe);
+            const Installer::InstallMode mode = Installer::SelectInstallMode(false, installed, autoUpdate,
+                installedVersion, Unicode::to_wstring(VER_DISPLAY_VERSION_STR));
+            if (mode == Installer::InstallMode::RegisterOnly)
+            {
+                const HRESULT registration = elevated ? Elevated::HasRegistration() : (Config::IsConfigured() ? S_OK : S_FALSE);
+                if (FAILED(registration))
+                {
+                    log.Error("Cannot check user registration: 0x%08lX", static_cast<unsigned long>(registration));
+                }
+                if (registration == S_FALSE)
+                {
+                    if (!elevated)
+                        return static_cast<int>(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe,
+                            silent ? c::RegisterSilentArguments : L"", silent));
+                    const HRESULT result = silent ? Elevated::RegisterSilent() : Elevated::RegisterDialog();
+                    return FAILED(result) ? 1 : 0;
+                }
+            }
+            if (!elevated) return RestartElevated(arguments) ? 0 : 1;
+
+            m_isUpdate = mode != Installer::InstallMode::Install;
+            return silent ? SilentInstall() : Show(hInstance);
+        }
+        catch (const std::exception &error)
+        {
+            log.Error(error, "Installer startup failed");
+            return 1;
+        }
+    }
+
+    int AppInstaller::Show(HINSTANCE hInstance)
     {
         m_hInstance = hInstance;
-        DetectInstallMode(bAutoUpdate);
-        Tools::Localization::InitializeFromLocales();
-
-        if (m_registerOnly)
-        {
-            const INT_PTR result = App::ShowRegisterDialog();
-            if (result == IDOK)
-                Process::StartProtocol(App::Constants::AnyFseProtocolSettings);
-            return static_cast<int>(result);
-        }
-        if (!Admin::IsRunningAsAdministrator())
-            return RestartElevated(bAutoUpdate ? App::Constants::InstallerAutoUpdateArgument : nullptr) ? 0 : 1;
-
         size_t size = sizeof(DLGTEMPLATE) + sizeof(WORD) * 3; // menu, class, title
         HGLOBAL hGlobal = GlobalAlloc(GHND, size);
 
@@ -125,21 +165,12 @@ namespace AnyFSE
     {
         try
         {
-            DetectInstallMode();
             Tools::Localization::InitializeFromLocales();
             if (!GamingExperience::ApiIsAvailable)
             {
                 log.Error("Gaming Experience API is not available");
                 return 1;
             }
-            if (m_registerOnly)
-            {
-                SetCurrentProgress(Translate(L"progressRegisterPackage"));
-                CheckSuccess(App::Register());
-                return 0;
-            }
-            if (!Admin::IsRunningAsAdministrator())
-                return RestartElevated(App::Constants::InstallerSilentArgument) ? 0 : 1;
             return OnInstall() ? 0 : 1;
         }
         catch (const std::exception &error)

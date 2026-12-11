@@ -1,4 +1,5 @@
 #include <filesystem>
+#include <string>
 
 #include "Tools/Registry.hpp"
 #include "Tools/Process.hpp"
@@ -54,6 +55,23 @@ namespace AnyFSE::App::CmdLine
             {
                 return true;
             }
+        }
+        return false;
+    }
+
+    bool AsSilentRegister(LPSTR lpCmdLine)
+    {
+        bool hasRegister = false;
+        bool hasSilent = false;
+        for (char *a = lpCmdLine; *a; a++)
+        {
+            if (!hasRegister && _strnicmp(a, Constants::RegisterArgumentA, sizeof(Constants::RegisterArgumentA) - 1) == 0)
+                hasRegister = true;
+            if (!hasSilent && _strnicmp(a, Constants::SilentArgumentA, sizeof(Constants::SilentArgumentA) - 1) == 0)
+                hasSilent = true;
+
+            if (hasRegister && hasSilent)
+                return true;
         }
         return false;
     }
@@ -164,6 +182,17 @@ namespace AnyFSE::App::CmdLine
                                                                          : GamingExperience::Ask;
 
         result = GamingExperience::EnterFSEMode( mode );
+        return true;
+    }
+
+    bool RegisterSilent(LPSTR lpCmdLine, int &result)
+    {
+        if (!AsSilentRegister(lpCmdLine))
+            return false;
+
+        const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseSettingsDll;
+        std::string arguments = Constants::RegisterSilentArgumentsA;
+        result = App::CallLibrary(library.c_str(), GetModuleHandle(NULL), NULL, arguments.data(), 0);
         return true;
     }
 

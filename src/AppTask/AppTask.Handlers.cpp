@@ -44,8 +44,12 @@ namespace AnyFSE::AppTask
 
     HRESULT RegisterDialog()
     {
-        if (Config::IsConfigured()) return S_FALSE;
-        return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::RegisterArgument));
+        return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, L""));
+    }
+
+    HRESULT HasRegistration()
+    {
+        return Config::IsConfigured() ? S_OK : S_FALSE;
     }
 
     HRESULT RegisterSilent()

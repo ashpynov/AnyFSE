@@ -29,7 +29,8 @@
 #include "App/GamingExperience.hpp"
 #include "AppTask/AppTask.hpp"
 #include "AppInstaller.hpp"
-#include "InstallMode.hpp"
+#include "Tools/Elevated.hpp"
+#include "Tools/Com.hpp"
 #include "AppRegister/AppRegister.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Registry.hpp"
@@ -54,18 +55,6 @@ namespace AnyFSE
             fs::create_directories(configPath.parent_path());
             fs::copy_file(legacyConfigPath, configPath);
         }
-    }
-
-    void AppInstaller::DetectInstallMode(bool autoUpdate)
-    {
-        const bool isRegistered = App::IsRegistered();
-        const bool hasSystemHelperTask = ToolsEx::ScheduledTask::Exists(Constants::SystemHelperTaskName);
-        const std::wstring installedVersion = Registry::ReadString(registryPath, Constants::UninstallDisplayVersionRegValue);
-
-        const Installer::InstallMode mode = Installer::SelectInstallMode(isRegistered, hasSystemHelperTask, autoUpdate,
-            installedVersion, Unicode::to_wstring(VER_DISPLAY_VERSION_STR));
-        m_registerOnly = mode == Installer::InstallMode::RegisterOnly;
-        m_isUpdate = mode == Installer::InstallMode::Update;
     }
 
     bool AppInstaller::OnInstall()
@@ -135,7 +124,7 @@ namespace AnyFSE
             SetCurrentProgress(Translate(L"progressRegisterPackage"));
             CheckSuccess(
                 Packages::RemovePackage(Paths::PackageFamilyName(), true)
-                && App::Register()
+                && (Elevated::RegisterSilent() == S_OK)
             );
 
             if (acseServiceWasRunning)

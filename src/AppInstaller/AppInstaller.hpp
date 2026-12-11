@@ -67,7 +67,8 @@ namespace AnyFSE
         private:
 
         public:
-            int Show(HINSTANCE hInstance, bool bAutoUpdate);
+            int Main(HINSTANCE hInstance, const wchar_t *arguments);
+            int Show(HINSTANCE hInstance);
             int SilentInstall();
 
             enum Pages : int
@@ -132,7 +133,6 @@ namespace AnyFSE
 
         private:
             bool m_isUpdate = false;
-            bool m_registerOnly = false;
             bool m_isDevModeEnabled = false;
 
             std::list<std::wstring> m_progressStatus;
@@ -178,7 +178,6 @@ namespace AnyFSE
             void OnEnableHomeAppSelection();
             bool OnInstall();
             bool RestartElevated(const wchar_t *arguments);
-            void DetectInstallMode(bool autoUpdate = false);
             void OnSettings();
             void OnDone();
             bool DeleteOldVersion();

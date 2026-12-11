@@ -59,6 +59,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 {
     Tools::InstallUnhandledExceptionHandler();
 
+    int exitCode = 0;
+    if (CmdLine::RegisterSilent(lpCmdLine, exitCode))
+        return exitCode;
+
     Logger log = LogManager::GetLogger("Main");
 
     Config::Load();
@@ -66,8 +70,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     log.Debug("\nApplication is started args: [%s]\n", lpCmdLine);
 
     Config::LoadLauncherSettings();
-
-    int exitCode = 0;
 
     if (
            CmdLine::Launcher(lpCmdLine, exitCode)

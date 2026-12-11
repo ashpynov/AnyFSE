@@ -6,12 +6,16 @@ namespace AnyFSE::Installer
 {
     enum class InstallMode { Install, Update, RegisterOnly };
 
-    constexpr InstallMode SelectInstallMode(bool isRegistered, bool hasSystemHelperTask, bool autoUpdate,
+    constexpr bool HasMatchingInstallation(bool installed, std::wstring_view installedVersion, std::wstring_view installerVersion)
+    {
+        return installed && !installedVersion.empty() && installedVersion == installerVersion;
+    }
+
+    constexpr InstallMode SelectInstallMode(bool hasProfile, bool installed, bool autoUpdate,
         std::wstring_view installedVersion, std::wstring_view installerVersion)
     {
-        const bool sameVersion = !installedVersion.empty() && installedVersion == installerVersion;
-        if (!isRegistered && hasSystemHelperTask && sameVersion)
+        if (!hasProfile && HasMatchingInstallation(installed, installedVersion, installerVersion))
             return InstallMode::RegisterOnly;
-        return autoUpdate || isRegistered || hasSystemHelperTask ? InstallMode::Update : InstallMode::Install;
+        return autoUpdate || hasProfile || installed ? InstallMode::Update : InstallMode::Install;
     }
 }

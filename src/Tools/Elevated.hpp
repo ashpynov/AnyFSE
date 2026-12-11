@@ -1,4 +1,5 @@
 #pragma once
+#include <windows.h>
 
 namespace AnyFSE::Tools::Elevated
 {
@@ -8,6 +9,9 @@ namespace AnyFSE::Tools::Elevated
     bool EnableGamingHandheld();
     bool RestoreGamingPC();
     bool SetDevMode(bool enable);
+    HRESULT HasRegistration();
+    HRESULT RegisterDialog();
+    HRESULT RegisterSilent();
 }
 
 namespace Elevated = AnyFSE::Tools::Elevated;

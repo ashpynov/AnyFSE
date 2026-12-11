@@ -22,7 +22,7 @@ namespace AnyFSE::Tools::Elevated
 {
     namespace c = App::Constants;
 
-    static constexpr wchar_t EventSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)";
+    static constexpr wchar_t EventSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)(A;;GA;;;IU)S:(ML;;NW;;;LW)";
     static Logger callLog = LogManager::GetLogger("Elevated");
     typedef std::unique_ptr<void, decltype(&CloseHandle)> Handle;
 
@@ -39,8 +39,8 @@ namespace AnyFSE::Tools::Elevated
         return event;
     }
 
-    // Waits for this call's completion event; timeout includes queue time. Handler errors are logged by the task.
-    static bool Call(const std::wstring &name, bool runAsSystem = false, DWORD timeout = 10000)
+    // Waits for completion and reads LastTaskResult; timeout includes queue time.
+    static HRESULT Call(const std::wstring &name, bool runAsSystem = false, DWORD timeout = 10000)
     {
         try
         {
@@ -57,8 +57,11 @@ namespace AnyFSE::Tools::Elevated
             std::wstring eventId;
             Handle completion(nullptr, CloseHandle);
             LONG index = 0;
+            LONG result = 0;
+            TASK_STATE state = TASK_STATE_UNKNOWN;
             DWORD sessionId = 0;
             DWORD waitResult = 0;
+            ULONGLONG deadline = 0;
 
             TRY(CoCreateGuid(&request));
             StringFromGUID2(request, requestText, 39);
@@ -86,41 +89,51 @@ namespace AnyFSE::Tools::Elevated
                 TRY(task->RunEx(arguments, TASK_RUN_USE_SESSION_ID, sessionId, nullptr, &running));
             }
             if (!running) throw std::runtime_error("Elevated task did not start");
+            deadline = GetTickCount64() + timeout;
             waitResult = WaitForSingleObject(completion.get(), timeout);
             if (waitResult == WAIT_TIMEOUT) throw std::runtime_error("Task completion timed out");
             if (waitResult != WAIT_OBJECT_0) TRY(HRESULT_FROM_WIN32(GetLastError()));
-            return true;
+            // The handler signals the event before TaskCompleted publishes the result to the scheduler.
+            do
+            {
+                TRY(task->get_State(&state));
+                if (state != TASK_STATE_RUNNING && state != TASK_STATE_QUEUED) break;
+                if (GetTickCount64() >= deadline) throw std::runtime_error("Task completion timed out");
+                Sleep(10);
+            } while (true);
+            TRY(task->get_LastTaskResult(&result));
+            return static_cast<HRESULT>(result);
         }
         catch (const std::exception &error)
         {
             callLog.Error("Elevated task call failed: %s", error.what());
-            return false;
+            return E_FAIL;
         }
     }
 
     bool StartLauncher()
     {
-        return Call(c::ElevatedStartLauncher);
+        return SUCCEEDED(Call(c::ElevatedStartLauncher));
     }
 
     bool LaunchStartupApps()
     {
-        return Call(c::ElevatedStartupApps);
+        return SUCCEEDED(Call(c::ElevatedStartupApps));
     }
 
     bool StartBackground()
     {
-        return Call(c::ElevatedBackground);
+        return SUCCEEDED(Call(c::ElevatedBackground));
     }
 
     bool EnableGamingHandheld()
     {
-        return Call(c::ElevatedEnableGamingHandheld);
+        return SUCCEEDED(Call(c::ElevatedEnableGamingHandheld));
     }
 
     bool RestoreGamingPC()
     {
-        return Call(c::ElevatedRestoreGamingPC);
+        return SUCCEEDED(Call(c::ElevatedRestoreGamingPC));
     }
 
     bool SetDevMode(bool enable)
@@ -128,6 +141,10 @@ namespace AnyFSE::Tools::Elevated
         if (Registry::ReadDWORD(c::AppModelUnlockRegKey, c::AllowDevelopmentRegValue) == (enable ? 1u : 0u))
             return false;
 
-        return Call(enable ? c::SystemDevModeEnable : c::SystemDevModeDisable, true);
+        return SUCCEEDED(Call(enable ? c::SystemDevModeEnable : c::SystemDevModeDisable, true));
     }
+
+    HRESULT HasRegistration() { return Call(c::ElevatedHasRegistration); }
+    HRESULT RegisterDialog() { return Call(c::ElevatedRegisterDialog); }
+    HRESULT RegisterSilent() { return Call(c::ElevatedRegisterSilent, false, 120000); }
 }
