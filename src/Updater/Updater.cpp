@@ -583,7 +583,7 @@ namespace AnyFSE::Updater
             }
             catch (const winrt::hresult_error& error)
             {
-                log.Error("Update failed (HRESULT=0x%08lX): %s", static_cast<HRESULT>(error.code()), winrt::to_string(error.message()).c_str());
+                log.Error("Update failed (HRESULT=0x%08lX): %s", (HRESULT)error.code(), winrt::to_string(error.message()).c_str());
             }
             catch (const std::exception& error)
             {

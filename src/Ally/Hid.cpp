@@ -25,7 +25,7 @@ namespace Ally::Hid
         , command(Command::Read)
         , address(blockAddress)
         , reserved(0)
-        , length(static_cast<BYTE>(count + sizeof(FeatureReport) - sizeof(payload) - sizeof(reportId)))
+        , length((BYTE)(count + sizeof(FeatureReport) - sizeof(payload) - sizeof(reportId)))
         , payload {}
     {
     }
@@ -55,7 +55,7 @@ namespace Ally::Hid
         : reportId(ReportId)
         , command(Command::Customize)
         , subcommand(Command::SetSticks)
-        , length(static_cast<BYTE>(sizeof(leftStick) + sizeof(rightStick)))
+        , length((BYTE)(sizeof(leftStick) + sizeof(rightStick)))
         , leftStick(left)
         , rightStick(right)
         , reserved {}
@@ -142,7 +142,7 @@ namespace Ally::Hid
     static std::string ReportBytes(const void* report, size_t size)
     {
         constexpr char hex[] = "0123456789ABCDEF";
-        const BYTE* bytes = static_cast<const BYTE*>(report);
+        const BYTE* bytes = (const BYTE*)report;
         std::string result;
         result.reserve(size * 3);
         for (size_t i = 0; i < size; ++i)

@@ -38,9 +38,9 @@ static BOOL TestGetTokenInformation(HANDLE token, TOKEN_INFORMATION_CLASS type, 
     *required = type == TokenUser ? sizeof(TOKEN_USER) : sizeof(TOKEN_ELEVATION);
     if (!buffer || size < *required) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
     if (type == TokenUser)
-        static_cast<TOKEN_USER *>(buffer)->User.Sid = token == userToken ? userSid : adminSid;
+        ((TOKEN_USER *)buffer)->User.Sid = token == userToken ? userSid : adminSid;
     else
-        static_cast<TOKEN_ELEVATION *>(buffer)->TokenIsElevated = token == adminToken;
+        ((TOKEN_ELEVATION *)buffer)->TokenIsElevated = token == adminToken;
     return TRUE;
 }
 static HWND TestGetShellWindow()
@@ -85,7 +85,7 @@ static DWORD TestExpandProcessStrings(LPCWSTR input, LPWSTR output, DWORD size)
     std::wstring value(input);
     const std::size_t offset = value.find(L"%PROGRAMFILES%");
     if (offset != std::wstring::npos) value.replace(offset, 14, L"C:\\Program Files");
-    const DWORD required = static_cast<DWORD>(value.size() + 1);
+    const DWORD required = (DWORD)(value.size() + 1);
     if (output && size >= required) wcscpy_s(output, size, value.c_str());
     return required;
 }

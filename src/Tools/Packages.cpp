@@ -17,7 +17,7 @@
 #include "Tools/Unicode.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Registry.hpp"
-#include "Tools/DevMode.hpp"
+#include "Tools/DevModeScope.hpp"
 #include "Logging/LogManager.hpp"
 
 #include <winrt/windows.foundation.collections.h>
@@ -61,7 +61,7 @@ namespace AnyFSE::Tools::Packages
             throw std::runtime_error("The package symbolic path is occupied by a file that is not a symbolic link");
         const DWORD flags = SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE | (fs::is_directory(target) ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0);
         if (!CreateSymbolicLink(link.c_str(), target.c_str(), flags))
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot create the package symbolic link");
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot create the package symbolic link");
     }
 
     static std::string EscapeXml(const std::wstring &value)
@@ -111,7 +111,7 @@ namespace AnyFSE::Tools::Packages
         std::ofstream output;
         output.exceptions(std::ios::failbit | std::ios::badbit);
         output.open(manifestPath, std::ios::binary | std::ios::trunc);
-        output.write(manifest.data(), static_cast<std::streamsize>(manifest.size()));
+        output.write(manifest.data(), (std::streamsize)manifest.size());
         output.close();
     }
 
@@ -235,7 +235,7 @@ namespace AnyFSE::Tools::Packages
                     stream = GetAsyncResults(streamRef.OpenReadAsync());
                 }
 
-                auto buffer = Buffer(static_cast<uint32_t>(stream.Size()));
+                auto buffer = Buffer((uint32_t)stream.Size());
                 IBuffer readBuffer = GetAsyncResults(stream.ReadAsync(buffer, (uint32_t)stream.Size(), InputStreamOptions::None));
 
                 std::vector<uint8_t> bytes(readBuffer.Length());
@@ -319,7 +319,7 @@ namespace AnyFSE::Tools::Packages
 
         try
         {
-            const Tools::DevMode developerMode;
+            const Tools::DevModeScope developerMode;
             PackageManager packageManager;
             const Windows::Foundation::Uri packageUri(packageFilePath);
             RegisterPackageOptions options;

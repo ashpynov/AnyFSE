@@ -38,6 +38,7 @@
 #include "Tools/Notification.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Paths.hpp"
+#include "Tools/Packages.hpp"
 #include "Tools/Localization.hpp"
 #include "Tools/Unicode.hpp"
 
@@ -46,7 +47,7 @@
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
 #include "App/ExitFSE.hpp"
-#include "App/MainWindow.hpp"
+#include "App/SplashWindow/SplashWindow.hpp"
 #include "App/Launchers.hpp"
 #include "App/JumpList.hpp"
 #include "Ally/Ally.hpp"
@@ -59,11 +60,11 @@
 namespace AnyFSE::App
 {
     static Logger log = LogManager::GetLogger("App");
+    static constexpr char LibraryEntryPoint[] = "Main";
 
-    int CallLibrary(const WCHAR * library, HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
+    int CallLibrary(const WCHAR * library, HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLine, int nCmdShow)
     {
         HMODULE hModuleDll = NULL;
-        static MainFunc *Main = nullptr;
 
         int result = INT_MIN;
         do
@@ -74,7 +75,7 @@ namespace AnyFSE::App
                 break;
             }
 
-            MainFunc Main = (MainFunc)GetProcAddress(hModuleDll, "Main");
+            MainFunc Main = (MainFunc)GetProcAddress(hModuleDll, LibraryEntryPoint);
             if( !Main )
             {
                 break;
@@ -109,6 +110,13 @@ namespace AnyFSE::App
     int ShowSettings()
     {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        if (!Packages::IsPackageInstalled(Paths::PackageFamilyName()))
+        {
+            const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseInstallDll;
+            const int registrationResult = CallLibrary(library.c_str(), GetModuleHandle(NULL), nullptr, nullptr, 0);
+            if (registrationResult != IDOK || !Packages::IsPackageInstalled(Paths::PackageFamilyName()))
+                return registrationResult == -1 ? 1 : IDCANCEL;
+        }
         const std::filesystem::path libraryPath = Paths::ExePath() / Constants::AnyFseSettingsDll;
         return CallLibrary(libraryPath.c_str(), GetModuleHandle(NULL), NULL, NULL, 0);
     }

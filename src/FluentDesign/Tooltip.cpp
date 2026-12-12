@@ -165,7 +165,7 @@ namespace FluentDesign
             bounds.Inflate(-m_theme.DpiScaleF(1), -m_theme.DpiScaleF(1));
             Gdiplus::Pen border(m_theme.GetColor(Theme::Colors::ComboPopupBorder), m_theme.DpiScaleF(1));
             Gdiplus::SolidBrush background(m_theme.GetColor(Theme::Colors::ComboPopup));
-            Gdiplus::RoundRect(graphics, bounds, static_cast<float>(m_theme.GetSize_Corner()), &background, border);
+            Gdiplus::RoundRect(graphics, bounds, (float)m_theme.GetSize_Corner(), &background, border);
         }
 
         const int padding = m_theme.DpiScale(Padding);

@@ -1,4 +1,0 @@
-LIBRARY "AnyFSE.Task.dll"
-EXPORTS
-    DllGetClassObject PRIVATE
-    DllCanUnloadNow PRIVATE

@@ -47,7 +47,7 @@ if ($Installer) {
     $files = @(Get-ChildItem -LiteralPath $Directory -Filter $InstallerName -File)
     if ($files.Count -ne 1) { throw 'Expected exactly one installer to sign.' }
 } else {
-    $names = 'AnyFSE.exe', 'AnyFSE.Task.dll', 'AnyFSE.Settings.dll', 'AnyFSE.ACSEFilterHook.dll', 'AnyFSE.ACSEFilterInjector.exe', 'unins000.exe'
+    $names = 'AnyFSE.exe', 'AnyFSE.Settings.dll', 'AnyFSE.Install.dll', 'AnyFSE.ACSEFilterHook.dll', 'AnyFSE.ACSEFilterInjector.exe', 'unins000.exe'
     $files = @($names | ForEach-Object { Get-Item -LiteralPath (Join-Path $Directory $_) })
 }
 

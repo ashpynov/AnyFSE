@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <ItemGroup Label="ProjectConfigurations">
+        <ProjectConfiguration Include="Debug|x64">
+            <Configuration>Debug</Configuration>
+            <Platform>x64</Platform>
+        </ProjectConfiguration>
+        <ProjectConfiguration Include="Release|x64">
+            <Configuration>Release</Configuration>
+            <Platform>x64</Platform>
+        </ProjectConfiguration>
+    </ItemGroup>
+    <Import Project="AnyFSE.Version.props" />
+
+    <PropertyGroup Label="Globals">
+        <ProjectGuid>{D47B32F9-4B3D-4C23-AC46-588EC0643D72}</ProjectGuid>
+        <Keyword>Win32Proj</Keyword>
+        <ConfigurationType>DynamicLibrary</ConfigurationType>
+        <TargetExt>.dll</TargetExt>
+        <RootNamespace>$(AssemblyProduct)</RootNamespace>
+        <TargetName>$(AssemblyProduct).Install</TargetName>
+        <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+        <AssemblyDescription>$(AssemblyProduct) Registration module</AssemblyDescription>
+    </PropertyGroup>
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+    <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+        <UseDebugLibraries>true</UseDebugLibraries>
+        <PlatformToolset>v143</PlatformToolset>
+        <CharacterSet>Unicode</CharacterSet>
+        <OutDir>build\$(Configuration)\</OutDir>
+        <IntermediateOutputPath>build\objs\$(TargetName)\$(Configuration)\</IntermediateOutputPath>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+        <UseDebugLibraries>false</UseDebugLibraries>
+        <PlatformToolset>v143</PlatformToolset>
+        <WholeProgramOptimization>true</WholeProgramOptimization>
+        <CharacterSet>Unicode</CharacterSet>
+        <OutDir>build\$(Configuration)\</OutDir>
+        <IntermediateOutputPath>build\objs\$(TargetName)\$(Configuration)\</IntermediateOutputPath>
+    </PropertyGroup>
+
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+    <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+        <ClCompile>
+            <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+            <PreprocessorDefinitions>
+                _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;_DEBUG;_WINDOWS;
+                VER_VERSION_STR="$(AssemblyVersion)";
+                VER_DISPLAY_VERSION_STR="$(AssemblyVersion)";
+                VER_PRODUCT_NAME="$(AssemblyProduct)";
+                VER_COMPANY_NAME="$(AssemblyCompany)";
+                %(PreprocessorDefinitions)
+            </PreprocessorDefinitions>
+            <WarningLevel>Level3</WarningLevel>
+            <Optimization>Disabled</Optimization>
+            <LanguageStandard>stdcpp17</LanguageStandard>
+            <AdditionalIncludeDirectories>
+                $(SolutionDir)src;
+                %(AdditionalIncludeDirectories)
+            </AdditionalIncludeDirectories>
+        </ClCompile>
+    </ItemDefinitionGroup>
+
+    <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+        <ClCompile>
+            <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+            <PreprocessorDefinitions>
+                _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;_WINDOWS;
+                VER_VERSION_STR="$(AssemblyVersion)";
+                VER_DISPLAY_VERSION_STR="$(AssemblyVersion)";
+                VER_PRODUCT_NAME="$(AssemblyProduct)";
+                VER_COMPANY_NAME="$(AssemblyCompany)";
+                %(PreprocessorDefinitions)
+            </PreprocessorDefinitions>
+            <WarningLevel>Level3</WarningLevel>
+            <Optimization>MinSpace</Optimization>
+            <LanguageStandard>stdcpp17</LanguageStandard>
+            <EnableFunctionLevelLinking>true</EnableFunctionLevelLinking>
+            <AdditionalIncludeDirectories>
+                $(SolutionDir)src;
+                %(AdditionalIncludeDirectories)
+            </AdditionalIncludeDirectories>
+        </ClCompile>
+        <Link>
+            <LinkIncremental>false</LinkIncremental>
+            <EnableCOMDATFolding>true</EnableCOMDATFolding>
+            <OptimizeReferences>true</OptimizeReferences>
+        </Link>
+    </ItemDefinitionGroup>
+
+    <ItemDefinitionGroup>
+        <Link>
+            <ModuleDefinitionFile>src\Installer\AppRegister\AppRegister.def</ModuleDefinitionFile>
+        </Link>
+    </ItemDefinitionGroup>
+
+    <ItemGroup>
+        <ClCompile Include="src\App\GamingExperience.cpp" />
+        <ClCompile Include="src\Options\Options.cpp" />
+        <ClCompile Include="src\Installer\AppRegister\AppRegister*.cpp" />
+        <ClCompile Include="src\Configuration\Config.cpp" />
+        <ClCompile Include="src\Logging\*.cpp" />
+        <ClCompile Include="src\Tools\*.cpp" Exclude="src\Tools\Admin.cpp;src\Tools\Admin.User.cpp" />
+        <ClCompile Include="src\Tools\Admin.User.cpp" />
+        <ClCompile Include="src\FluentDesign\*.cpp" />
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="src\Installer\AppRegister\AppRegister.def" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ClInclude Include="src\resource.h" />
+    </ItemGroup>
+    <ItemGroup>
+        <ResourceCompile Include="src\Resource.rc" />
+    </ItemGroup>
+    <ItemGroup>
+        <Image Include="media\AnyFSEIcon.ico" />
+    </ItemGroup>
+
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

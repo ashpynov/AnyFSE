@@ -132,21 +132,21 @@ namespace Ally
             {
                 m_applied->rightStick.type = Hid::MCUMappingType::Mouse;
                 for (size_t direction = 0; direction < 4; ++direction)
-                    m_applied->rightStick.mouseDirections[direction] = static_cast<BYTE>(
-                        direction % 2 == 0 ? Hid::MappingActions::ScrollUp : Hid::MappingActions::ScrollDown);
+                    m_applied->rightStick.mouseDirections[direction] =
+                        (BYTE)(direction % 2 == 0 ? Hid::MappingActions::ScrollUp : Hid::MappingActions::ScrollDown);
             }
 
-            Hid::ButtonBlock& ab = m_applied->buttons.blocks[static_cast<size_t>(Hid::ButtonBlockIndex::AB)];
+            Hid::ButtonBlock& ab = m_applied->buttons.blocks[(size_t)Hid::ButtonBlockIndex::AB];
             ab.first.primary = {};
             ab.first.primary.type = Hid::MCUMappingType::Mouse;
             ab.first.primary.mouseAction = Hid::MappingActions::LeftClick;
             ab.first.secondary = ab.first.primary;
             ab.second.primary = {};
             ab.second.primary.type = Hid::MCUMappingType::Keyboard;
-            ab.second.primary.keyboardKey = static_cast<BYTE>(Hid::KeyboardCode::Escape);
+            ab.second.primary.keyboardKey = (BYTE)Hid::KeyboardCode::Escape;
             ab.second.secondary = ab.second.primary;
 
-            Hid::ButtonBinding& menu = m_applied->buttons.blocks[static_cast<size_t>(Hid::ButtonBlockIndex::ViewMenu)].second;
+            Hid::ButtonBinding& menu = m_applied->buttons.blocks[(size_t)Hid::ButtonBlockIndex::ViewMenu].second;
             menu.primary = {};
             menu.primary.type = Hid::MCUMappingType::Mouse;
             menu.primary.mouseAction = Hid::MappingActions::RightClick;

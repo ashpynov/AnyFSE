@@ -17,14 +17,12 @@ namespace AnyFSE::App::Constants
 
     // Product files
     inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
+    inline constexpr wchar_t AnyFseInstallDll[] = L"AnyFSE.Install.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
-    inline constexpr wchar_t TaskDll[] = L"AnyFSE.Task.dll";
     inline constexpr wchar_t LegacyTaskExe[] = L"AnyFSE.Task.exe";
     inline constexpr wchar_t LegacyElevatedExe[] = L"AnyFSE.Elevated.exe";
     inline constexpr wchar_t LauncherArgument[] = L"/launcher";
-    inline constexpr char LauncherArgumentA[] = "/launcher";
     inline constexpr wchar_t AdminAppsArgument[] = L"/adminapps";
-    inline constexpr char AdminAppsArgumentA[] = "/adminapps";
     inline constexpr wchar_t AnyFseConfigFile[] = L"AnyFSE.json";
     inline constexpr wchar_t AppLocalStateDirectory[] = L"LocalState";
     inline constexpr wchar_t AppLocalCacheDirectory[] = L"LocalCache";
@@ -40,13 +38,10 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t ElevatedRegisterSilent[] = L"RegisterSilent";
     inline constexpr wchar_t ElevatedHasRegistration[] = L"HasRegistration";
     inline constexpr wchar_t RegisterArgument[] = L"/register";
-    inline constexpr char RegisterArgumentA[] = "/register";
-    inline constexpr char SilentArgumentA[] = "/silent";
+    inline constexpr wchar_t SilentArgument[] = L"/silent";
     inline constexpr wchar_t RegisterSilentArguments[] = L"/register /silent";
-    inline constexpr char RegisterSilentArgumentsA[] = "/register /silent";
 
-    inline constexpr wchar_t AnyFseTaskArgument[] = L"/task-$(Arg0) /event-$(Arg1)";
-    inline constexpr char AnyFseTaskArgumentA[] = "/task-";
+    inline constexpr wchar_t AnyFseTaskArgument[] = L"/task=$(Arg0) /event=$(Arg1)";
     inline constexpr wchar_t EventPrefix[] = L"Global\\AnyFSE.Task.";
     inline constexpr wchar_t SystemHelperTaskName[] = L"AnyFSE System Helper";
     inline constexpr wchar_t SystemDevModeEnable[] = L"devmode-enable";
@@ -114,8 +109,6 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t GamepadCursorIconPath[] = L"@/Assets/gamepad_cursor";
 
     // Installer / updater assets
-    inline constexpr wchar_t InstallerSilentArgument[] = L"/s";
-    inline constexpr wchar_t InstallerAutoUpdateArgument[] = L"/autoupdate";
     inline constexpr char InstallerLogName[] = "AnyFSE.Installer";
     inline constexpr wchar_t AppxManifestFile[] = L"AppxManifest.xml";
     inline constexpr wchar_t CustomCapabilityFile[] = L"CustomCapability.SCCD";
@@ -144,7 +137,7 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t ProtocolSeparator[] = L"://";
     inline constexpr wchar_t BackgroundArgument[] = L"/Background";
     inline constexpr wchar_t BackgroundWindowClass[] = L"AnyFSE Background";
-    inline constexpr wchar_t MainWindowClass[] = L"AnyFSE";
+    inline constexpr wchar_t SplashWindowClass[] = L"AnyFSE";
     inline constexpr wchar_t VideoWindowClass[] = L"AnyFSE.VideoWindow";
     inline constexpr wchar_t SettingsDialogClass[] = L"AnyFSESettingsDialogClass";
     inline constexpr wchar_t SettingsLineClass[] = L"AnyFSE_SettingsLineClass";

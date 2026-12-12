@@ -6,8 +6,9 @@
 #include <string>
 #include <vector>
 #include "App/Constants.hpp"
-#include "AppInstaller/InstallMode.hpp"
-#include "AppRegister/AppRegister.hpp"
+#define VER_DISPLAY_VERSION_STR "1.2.3"
+#include "Installer/AppInstaller/AppInstaller.hpp"
+#include "Installer/AppRegister/AppRegister.hpp"
 #include "Configuration/Config.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/HomeApp.hpp"
@@ -16,6 +17,7 @@
 #include "Tools/Paths.hpp"
 #include "Tools/PriIndexer.hpp"
 #include "Tools/Registry.hpp"
+#include "../src/Installer/AppInstaller/AppInstaller_Tools.cpp"
 
 namespace Test
 {
@@ -158,6 +160,17 @@ namespace AnyFSE::Tools::HomeApp
     }
 }
 
+namespace AnyFSE::Tools::Process
+{
+    DWORD FindFirstByExe(const std::wstring &) { FAIL("Unexpected process lookup in the installer test"); return 0; }
+}
+
+namespace Ally::Services
+{
+    bool EnableInjectorService() { FAIL("Unexpected injector service change in the installer test"); return false; }
+    bool EnableAsusOptimizationService() { FAIL("Unexpected ASUS service change in the installer test"); return false; }
+}
+
 namespace AnyFSE::Tools::Packages
 {
     void CreateLink(const std::filesystem::path &source, const std::filesystem::path &file, const std::filesystem::path &destination)
@@ -206,7 +219,6 @@ namespace AnyFSE::Logging
     void Logger::Error(const std::exception &, const char *, ...) { Test::state.events.push_back("cleanup.error"); }
 }
 
-namespace app = AnyFSE::App;
 namespace installer = AnyFSE::Installer;
 namespace c = AnyFSE::App::Constants;
 
@@ -234,7 +246,7 @@ TEST_CASE("Installer selects installation, update and registration without chang
         CAPTURE(scenario.profile);
         CAPTURE(scenario.installed);
         CAPTURE(scenario.autoUpdate);
-        CHECK(installer::SelectInstallMode(scenario.profile, scenario.installed, scenario.autoUpdate, L"1.2.3", L"1.2.3") == scenario.expected);
+        CHECK(installer::SelectInstallMode(scenario.profile, scenario.installed, scenario.autoUpdate, L"1.2.3") == scenario.expected);
     }
 }
 
@@ -245,20 +257,20 @@ TEST_CASE("Registration-only mode requires the exact installer version in the Un
     for (bool autoUpdate : {false, true})
     {
         CAPTURE(autoUpdate);
-        CHECK(installer::SelectInstallMode(false, true, autoUpdate, L"1.2.3", L"1.2.3") == installer::InstallMode::RegisterOnly);
+        CHECK(installer::SelectInstallMode(false, true, autoUpdate, L"1.2.3") == installer::InstallMode::RegisterOnly);
         for (const wchar_t *installedVersion : {L"", L"1.2.2", L"1.2.4", L"1.2.3.0", L"1.2.3-beta"})
         {
             CAPTURE(installedVersion);
-            CHECK(installer::SelectInstallMode(false, true, autoUpdate, installedVersion, L"1.2.3") == installer::InstallMode::Update);
+            CHECK(installer::SelectInstallMode(false, true, autoUpdate, installedVersion) == installer::InstallMode::Update);
         }
-        CHECK(installer::SelectInstallMode(false, true, autoUpdate, L"", L"") == installer::InstallMode::Update);
+        CHECK_FALSE(installer::HasMatchingInstallation(true, L"", L""));
     }
 }
 
 TEST_CASE("Registration uses the shared installation and current user's package without removing packages")
 {
     Test::Reset();
-    REQUIRE(app::Register());
+    REQUIRE(installer::Register());
     const std::vector<std::string> expected = {
         "config.load", "config.launcher", "devmode.enable", "link.exe", "link.assets", "manifest", "index", "package.install",
         "package.verify", "devmode.disable", "home.read", "listener"
@@ -287,7 +299,7 @@ TEST_CASE("Silent registration leaves background startup to its caller after the
 {
     Test::Reset();
     Test::state.throwAt = "listener";
-    REQUIRE(app::Register(false));
+    REQUIRE(installer::Register(false));
     CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "package.verify") != Test::state.events.end());
     CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "listener") == Test::state.events.end());
     CHECK(Test::state.developerMode == 0);
@@ -298,7 +310,7 @@ TEST_CASE("Registration reports package failure and preserves its error after De
     Test::Reset();
     SUBCASE("Deployment returned false") { Test::state.failAt = "package.install"; }
     SUBCASE("Deployment succeeded but the package is absent") { Test::state.registrationVisible = false; }
-    const bool success = app::Register();
+    const bool success = installer::Register();
     const DWORD error = GetLastError();
     CHECK_FALSE(success);
     CHECK(error == ERROR_INSTALL_FAILURE);
@@ -315,7 +327,7 @@ TEST_CASE("Registration exceptions restore Developer Mode and stop subsequent op
         CAPTURE(step);
         Test::Reset();
         Test::state.throwAt = step;
-        CHECK_THROWS_AS(app::Register(), std::runtime_error);
+        CHECK_THROWS_AS(installer::Register(), std::runtime_error);
         CHECK(Test::state.developerMode == 0);
         CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "devmode.disable") == 1);
         CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "listener") == Test::state.events.end());
@@ -326,7 +338,7 @@ TEST_CASE("Registration continues when Developer Mode returns false")
 {
     Test::Reset();
     Test::state.failAt = "devmode.enable";
-    CHECK(app::Register());
+    CHECK(installer::Register());
     CHECK(Test::state.links.size() == 2);
     CHECK(Test::state.developerMode == 0);
     CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "package.install") != Test::state.events.end());
@@ -336,7 +348,7 @@ TEST_CASE("Registration leaves pre-existing Developer Mode enabled")
 {
     Test::Reset();
     Test::state.developerMode = 1;
-    REQUIRE(app::Register());
+    REQUIRE(installer::Register());
     CHECK(Test::state.developerMode == 1);
     CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "devmode.enable") == Test::state.events.end());
     CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "devmode.disable") == Test::state.events.end());
@@ -350,12 +362,12 @@ TEST_CASE("Registration migrates an AnyFSE home app but preserves an unrelated h
     SUBCASE("Unrelated home app")
     {
         Test::state.homeApp = L"Other.Application!App";
-        REQUIRE(app::Register());
+        REQUIRE(installer::Register());
         CHECK(Test::state.homeApp == L"Other.Application!App");
         CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "home.write") == Test::state.events.end());
         return;
     }
-    REQUIRE(app::Register());
+    REQUIRE(installer::Register());
     CHECK(Test::state.homeApp == Test::AppUserModelId);
     CHECK(Test::state.homeAppKey == c::GamingHomeAppRegKey);
     CHECK(Test::state.homeAppValue == c::GamingHomeAppRegValue);
@@ -371,7 +383,7 @@ TEST_CASE("Home app migration failures do not prevent Background startup")
         Test::state.homeApp = c::LegacyAppUserModelId;
         if (std::string(step) == "home.register") Test::state.throwAt = step;
         else Test::state.failAt = step;
-        CHECK(app::Register());
+        CHECK(installer::Register());
         CHECK(Test::state.developerMode == 0);
         CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "home.register") == 1);
         CHECK(Test::state.events.back() == "listener");
@@ -383,7 +395,7 @@ TEST_CASE("Matching native home app icon skips HomeApp registration but register
     Test::Reset();
     Test::state.homeApp = c::LegacyAppUserModelId;
     AnyFSE::Configuration::Config::Launcher.IconFile = L"@" + Test::state.homeApp;
-    REQUIRE(app::Register());
+    REQUIRE(installer::Register());
     CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "package.install") == 1);
     CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "home.write") == Test::state.events.end());
     CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "home.register") == Test::state.events.end());
@@ -402,7 +414,7 @@ TEST_CASE("HomeApp registration requires both a saved name and icon")
         AnyFSE::Configuration::Config::Launcher.Name.clear();
         AnyFSE::Configuration::Config::Launcher.IconFile.clear();
     }
-    REQUIRE(app::Register());
+    REQUIRE(installer::Register());
     CHECK(std::count(Test::state.events.begin(), Test::state.events.end(), "package.install") == 1);
     CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "home.register") == Test::state.events.end());
     CHECK(Test::state.events.back() == "listener");

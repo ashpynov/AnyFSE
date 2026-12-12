@@ -2,7 +2,7 @@
 // Test Developer Mode lifetime without changing HKLM or launching scheduled tasks.
 #include <stdexcept>
 #include <vector>
-#include "Tools/DevMode.hpp"
+#include "Tools/DevModeScope.hpp"
 
 namespace Test
 {
@@ -40,7 +40,7 @@ TEST_CASE("Developer Mode restores the previous state on destruction")
     {
         Test::Reset(enabled);
         {
-            const AnyFSE::Tools::DevMode mode;
+            const AnyFSE::Tools::DevModeScope mode;
             CHECK(Test::enabled);
             CHECK(Test::requests == std::vector<bool>{true});
         }
@@ -55,9 +55,9 @@ TEST_CASE("Nested Developer Mode objects preserve the outer object's state")
 {
     Test::Reset(false);
     {
-        const AnyFSE::Tools::DevMode outer;
+        const AnyFSE::Tools::DevModeScope outer;
         {
-            const AnyFSE::Tools::DevMode inner;
+            const AnyFSE::Tools::DevModeScope inner;
             CHECK(Test::enabled);
             CHECK(Test::tasks == 1);
         }
@@ -73,7 +73,7 @@ TEST_CASE("Developer Mode restores its state while unwinding after failure")
     Test::Reset(false);
     CHECK_THROWS_AS(([&]()
     {
-        const AnyFSE::Tools::DevMode mode;
+        const AnyFSE::Tools::DevModeScope mode;
         throw std::runtime_error("Registration failed");
     })(), std::runtime_error);
     CHECK_FALSE(Test::enabled);
@@ -89,7 +89,7 @@ TEST_CASE("Developer Mode ignores false results from the elevated call")
     Test::taskSucceeds = !failOnEnable;
     CHECK_NOTHROW(([&]()
     {
-        const AnyFSE::Tools::DevMode mode;
+        const AnyFSE::Tools::DevModeScope mode;
         CHECK(Test::enabled == !failOnEnable);
         Test::taskSucceeds = false;
     })());

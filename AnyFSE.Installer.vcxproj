@@ -117,15 +117,16 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
-    <ClCompile Include="src\AppInstaller\AppInstaller.cpp" />
-    <ClCompile Include="src\AppRegister\*.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Dialog.cpp" />
     <ClCompile Include="src\FluentDesign\Dialog.cpp" />
-    <ClCompile Include="src\AppInstaller\AppInstaller_Install.cpp" />
-    <ClCompile Include="src\AppInstaller\UninstallCleanup.cpp" />
-    <ClCompile Include="src\AppInstaller\AppInstaller_Page.cpp" />
-    <ClCompile Include="src\AppInstaller\AppInstaller_Tools.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Install.cpp" />
+    <ClCompile Include="src\Installer\UninstallCleanup.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Page.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Tools.cpp" />
     <ClCompile Include="src\Tools\Admin.cpp" />
-    <ClCompile Include="src\AppInstaller\Zip.cpp" />
+    <ClCompile Include="src\Options\Options.cpp" />
+    <ClCompile Include="src\Installer\AppInstaller\Zip.cpp" />
     <ClCompile Include="src\Tools\miniz\miniz.c" />
     <ClCompile Include="src\FluentDesign\Theme.cpp" />
     <ClCompile Include="src\FluentDesign\FluentControl.cpp" />
@@ -143,11 +144,11 @@
     <ClCompile Include="src\Tools\Registry.cpp" />
     <ClCompile Include="src\Configuration\Config.cpp" />
     <ClCompile Include="src\Tools\Elevated.cpp" />
-    <ClCompile Include="src\AppTask\AppTask.Handlers.DeviceForm.cpp" />
+    <ClCompile Include="src\App\Task\Task.Handlers.DeviceForm.cpp" />
     <ClCompile Include="src\Tools\Unicode.cpp" />
     <ClCompile Include="src\Tools\Window.cpp" />
     <ClCompile Include="src\Tools\Process.cpp" />
-    <ClCompile Include="src\AppInstaller\ScheduledTask.cpp" />
+    <ClCompile Include="src\Installer\ScheduledTask.cpp" />
     <ClCompile Include="src\Tools\Icon.cpp" />
     <ClCompile Include="src\Tools\Paths.cpp" />
     <ClCompile Include="src\Tools\Localization.cpp" />
@@ -159,7 +160,7 @@
     <None Include="Localization\*.json" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="src\AppInstaller\Installer.rc">
+    <ResourceCompile Include="src\Installer\Installer.rc">
         <PreprocessorDefinitions Condition="'$(Offline)'=='Offline'">
             OFFLINE_INSTALLER;
             BUILD_ARCHIVE=\"$(OutDir.Replace('\', '\\'))$(AssemblyProduct).$(AssemblyVersion).zip\";
@@ -179,11 +180,11 @@
     <ProjectReference Include="AnyFSE.vcxproj">
       <Project>{9D1A8C46-5C52-4E5A-B0EE-123456789ABC}</Project>
     </ProjectReference>
-    <ProjectReference Include="AnyFSE.Task.vcxproj">
-      <Project>{C7BEA04E-A7DC-48F5-8E3A-9CFFCD78BE47}</Project>
-    </ProjectReference>
     <ProjectReference Include="AnyFSE.Settings.vcxproj">
       <Project>{7F3A9B1C-82D4-4E5F-91A6-B8C7D2E4F619}</Project>
+    </ProjectReference>
+    <ProjectReference Include="AnyFSE.Install.vcxproj">
+      <Project>{D47B32F9-4B3D-4C23-AC46-588EC0643D72}</Project>
     </ProjectReference>
     <ProjectReference Include="AnyFSE.ACSEFilterHook.vcxproj">
       <Project>{5E3A1A7D-0A6F-483B-A456-7827D920418A}</Project>
@@ -199,8 +200,8 @@
   <Target Name="CreateInstallerArchives" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences">
     <ItemGroup>
       <ApplicationFiles Include="$(OutDir)AnyFSE.exe" />
-      <ApplicationFiles Include="$(OutDir)AnyFSE.Task.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.Settings.dll" />
+      <ApplicationFiles Include="$(OutDir)AnyFSE.Install.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterHook.dll" />
       <ApplicationFiles Include="$(OutDir)AnyFSE.ACSEFilterInjector.exe" />
       <ApplicationFiles Include="$(OutDir)unins000.exe" />

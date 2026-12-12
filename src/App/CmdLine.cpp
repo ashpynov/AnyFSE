@@ -1,6 +1,8 @@
 #include <filesystem>
 #include <string>
 
+#include "Options/Options.hpp"
+#include "App/CmdLine.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
@@ -18,68 +20,10 @@ namespace AnyFSE::App::CmdLine
 {
     static Logger log = LogManager::GetLogger("CmdLine");
 
-    static bool AsBackground(LPSTR lpCmdLine)
-    {
-        return _stricmp(lpCmdLine, "/Background") == 0;
-    }
-
-    bool AsFSE(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/FSE", 4) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsFSENow(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/FSENow", 7) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsFSEReboot(LPSTR lpCmdLine)
-    {
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/FSEReboot", 10) == 0)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool AsSilentRegister(LPSTR lpCmdLine)
-    {
-        bool hasRegister = false;
-        bool hasSilent = false;
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (!hasRegister && _strnicmp(a, Constants::RegisterArgumentA, sizeof(Constants::RegisterArgumentA) - 1) == 0)
-                hasRegister = true;
-            if (!hasSilent && _strnicmp(a, Constants::SilentArgumentA, sizeof(Constants::SilentArgumentA) - 1) == 0)
-                hasSilent = true;
-
-            if (hasRegister && hasSilent)
-                return true;
-        }
-        return false;
-    }
-
-    bool AsSettings(LPSTR lpCmdLine)
+    bool AsSettings()
     {
         // no gamingapp:/// protocol specified
-        if (strlen(lpCmdLine) == 0)
+        if (opt::Empty())
         {
             return true;
         }
@@ -90,13 +34,8 @@ namespace AnyFSE::App::CmdLine
             return true;
         }
 
-        for (char *a = lpCmdLine; *a; a++)
-        {
-            if (_strnicmp(a, "/Settings", 9) == 0)
-            {
-                return true;
-            }
-        }
+        if (opt::Settings())
+            return true;
 
         // or Launcher == None or Launcher == Xbox
         if (Config::Launcher.Type == LauncherType::None
@@ -128,27 +67,27 @@ namespace AnyFSE::App::CmdLine
         return false;
     }
 
-    bool Launcher(LPSTR lpCmdLine, int &result)
+    bool Launcher(int &result)
     {
-        if (_stricmp(lpCmdLine, Constants::LauncherArgumentA) != 0)
+        if (!opt::Launcher())
             return false;
         Launchers::StartLauncher(false);
         result = 0;
         return true;
     }
 
-    bool AdminApps(LPSTR lpCmdLine, int &result)
+    bool AdminApps(int &result)
     {
-        if (_stricmp(lpCmdLine, Constants::AdminAppsArgumentA) != 0)
+        if (!opt::AdminApps())
             return false;
         Launchers::LaunchStartupApps(true);
         result = 0;
         return true;
     }
 
-    bool Background(LPSTR lpCmdLine, int& result)
+    bool Background(int& result)
     {
-        if (!AsBackground(lpCmdLine))
+        if (!opt::Background())
         {
             return false;
         }
@@ -163,9 +102,9 @@ namespace AnyFSE::App::CmdLine
         return true;
     }
 
-    bool FSE(LPSTR lpCmdLine, int& result)
+    bool FSE(int& result)
     {
-        if (!AsFSE(lpCmdLine))
+        if (!opt::FSE() && !opt::FSENow() && !opt::FSEReboot())
         {
             return false;
         }
@@ -177,28 +116,28 @@ namespace AnyFSE::App::CmdLine
             return true;
         }
 
-        GamingExperience::ConfirmationMode mode = AsFSEReboot(lpCmdLine) ? GamingExperience::Reboot
-                                                : AsFSENow(lpCmdLine)    ? GamingExperience::Now
-                                                                         : GamingExperience::Ask;
+        GamingExperience::ConfirmationMode mode = opt::FSEReboot() ? GamingExperience::Reboot
+                                                : opt::FSENow() ? GamingExperience::Now
+                                                                : GamingExperience::Ask;
 
         result = GamingExperience::EnterFSEMode( mode );
         return true;
     }
 
-    bool RegisterSilent(LPSTR lpCmdLine, int &result)
+    bool Register(int &result)
     {
-        if (!AsSilentRegister(lpCmdLine))
+        if (!opt::Register() && !(opt::Empty() && !Config::IsConfigured()))
             return false;
 
-        const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseSettingsDll;
-        std::string arguments = Constants::RegisterSilentArgumentsA;
+        const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseInstallDll;
+        std::wstring arguments = opt::Silent() ? Constants::RegisterSilentArguments : Constants::RegisterArgument;
         result = App::CallLibrary(library.c_str(), GetModuleHandle(NULL), NULL, arguments.data(), 0);
         return true;
     }
 
-    bool Settings(LPSTR lpCmdLine, int &result)
+    bool Settings(int &result)
     {
-        if (!AsSettings(lpCmdLine))
+        if (!AsSettings())
         {
             return false;
         }

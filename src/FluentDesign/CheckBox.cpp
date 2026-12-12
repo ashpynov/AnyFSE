@@ -124,8 +124,8 @@ namespace FluentDesign
         const float boxSize = m_theme.DpiScaleF(Layout_BoxSize);
         const float padding = m_theme.DpiScaleF(Layout_Padding * 2);
         const float spacing = GetText().empty() ? 0.0f : m_theme.DpiScaleF(Layout_TextSpacing);
-        return SIZE{ static_cast<LONG>(std::ceil(boxSize + spacing + bounds.Width + padding)),
-                     static_cast<LONG>(std::ceil(max(boxSize, bounds.Height) + padding)) };
+        return SIZE{ (LONG)std::ceil(boxSize + spacing + bounds.Width + padding),
+                     (LONG)(std::ceil(max(boxSize, bounds.Height) + padding)) };
     }
 
     void CheckBox::DrawButton(HWND hWnd, HDC hdc, RECT rect)
@@ -139,7 +139,7 @@ namespace FluentDesign
         const bool hovered = enabled && IsMouseOver();
         const float padding = m_theme.DpiScaleF(Layout_Padding);
         const float boxSize = m_theme.DpiScaleF(Layout_BoxSize);
-        Gdiplus::RectF box(static_cast<float>(rect.left) + padding,
+        Gdiplus::RectF box((float)rect.left + padding,
                           (rect.top + rect.bottom - boxSize) / 2.0f, boxSize, boxSize);
 
         Theme::Colors border = checked
@@ -174,8 +174,8 @@ namespace FluentDesign
         if (!GetText().empty())
         {
             const float textLeft = box.GetRight() + m_theme.DpiScaleF(Layout_TextSpacing);
-            Gdiplus::RectF textRect(textLeft, static_cast<float>(rect.top),
-                                   max(0.0f, rect.right - padding - textLeft), static_cast<float>(rect.bottom - rect.top));
+            Gdiplus::RectF textRect(textLeft, (float)rect.top,
+                                   max(0.0f, rect.right - padding - textLeft), (float)(rect.bottom - rect.top));
             Gdiplus::Font font(hdc, m_theme.GetFont_Text());
             Gdiplus::SolidBrush textBrush(m_theme.GetColor(enabled ? Theme::Colors::Text : Theme::Colors::TextDisabled));
             Gdiplus::StringFormat format;

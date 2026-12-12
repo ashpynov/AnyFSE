@@ -1,0 +1,163 @@
+// MIT License
+//
+// Copyright (c) 2025 Artem Shpynov
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+//
+
+#include <windows.h>
+#include <filesystem>
+#include <string>
+
+#include "App/Constants.hpp"
+#include "App/GamingExperience.hpp"
+#include "App/Task/Task.hpp"
+#include "AppInstaller.hpp"
+#include "Tools/Elevated.hpp"
+#include "Tools/Com.hpp"
+#include "Logging/LogManager.hpp"
+#include "Tools/Registry.hpp"
+#include "Tools/Paths.hpp"
+#include "Tools/Packages.hpp"
+#include "Tools/Unicode.hpp"
+#include "Installer/ScheduledTask.hpp"
+#include "Installer/UninstallCleanup.hpp"
+
+namespace AnyFSE::Installer
+{
+    namespace fs = std::filesystem;
+    static Logger log = LogManager::GetLogger("Installer");
+
+    static void MigrateConfiguration()
+    {
+        const fs::path configPath = Paths::ConfigPath() / Constants::AnyFseConfigFile;
+        const fs::path legacyConfigPath = Paths::AppPath().parent_path() / Constants::LegacyPackageFamilyName
+            / Constants::AppLocalStateDirectory / Constants::AnyFseConfigFile;
+        if (!fs::exists(configPath) && fs::is_regular_file(legacyConfigPath))
+        {
+            fs::create_directories(configPath.parent_path());
+            fs::copy_file(legacyConfigPath, configPath);
+        }
+    }
+
+    bool AppInstaller::OnInstall()
+    {
+        bool acseServiceWasRunning = false;
+        fs::path path;
+        m_progressStatus.clear();
+
+        try
+        {
+            LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::UserTempPath());
+
+            if (!GamingExperience::ApiIsAvailable)
+            {
+                log.Error("Gaming Experience API is not available");
+                return false;
+            }
+            if (!GamingExperience::IsGamingHandheld()
+                && (FAILED(Task::EnableGamingHandheld()) || !GamingExperience::IsGamingHandheld()))
+            {
+                log.Error("Cannot enable Gaming Handheld mode");
+                return false;
+            }
+
+            if (m_hDialog)
+                ShowProgressPage();
+            Sleep(1);
+
+            path = Paths::UserTempPath() / Constants::TempInstallDirName;
+            if (fs::exists(path))
+                fs::remove_all(path);
+
+            log.Info("Starting Installation AnyFSE v%s to %s", APP_VERSION, path.string().c_str());
+            acseServiceWasRunning = IsInjectorServiceRun();
+
+#ifdef OFFLINE_INSTALLER
+            SetCurrentProgress(Translate(L"progressUnpackFiles"));
+            CheckSuccess(ExtractEmbeddedZip(path));
+#else
+            SetCurrentProgress(Translate(L"progressDownloadFiles"));
+            CheckSuccess(DownloadFiles(path));
+#endif
+            SetCurrentProgress(Translate(L"installerStopExistingApp"));
+            CheckSuccess(UninstallCleanup::StopApplications());
+
+            MigrateConfiguration();
+            Packages::RemovePackage(Constants::LegacyPackageFamilyName, true);
+
+            const std::wstring oldPath = Registry::ReadString(registryPath, L"InstallLocation");
+            if (!oldPath.empty())
+            {
+                SetCurrentProgress(Translate(L"progressRemoveOldVersion"));
+                CheckSuccess(DeleteOldVersion());
+            }
+
+            if (IsNeedEnableAsusOptimization())
+            {
+                SetCurrentProgress(Translate(L"progressRestoreAsusOptimizationService"));
+                CheckSuccess(EnableAsusOptimization());
+            }
+
+            CopyFiles(path, Paths::InstallPath());
+            RegisterUninstall();
+            ScheduledTask::Register(Constants::AnyFseTaskName, Paths::InstallPath());
+            ScheduledTask::Register(Constants::SystemHelperTaskName, Paths::InstallPath(), true);
+
+            SetCurrentProgress(Translate(L"progressRegisterPackage"));
+            log.Info("Removing the previous user package before registration");
+            if (!Packages::RemovePackage(Paths::PackageFamilyName(), true)) CheckSuccess(false);
+            log.Info("Starting silent registration through the scheduled task");
+            TRY(Elevated::RegisterSilent());
+            CheckSuccess(true);
+            log.Info("Silent registration completed; starting the background task");
+            Elevated::StartBackground();
+
+            if (acseServiceWasRunning)
+            {
+                SetCurrentProgress(Translate(L"progressStartAcseInjectorService"));
+                CheckSuccess(EnableInjectorService());
+            }
+
+            SetCurrentProgress(Translate(L"progressCleanupFiles"));
+            CheckSuccess(true);
+
+            if (m_hDialog)
+                ShowCompletePage();
+
+            if (fs::exists(path))
+                fs::remove_all(path);
+
+            LogManager::DeleteLog();
+            return true;
+        }
+        catch (const std::exception &e)
+        {
+            log.Error(e, "Installation fail:");
+            if (m_hDialog)
+                ShowErrorPage(Translate(L"installationErrorCaption"), GetProgressText(4) + Unicode::to_wstring(e.what()));
+
+            // Best-effort service recovery after failed update.
+            if (acseServiceWasRunning)
+                EnableInjectorService();
+
+            return false;
+        }
+    }
+}

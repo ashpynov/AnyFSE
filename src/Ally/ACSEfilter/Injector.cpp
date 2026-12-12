@@ -82,7 +82,7 @@ namespace
     std::wstring ToLower(std::wstring value)
     {
         std::transform(value.begin(), value.end(), value.begin(), [](wchar_t ch)
-                       { return static_cast<wchar_t>(std::towlower(ch)); });
+                       { return (wchar_t)std::towlower(ch); });
         return value;
     }
 
@@ -632,7 +632,7 @@ int RunFromArgs(int argc, wchar_t **argv)
         {
             const DWORD error = GetLastError();
             LOG(L"Service operation %ls failed: %lu", command.c_str(), error);
-            return error ? static_cast<int>(error) : ERROR_GEN_FAILURE;
+            return error ? (int)error : ERROR_GEN_FAILURE;
         }
         return ERROR_SUCCESS;
     }

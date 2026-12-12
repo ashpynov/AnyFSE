@@ -36,16 +36,17 @@
 #include "Tools/Paths.hpp"
 #include "Tools/Notification.hpp"
 #include "Tools/Registry.hpp"
+#include "Options/Options.hpp"
 #include "Tools/Localization.hpp"
-#include "Tools/Unicode.hpp"
 
 #include "App/App.hpp"
 #include "App/CmdLine.hpp"
+#include "App/Task/Task.hpp"
 #include "App/App.hpp"
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
 #include "App/ExitFSE.hpp"
-#include "App/MainWindow.hpp"
+#include "App/SplashWindow/SplashWindow.hpp"
 #include "App/Launchers.hpp"
 #include "App/JumpList.hpp"
 #include "Ally/Ally.hpp"
@@ -55,37 +56,41 @@
 
 using namespace AnyFSE;
 
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
+int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLine, int nCmdShow)
 {
     Tools::InstallUnhandledExceptionHandler();
 
+    opt::Parse(lpCmdLine);
+    if (Task::IsTask())
+        return (int)Task::Run();
+
     int exitCode = 0;
-    if (CmdLine::RegisterSilent(lpCmdLine, exitCode))
+    if (CmdLine::Register(exitCode))
         return exitCode;
 
     Logger log = LogManager::GetLogger("Main");
 
     Config::Load();
     LogManager::Initialize("AnyFSE", Config::LogLevel, Config::LogPath);
-    log.Debug("\nApplication is started args: [%s]\n", lpCmdLine);
+    log.Debug("\nApplication is started args: [%ls]\n", lpCmdLine);
 
     Config::LoadLauncherSettings();
 
     if (
-           CmdLine::Launcher(lpCmdLine, exitCode)
-        || CmdLine::AdminApps(lpCmdLine, exitCode)
-        || CmdLine::Background(lpCmdLine, exitCode)
+           CmdLine::Launcher(exitCode)
+        || CmdLine::AdminApps(exitCode)
+        || CmdLine::Background(exitCode)
         || !App::ApiIsAvailable(hInstance)
         || GamingExperience::RestoreEnterFSEConfirmation()
         || Ally::EnsureBackground()
         || !Localization::Initialize(Config::Locale)
         || JumpList::RegisterJumpList()
-        || CmdLine::FSE(lpCmdLine, exitCode)
-        || CmdLine::Settings(lpCmdLine, exitCode)
-        || Window::IsRegistered()
+        || CmdLine::FSE(exitCode)
+        || CmdLine::Settings(exitCode)
+        || App::IsRegistered()
     )
     {
-        log.Debug("Early exit args: [%s] with exit code %d", lpCmdLine, exitCode);
+        log.Debug("Early exit args: [%ls] with exit code %d", lpCmdLine, exitCode);
         return exitCode;
     }
 
@@ -125,7 +130,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     }
 
     {
-        MainWindow mainWindow(Constants::MainWindowClass, hInstance);
+        App::SplashWindow splashWindow(Constants::SplashWindowClass, hInstance);
 
         do
         {
@@ -142,9 +147,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-            exitCode = mainWindow.Run(TranslateF(L"splashIsLaunchingFmt", Config::Launcher.Name.c_str()), deferLauncherStart && !isRestarting);
+            exitCode = splashWindow.Run(TranslateF(L"splashIsLaunchingFmt", Config::Launcher.Name.c_str()), deferLauncherStart && !isRestarting);
 
-            isRestarting = ExitFSE::WaitHomeAppExit(mainWindow.WasLauncherDetected());
+            isRestarting = ExitFSE::WaitHomeAppExit(splashWindow.WasLauncherDetected());
 
             if (isRestarting)
             {

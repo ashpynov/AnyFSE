@@ -496,7 +496,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
     void LauncherPage::OnLauncherChanged()
     {
         const int index = m_launcherCombo.GetSelectedIndex();
-        if (index < 0 || static_cast<size_t>(index) >= m_launcherChoices.size())
+        if (index < 0 || (size_t)index >= m_launcherChoices.size())
             return;
 
         const auto selected = m_launcherChoices[index];
@@ -546,7 +546,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             const auto& launcher = choice.Launcher;
             m_launcherCombo.AddItem(launcher.Name, choice.Installed ? launcher.IconFile : L"\xE118", L"");
         }
-        m_launcherCombo.SelectItem(static_cast<int>(selectedIndex));
+        m_launcherCombo.SelectItem((int)selectedIndex);
     }
 
     void LauncherPage::UpdateCustomSettings()

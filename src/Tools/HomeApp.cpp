@@ -10,10 +10,9 @@
 #include "Configuration/Config.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Packages.hpp"
-#include "Tools/DevMode.hpp"
+#include "Tools/DevModeScope.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Registry.hpp"
-#include "Tools/Unicode.hpp"
 #include "Tools/Icon.hpp"
 #include "Tools/GdiPlus.hpp"
 #include "Tools/PriIndexer.hpp"
@@ -71,7 +70,7 @@ namespace AnyFSE::Tools::HomeApp
                 }
                 catch (const std::exception &error)
                 {
-                    log.Warn(error, "Cannot generate %s; using the AnyFSE PNG asset", Unicode::to_string(logo.FileName).c_str());
+                    log.Warn(error, "Cannot generate %ls; using the AnyFSE PNG asset", logo.FileName);
                 }
             }
             fs::copy_file(defaultsRoot / logo.FileName, destination, fs::copy_options::overwrite_existing);
@@ -114,7 +113,7 @@ namespace AnyFSE::Tools::HomeApp
             const std::wstring packageName = std::wstring(Constants::HomeAppPackageNamePrefix) + Paths::UserId();
             const std::wstring packageFamilyName = packageName + L"_" + Constants::PackagePublisherId;
 
-            const Tools::DevMode developerMode;
+            const Tools::DevModeScope developerMode;
             const fs::path homeAppAssetsRoot = Paths::HomeAppPath() / Constants::AssetsDirectory;
             const fs::path manifestPath = Paths::HomeAppPath() / Constants::AppxManifestFile;
 
@@ -133,7 +132,7 @@ namespace AnyFSE::Tools::HomeApp
             const std::wstring appUserModelId = packageFamilyName + L"!" + Constants::PackageApplicationId;
             Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, appUserModelId);
 
-            log.Info("Registered HomeApp: %s", Unicode::to_string(appUserModelId).c_str());
+            log.Info("Registered HomeApp: %ls", appUserModelId.c_str());
         }
         catch(const std::exception& e)
         {

@@ -27,16 +27,12 @@
 
 namespace AnyFSE::App::CmdLine
 {
-    bool AsFSE(LPSTR lpCmdLine);
-    bool AsFSENow(LPSTR lpCmdLine);
-    bool AsFSEReboot(LPSTR lpCmdLine);
-    bool AsSettings(LPSTR lpCmdLine);
-    bool AsSilentRegister(LPSTR lpCmdLine);
+    bool AsSettings();
 
-    bool Background(LPSTR lpCmdLine, int &result);
-    bool Launcher(LPSTR lpCmdLine, int &result);
-    bool AdminApps(LPSTR lpCmdLine, int &result);
-    bool FSE(LPSTR lpCmdLine, int &result);
-    bool Settings(LPSTR lpCmdLine, int &result);
-    bool RegisterSilent(LPSTR lpCmdLine, int &result);
+    bool Background(int &result);
+    bool Launcher(int &result);
+    bool AdminApps(int &result);
+    bool FSE(int &result);
+    bool Settings(int &result);
+    bool Register(int &result);
 };

@@ -78,13 +78,13 @@ namespace Ally::ProfileParser
             break;
         case MappingType::Gamepad:
             action.type = Hid::MCUMappingType::Gamepad;
-            switch (static_cast<Hid::GamepadButtonCode>(argument))
+            switch ((Hid::GamepadButtonCode)argument)
             {
             case Hid::GamepadButtonCode::LegacyView:
-                action.gamepadButton = static_cast<BYTE>(Hid::GamepadButtonCode::View);
+                action.gamepadButton = (BYTE)Hid::GamepadButtonCode::View;
                 break;
             case Hid::GamepadButtonCode::LegacyMenu:
-                action.gamepadButton = static_cast<BYTE>(Hid::GamepadButtonCode::Menu);
+                action.gamepadButton = (BYTE)Hid::GamepadButtonCode::Menu;
                 break;
             default:
                 action.gamepadButton = argument;
@@ -97,7 +97,7 @@ namespace Ally::ProfileParser
             break;
         case MappingType::Mouse:
             action.type = Hid::MCUMappingType::Mouse;
-            action.mouseAction = static_cast<Hid::MappingActions>(argument);
+            action.mouseAction = (Hid::MappingActions)argument;
             break;
         case MappingType::Media:
             action.type = Hid::MCUMappingType::Media;
@@ -105,7 +105,7 @@ namespace Ally::ProfileParser
             break;
         case MappingType::ModeModifier:
             action.type = Hid::MCUMappingType::Keyboard;
-            action.keyboardKey = static_cast<BYTE>(modeM1 ? Hid::KeyboardCode::ModeM1 : Hid::KeyboardCode::ModeM2);
+            action.keyboardKey = (BYTE)(modeM1 ? Hid::KeyboardCode::ModeM1 : Hid::KeyboardCode::ModeM2);
             break;
         case MappingType::Shortcut:
             if (argument < 2 || argument > sizeof(action.shortcutKeys))
@@ -145,7 +145,7 @@ namespace Ally::ProfileParser
         if (button.value("is_toggle", false))
         {
             binding.primary.type = Hid::MCUMappingType::Keyboard;
-            binding.primary.keyboardKey = static_cast<BYTE>(modeM1 ? Hid::KeyboardCode::ModeM1 : Hid::KeyboardCode::ModeM2);
+            binding.primary.keyboardKey = (BYTE)(modeM1 ? Hid::KeyboardCode::ModeM1 : Hid::KeyboardCode::ModeM2);
             binding.secondary = binding.primary;
         }
         else
@@ -264,8 +264,8 @@ namespace Ally::ProfileParser
         }
         catch (const std::exception& error)
         {
-            log.Warn("Could not load controller profile %lu (%s): %s",
-                static_cast<DWORD>(mode), Unicode::to_string(source).c_str(), error.what());
+            log.Warn("Could not load controller profile %lu (%ls): %s",
+                (DWORD)mode, source.c_str(), error.what());
             return false;
         }
     }

@@ -1,5 +1,5 @@
 #include "doctest.h"
-// Test command dispatch and COM task handlers without changing HKLM or launching registered tasks.
+// Test command dispatch and executable task definitions without changing HKLM or launching registered tasks.
 #include <windows.h>
 #include <taskschd.h>
 #include <sddl.h>
@@ -10,29 +10,46 @@
 #include <stdexcept>
 #include <utility>
 #include <iostream>
-#include <atomic>
-#include <vector>
 #include "Tools/Elevated.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
 
 #include "../src/Tools/Elevated.cpp"
-#include "../src/AppTask/AppTask.cpp"
-#include "../src/AppTask/AppTask.Com.cpp"
-#include "../src/AppInstaller/ScheduledTask.cpp"
+#include "../src/App/Task/Task.cpp"
 
-namespace task = AnyFSE::AppTask;
+#include "../src/Installer/ScheduledTask.cpp"
+
+namespace task = AnyFSE::App::Task;
+namespace tools = AnyFSE::Tools;
+
+namespace TestOptions
+{
+    static HRESULT CallHandler(std::wstring_view command) { opt::Parse(command); return task::CallHandler(); }
+    static bool IsTask(std::wstring_view command) { opt::Parse(command); return task::IsTask(); }
+    static HRESULT Run(std::wstring_view command) { opt::Parse(command); return task::Run(); }
+}
 
 namespace TestRegistration
 {
     static bool configured = false;
     static bool waitRequested = false;
+    static bool allowConfigLoad = false;
+    static int configLoads = 0;
+    static int launcherSettingsLoads = 0;
+    static std::function<void(bool)> launch;
     static std::function<DWORD(const std::wstring &)> start;
-    struct Scope { ~Scope() { configured = false; waitRequested = false; start = {}; } };
+    struct Scope
+    {
+        ~Scope()
+        {
+            configured = false; waitRequested = false; allowConfigLoad = false;
+            configLoads = 0; launcherSettingsLoads = 0; start = {}; launch = {};
+        }
+    };
 }
 
-#include "../src/AppTask/AppTask.Handlers.cpp"
-#include "../src/AppTask/AppTask.Handlers.DeviceForm.cpp"
+#include "../src/App/Task/Task.Handlers.cpp"
+#include "../src/App/Task/Task.Handlers.DeviceForm.cpp"
 
 namespace AnyFSE::Configuration
 {
@@ -40,11 +57,20 @@ namespace AnyFSE::Configuration
     std::wstring Config::LogPath;
     bool Config::IsConfigured() { return TestRegistration::configured; }
     bool Config::IsBackgroundEnabled() { return false; }
+    bool Config::LoadLauncherSettings() { ++TestRegistration::launcherSettingsLoads; return true; }
 
     void Config::Load()
     {
+        ++TestRegistration::configLoads;
+        if (TestRegistration::allowConfigLoad) return;
         throw std::runtime_error("Unexpected configuration load in the task test");
     }
+}
+
+namespace AnyFSE::App::Launchers
+{
+    void StartLauncher(bool elevated) { TestRegistration::launch(elevated); }
+    void LaunchStartupApps(bool asAdmin) { TestRegistration::launch(asAdmin); }
 }
 
 namespace AnyFSE::Tools::Paths
@@ -77,25 +103,8 @@ namespace TestDevModeWrite
     static std::wstring valueName;
 }
 
-namespace TestTaskRegistry
-{
-    static std::function<bool(const std::wstring &, const std::wstring &, const std::wstring &)> write;
-    static std::function<bool(const std::wstring &)> remove;
-    struct Scope { ~Scope() { write = {}; remove = {}; } };
-}
-
 namespace AnyFSE::Tools::Registry
 {
-    bool WriteString(const std::wstring &key, const std::wstring &name, const std::wstring &value)
-    {
-        if (TestTaskRegistry::write) return TestTaskRegistry::write(key, name, value);
-        throw std::runtime_error("Unexpected COM registration in the task definition test");
-    }
-    bool DeleteKey(const std::wstring &key)
-    {
-        if (TestTaskRegistry::remove) return TestTaskRegistry::remove(key);
-        throw std::runtime_error("Unexpected COM unregistration in the task definition test");
-    }
     DWORD ReadDWORD(const std::wstring &, const std::wstring &, DWORD)
     {
         throw std::runtime_error("Unexpected registry read in the task test");
@@ -133,6 +142,8 @@ namespace AnyFSE::Logging
 TEST_CASE("SYSTEM Developer Mode handler writes the requested state and reports write failures")
 {
     namespace c = AnyFSE::App::Constants;
+    const TestRegistration::Scope scope;
+    TestRegistration::allowConfigLoad = true;
     TestDevModeWrite::succeeds = true;
     for (bool enable : { false, true })
     {
@@ -164,17 +175,45 @@ struct TestCompletion
         event = AnyFSE::Tools::Elevated::CreateCompletionEvent(std::wstring(AnyFSE::App::Constants::EventPrefix) + id);
     }
 
-    std::string Command(const char *command) const
+    std::wstring Command(const wchar_t *command) const
     {
-        return std::string(command) + " /event-" + Unicode::to_string(id);
+        return std::wstring(std::wstring(command) + L" /event=" + id);
     }
 };
 
-static bool Dispatch(const char *command)
+TEST_CASE("Launcher and startup tasks call application methods before signaling completion")
 {
-    if (!command) return SUCCEEDED(task::CallHandler(nullptr));
+    const TestRegistration::Scope scope;
     TestCompletion completion;
-    const bool success = SUCCEEDED(task::CallHandler(completion.Command(command).c_str()));
+    TestRegistration::allowConfigLoad = true;
+    int calls = 0;
+    bool startup = false;
+    TestRegistration::launch = [&](bool elevated)
+    {
+        ++calls;
+        CHECK(elevated == startup);
+        CHECK(TestRegistration::configLoads == 1);
+        CHECK(TestRegistration::launcherSettingsLoads == (startup ? 0 : 1));
+        CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_TIMEOUT);
+    };
+    SUBCASE("Launcher")
+    {
+        CHECK(TestOptions::Run(completion.Command(L"/task=StartLauncher")) == S_OK);
+    }
+    SUBCASE("Startup applications")
+    {
+        startup = true;
+        CHECK(TestOptions::Run(completion.Command(L"/task=StartupApps")) == S_OK);
+    }
+    CHECK(calls == 1);
+    CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0);
+}
+
+static bool Dispatch(const wchar_t *command)
+{
+    if (!command) return SUCCEEDED(TestOptions::CallHandler(std::wstring(L"")));
+    TestCompletion completion;
+    const bool success = SUCCEEDED(TestOptions::CallHandler(completion.Command(command)));
     if (success) REQUIRE_MESSAGE((WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0), "Handler did not signal completion");
     return success;
 }
@@ -184,18 +223,18 @@ TEST_CASE("Completion events belong to individual calls")
     TestCompletion first, second;
     int calls = 0;
     task::Register(L"Complete", [&]() { ++calls; return S_OK; });
-    REQUIRE_MESSAGE((FAILED(task::CallHandler("/task-Complete")) && calls == 0), "Handler executed without an event argument");
+    REQUIRE_MESSAGE((FAILED(TestOptions::CallHandler(std::wstring(L"/task=Complete"))) && calls == 0), "Handler executed without an event argument");
     REQUIRE_MESSAGE((WaitForSingleObject(first.event.get(), 0) == WAIT_TIMEOUT), "Completion event was initially signaled");
-    REQUIRE_MESSAGE((task::CallHandler(first.Command("/task-Complete").c_str()) == S_OK && calls == 1), "Handler failed with an existing event");
+    REQUIRE_MESSAGE((TestOptions::CallHandler(first.Command(L"/task=Complete")) == S_OK && calls == 1), "Handler failed with an existing event");
     REQUIRE_MESSAGE((WaitForSingleObject(first.event.get(), 0) == WAIT_OBJECT_0), "First completion was not signaled");
     REQUIRE_MESSAGE((WaitForSingleObject(second.event.get(), 0) == WAIT_TIMEOUT), "Different call's event was signaled");
     task::Register(L"Complete", [&]() -> HRESULT { ++calls; throw std::runtime_error("Expected failure"); });
-    REQUIRE_MESSAGE((FAILED(task::CallHandler(second.Command("/task-Complete").c_str())) && calls == 2), "Handler failure was not reported");
+    REQUIRE_MESSAGE((FAILED(TestOptions::CallHandler(second.Command(L"/task=Complete"))) && calls == 2), "Handler failure was not reported");
     REQUIRE_MESSAGE((WaitForSingleObject(second.event.get(), 0) == WAIT_OBJECT_0), "Failed handler did not signal completion");
     task::Register(L"\u0417\u0430\u0434\u0430\u0447\u0430", [&]() { ++calls; return S_OK; });
-    REQUIRE_MESSAGE((Dispatch(u8"/task-\u0417\u0430\u0434\u0430\u0447\u0430") && calls == 3), "UTF-8 command was not decoded to its wide handler name");
+    REQUIRE_MESSAGE((Dispatch(L"/task=\u0417\u0430\u0434\u0430\u0447\u0430") && calls == 3), "Wide command did not preserve its Unicode handler name");
     first.event.reset();
-    REQUIRE_MESSAGE((FAILED(task::CallHandler(first.Command("/task-Complete").c_str())) && calls == 3), "Handler executed after its event was closed");
+    REQUIRE_MESSAGE((FAILED(TestOptions::CallHandler(first.Command(L"/task=Complete"))) && calls == 3), "Handler executed after its event was closed");
 }
 
 struct ComCounts
@@ -215,7 +254,7 @@ public:
         if (!result) return E_POINTER;
         *result = nullptr;
         if (iid != __uuidof(IUnknown)) return E_NOINTERFACE;
-        *result = static_cast<IUnknown *>(this);
+        *result = (IUnknown *)this;
         AddRef();
         return S_OK;
     }
@@ -286,7 +325,7 @@ TEST_CASE("HRESULT checks evaluate once and report the error code")
     catch (const std::runtime_error &error)
     {
         const std::string message(error.what());
-        CHECK(message == "HRESULT error: " + std::to_string(static_cast<unsigned long>(E_FAIL)));
+        CHECK(message == "HRESULT error: " + std::to_string((unsigned long)E_FAIL));
         failureReported = true;
     }
     REQUIRE_MESSAGE((failureReported && evaluations == 2), "TRY did not throw or evaluated a failure more than once");
@@ -306,7 +345,7 @@ TEST_CASE("HRESULT checks evaluate once and report the error code")
     catch (const std::runtime_error &error)
     {
         const std::string message(error.what());
-        CHECK(message == "HRESULT error: " + std::to_string(static_cast<unsigned long>(E_ACCESSDENIED)));
+        CHECK(message == "HRESULT error: " + std::to_string((unsigned long)E_ACCESSDENIED));
         failureReported = true;
     }
     REQUIRE_MESSAGE((failureReported && evaluations == 3), "TRY_IGNORE suppressed another failure or repeated its command");
@@ -321,32 +360,66 @@ TEST_CASE("Task commands share one dispatcher and reject malformed input")
     task::Register(c::SystemDevModeEnable, [&]() { state = 1; ++calls; return S_OK; });
     task::Register(c::SystemDevModeDisable, [&]() { state = 0; ++calls; return S_OK; });
     task::Register(c::ElevatedStartLauncher, [&]() { ++launcherCalls; return S_OK; });
-    REQUIRE(task::IsTask("/task-StartLauncher"));
-    REQUIRE(task::IsTask("/task-devmode-enable"));
-    REQUIRE(Dispatch("/task-StartLauncher"));
+    REQUIRE(TestOptions::IsTask(std::wstring(L"/task=StartLauncher /event=request")));
+    REQUIRE(TestOptions::IsTask(std::wstring(L"/task=devmode-enable /event=request")));
+    REQUIRE(Dispatch(L"/task=StartLauncher"));
     CHECK(launcherCalls == 1);
-    REQUIRE(Dispatch("/task-devmode-enable"));
+    REQUIRE(Dispatch(L"/task=devmode-enable"));
     CHECK(state == 1);
-    REQUIRE(Dispatch("/task-devmode-disable"));
+    REQUIRE(Dispatch(L"/task=devmode-disable"));
     CHECK(state == 0);
     CHECK(calls == 2);
 
-    const char *invalidArguments[] = { "/systemtask-devmode-enable", "/task-unknown", "/task-devmode-enable /Settings",
-        "/task", "/task-", "/task StartLauncher", "/task-{StartLauncher}", "/task-StartLauncher /Settings", "", nullptr };
-    for (const char *argument : invalidArguments)
+    const wchar_t *invalidArguments[] = { L"/systemtask-devmode-enable", L"/task-StartLauncher", L"/task=unknown",
+        L"/task", L"/task=", L"/task StartLauncher", L"/task={StartLauncher}", L"", nullptr };
+    for (const wchar_t *argument : invalidArguments)
     {
         CHECK_FALSE(Dispatch(argument));
         CHECK(calls == 2);
         CHECK(launcherCalls == 1);
     }
     task::Register(L"failure", []() -> HRESULT { throw std::runtime_error("Expected handler failure"); });
-    CHECK_FALSE(Dispatch("/task-failure"));
+    CHECK_FALSE(Dispatch(L"/task=failure"));
 }
 
-TEST_CASE("COM tasks share the handler and commands while preserving queued execution and different principals")
+TEST_CASE("Task handlers accept protocol parameters in either order and preserve completion results")
+{
+    TestCompletion completion;
+    int calls = 0;
+    task::Register(L"Parsed", [&]() { ++calls; return S_FALSE; });
+    std::wstring text;
+    SUBCASE("Protocol and event before task")
+    {
+        text = L"anyfse:///? EVENT = " + completion.id + L" & TASK = Parsed /unrelated=value";
+    }
+    SUBCASE("Additional parameters and repeated task")
+    {
+        text = L"/task=unknown&task=Parsed?event=" + completion.id + L" /Settings";
+    }
+    const std::wstring command(text);
+    CHECK(TestOptions::IsTask(command));
+    CHECK(TestOptions::CallHandler(command) == S_FALSE);
+    CHECK(calls == 1);
+    CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0);
+}
+
+TEST_CASE("Empty event values do not execute task handlers")
+{
+    int calls = 0;
+    task::Register(L"EmptyEvent", [&]() { ++calls; return S_OK; });
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task=EmptyEvent /event=")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task=EmptyEvent /event")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task=EmptyEvent")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/event=request")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task= /event=request")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task=RegisterDialog")));
+    CHECK(calls == 0);
+}
+
+TEST_CASE("Executable tasks share the commands while preserving queued execution and different principals")
 {
     namespace c = AnyFSE::App::Constants;
-    namespace tc = AnyFSE::AppTask::Constants;
+
     for (const bool runAsSystem : {false, true})
     {
         Com::Scope com;
@@ -356,10 +429,11 @@ TEST_CASE("COM tasks share the handler and commands while preserving queued exec
         Com::Ptr<IPrincipal> principal;
         Com::Ptr<IActionCollection> actions;
         Com::Ptr<IAction> action;
-        Com::Ptr<IComHandlerAction> handler;
+        Com::Ptr<IExecAction> executableAction;
         Com::Ptr<ITriggerCollection> triggers;
-        _bstr_t classId;
+        _bstr_t executable;
         _bstr_t data;
+        _bstr_t directory;
         _bstr_t identity;
         alignas(SID) BYTE principalSid[SECURITY_MAX_SID_SIZE]{};
         wchar_t principalDomain[256]{};
@@ -375,7 +449,7 @@ TEST_CASE("COM tasks share the handler and commands while preserving queued exec
 
         TRY(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&scheduler)));
         TRY(scheduler->NewTask(0, &definition));
-        AnyFSE::ToolsEx::ScheduledTask::ConfigureDefinition(definition.Get(), runAsSystem);
+        AnyFSE::Installer::ScheduledTask::ConfigureDefinition(definition.Get(), L"C:\\Program Files\\AnyFSE", runAsSystem);
         TRY(definition->get_Settings(&settings));
         TRY(settings->get_MultipleInstances(&policy));
         TRY(definition->get_Principal(&principal));
@@ -388,9 +462,10 @@ TEST_CASE("COM tasks share the handler and commands while preserving queued exec
         TRY(actions->get_Count(&actionCount));
         TRY(actions->get_Item(1, &action));
         TRY(action->get_Type(&actionType));
-        TRY(action.As(&handler));
-        TRY(handler->get_ClassId(classId.GetAddress()));
-        TRY(handler->get_Data(data.GetAddress()));
+        TRY(action.As(&executableAction));
+        TRY(executableAction->get_Path(executable.GetAddress()));
+        TRY(executableAction->get_Arguments(data.GetAddress()));
+        TRY(executableAction->get_WorkingDirectory(directory.GetAddress()));
         TRY(definition->get_Triggers(&triggers));
         TRY(triggers->get_Count(&triggerCount));
 
@@ -398,54 +473,54 @@ TEST_CASE("COM tasks share the handler and commands while preserving queued exec
         CHECK(runLevel == TASK_RUNLEVEL_HIGHEST);
         CHECK(IsWellKnownSid(principalSid, runAsSystem ? WinLocalSystemSid : WinBuiltinUsersSid));
         CHECK(actionCount == 1);
-        CHECK(actionType == TASK_ACTION_COM_HANDLER);
-        CHECK(std::wstring(static_cast<const wchar_t *>(classId)) == tc::TaskHandlerClassIdText);
-        CHECK(std::wstring(static_cast<const wchar_t *>(data)) == arguments);
+        CHECK(actionType == TASK_ACTION_EXEC);
+        CHECK(std::wstring((const wchar_t *)executable) == L"C:\\Program Files\\AnyFSE\\AnyFSE.exe");
+        CHECK(std::wstring((const wchar_t *)directory) == L"C:\\Program Files\\AnyFSE");
+        CHECK(std::wstring((const wchar_t *)data) == arguments);
         CHECK(triggerCount == (runAsSystem ? 0 : 2));
     }
 }
 
-TEST_CASE("COM handler registration enables surrogate activation and removes both registration keys")
-{
-    namespace tc = AnyFSE::AppTask::Constants;
-    const TestTaskRegistry::Scope scope;
-    std::map<std::pair<std::wstring, std::wstring>, std::wstring> values;
-    std::vector<std::wstring> removed;
-    bool failSurrogate = false;
-    TestTaskRegistry::write = [&](const std::wstring &key, const std::wstring &name, const std::wstring &value)
-    {
-        values.insert_or_assign(std::make_pair(key, name), value);
-        return !(failSurrogate && key == tc::TaskHandlerAppIdRegKey);
-    };
-    TestTaskRegistry::remove = [&](const std::wstring &key) { removed.push_back(key); return true; };
-    SUBCASE("Registration and cleanup")
-    {
-        AnyFSE::ToolsEx::ScheduledTask::RegisterHandler(L"C:\\AnyFSE");
-        AnyFSE::ToolsEx::ScheduledTask::UnregisterHandler();
-        REQUIRE(removed.size() == 2);
-        CHECK(removed[0] == tc::TaskHandlerRegKey);
-        CHECK(removed[1] == tc::TaskHandlerAppIdRegKey);
-    }
-    SUBCASE("Surrogate registration failure is reported")
-    {
-        failSurrogate = true;
-        CHECK_THROWS_AS(AnyFSE::ToolsEx::ScheduledTask::RegisterHandler(L"C:\\AnyFSE"), std::runtime_error);
-    }
-    REQUIRE(values.size() == 4);
-    const std::wstring serverKey = std::wstring(tc::TaskHandlerRegKey) + tc::InprocServerSubKey;
-    CHECK(values.at(std::make_pair(serverKey, L"")) == L"C:\\AnyFSE\\AnyFSE.Task.dll");
-    CHECK(values.at(std::make_pair(serverKey, tc::ThreadingModelRegValue)) == tc::ThreadingModel);
-    CHECK(values.at(std::make_pair(std::wstring(tc::TaskHandlerRegKey), tc::AppIdRegValue)) == tc::TaskHandlerClassIdText);
-    CHECK(values.at(std::make_pair(std::wstring(tc::TaskHandlerAppIdRegKey), tc::DllSurrogateRegValue)).empty());
-}
-
-TEST_CASE("Task DLL uses the shared prefix for commands and automatic startup")
+TEST_CASE("Task dispatcher parses task parameters and automatic startup")
 {
     namespace c = AnyFSE::App::Constants;
-    CHECK(task::Run(c::AnyFseTaskArgument) == S_OK);
-    CHECK(task::Run(L"/task- /event-") == S_OK);
-    CHECK(task::Run(L"") == E_INVALIDARG);
-    CHECK(task::Run(L"/systemtask-devmode-enable") == E_INVALIDARG);
+    CHECK(TestOptions::Run(std::wstring(c::AnyFseTaskArgument)) == S_OK);
+    CHECK(TestOptions::IsTask(std::wstring(c::AnyFseTaskArgument)));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task= /event=")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"anyfse:///? EVENT = & TASK = ")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task=")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"")));
+    CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/systemtask-devmode-enable")));
+}
+
+TEST_CASE("Background handler loads configuration itself and task dispatch does not load it twice")
+{
+    const TestRegistration::Scope scope;
+    TestRegistration::allowConfigLoad = true;
+    TestRegistration::configured = true;
+    SUBCASE("Direct handler")
+    {
+        CHECK(task::StartBackground() == S_OK);
+        CHECK(TestRegistration::configLoads == 1);
+    }
+    SUBCASE("Automatic startup")
+    {
+        CHECK(TestOptions::Run(std::wstring(AnyFSE::App::Constants::AnyFseTaskArgument)) == S_OK);
+        CHECK(TestRegistration::configLoads == 1);
+    }
+    SUBCASE("Explicit background task")
+    {
+        TestCompletion completion;
+        CHECK(TestOptions::Run(completion.Command(L"/task=Background")) == S_OK);
+        CHECK(TestRegistration::configLoads == 1);
+        CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0);
+    }
+    SUBCASE("No configuration")
+    {
+        TestRegistration::configured = false;
+        CHECK(task::StartBackground() == S_OK);
+        CHECK(TestRegistration::configLoads == 0);
+    }
 }
 
 TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion notification")
@@ -467,21 +542,22 @@ TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion n
     SUBCASE("Dialog")
     {
         completionExpected = true;
-        CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterDialog"))) == S_OK);
-        CHECK(arguments.empty());
+        CHECK(TestOptions::Run(completion.Command(L"/task=RegisterDialog")) == S_OK);
+        CHECK(arguments == AnyFSE::App::Constants::RegisterArgument);
         CHECK_FALSE(TestRegistration::waitRequested);
     }
     SUBCASE("Existing configuration")
     {
         TestRegistration::configured = true;
-        CHECK(task::Run(L"/task-RegisterDialog") == S_OK);
+        completionExpected = true;
+        CHECK(TestOptions::Run(completion.Command(L"/task=RegisterDialog")) == S_OK);
         CHECK(launched);
-        CHECK(arguments.empty());
+        CHECK(arguments == AnyFSE::App::Constants::RegisterArgument);
     }
     SUBCASE("Silent")
     {
         completionExpected = true;
-        CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterSilent"))) == S_OK);
+        CHECK(TestOptions::Run(completion.Command(L"/task=RegisterSilent")) == S_OK);
         CHECK(arguments == L"/register /silent");
         CHECK(TestRegistration::waitRequested);
     }
@@ -494,18 +570,18 @@ TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion n
             CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_TIMEOUT);
             return DWORD{ERROR_INSTALL_FAILURE};
         };
-        CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterSilent"))) == HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE));
+        CHECK(TestOptions::Run(completion.Command(L"/task=RegisterSilent")) == HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE));
     }
     SUBCASE("Launch failure")
     {
         completionExpected = true;
         launchSucceeds = false;
-        CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-RegisterSilent"))) == HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED));
+        CHECK(TestOptions::Run(completion.Command(L"/task=RegisterSilent")) == HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED));
         CHECK(TestRegistration::waitRequested);
     }
     SUBCASE("Missing event")
     {
-        CHECK(FAILED(task::Run(L"/task-RegisterSilent")));
+        CHECK(FAILED(TestOptions::Run(std::wstring(L"/task=RegisterSilent"))));
         CHECK(arguments.empty());
     }
     CHECK(WaitForSingleObject(completion.event.get(), 0) == (completionExpected ? WAIT_OBJECT_0 : WAIT_TIMEOUT));
@@ -518,105 +594,16 @@ TEST_CASE("HasRegistration checks the user profile and returns S_FALSE through t
     SUBCASE("Profile missing") { TestRegistration::configured = false; }
     SUBCASE("Profile present") { TestRegistration::configured = true; }
     const HRESULT expected = TestRegistration::configured ? S_OK : S_FALSE;
-    CHECK(task::Run(Unicode::to_wstring(completion.Command("/task-HasRegistration"))) == expected);
+    CHECK(TestOptions::Run(completion.Command(L"/task=HasRegistration")) == expected);
     CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0);
 }
 
-class TestTaskStatus final : public ITaskHandlerStatus
+TEST_CASE("Run uses parsed task and event values with protocol arguments")
 {
-    std::atomic<ULONG> m_references{1};
-    Com::Ptr<IUnknown> m_marshaler;
-
-public:
-    HANDLE completed = CreateEvent(nullptr, TRUE, FALSE, nullptr);
-    std::atomic<HRESULT> result{E_PENDING};
-
-    TestTaskStatus() { TRY(CoCreateFreeThreadedMarshaler(static_cast<ITaskHandlerStatus *>(this), &m_marshaler)); }
-    ~TestTaskStatus() { CloseHandle(completed); }
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void **output) override
-    {
-        if (!output) return E_POINTER;
-        *output = nullptr;
-        if (iid == IID_IMarshal) return m_marshaler->QueryInterface(iid, output);
-        if (iid != IID_IUnknown && iid != __uuidof(ITaskHandlerStatus)) return E_NOINTERFACE;
-        *output = static_cast<ITaskHandlerStatus *>(this);
-        AddRef();
-        return S_OK;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_references; }
-    ULONG STDMETHODCALLTYPE Release() override
-    {
-        const ULONG references = --m_references;
-        if (!references) delete this;
-        return references;
-    }
-    HRESULT STDMETHODCALLTYPE UpdateStatus(short, BSTR) override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE TaskCompleted(HRESULT status) override
-    {
-        result = status;
-        SetEvent(completed);
-        return S_OK;
-    }
-};
-
-TEST_CASE("Task DLL exposes its COM class and tracks factory and handler lifetimes")
-{
-    namespace tc = AnyFSE::AppTask::Constants;
-    CHECK(DllCanUnloadNow() == S_OK);
-    {
-        Com::Scope com;
-        Com::Ptr<IClassFactory> factory;
-        Com::Ptr<ITaskHandler> handler;
-
-        CHECK(DllGetClassObject(GUID_NULL, IID_PPV_ARGS(&factory)) == CLASS_E_CLASSNOTAVAILABLE);
-        CHECK_FALSE(factory);
-        TRY(DllGetClassObject(tc::TaskHandlerClassId, IID_PPV_ARGS(&factory)));
-        CHECK(DllCanUnloadNow() == S_FALSE);
-        CHECK(factory->CreateInstance(factory.Get(), IID_PPV_ARGS(&handler)) == CLASS_E_NOAGGREGATION);
-        TRY(factory->CreateInstance(nullptr, IID_PPV_ARGS(&handler)));
-        CHECK(handler->Start(nullptr, nullptr) == E_POINTER);
-        CHECK(handler->Pause() == E_NOTIMPL);
-        CHECK(handler->Resume() == E_NOTIMPL);
-        CHECK(handler->Stop(nullptr) == E_POINTER);
-        TRY(factory->LockServer(TRUE));
-        handler = Com::Ptr<ITaskHandler>();
-        factory = Com::Ptr<IClassFactory>();
-        CHECK(DllCanUnloadNow() == S_FALSE);
-        TRY(DllGetClassObject(tc::TaskHandlerClassId, IID_PPV_ARGS(&factory)));
-        TRY(factory->LockServer(FALSE));
-    }
-    CHECK(DllCanUnloadNow() == S_OK);
-}
-
-TEST_CASE("Task DLL runs asynchronously and reports completion through ITaskHandlerStatus")
-{
-    namespace tc = AnyFSE::AppTask::Constants;
-    for (const HRESULT expected : {S_OK, S_FALSE, E_INVALIDARG, HRESULT_FROM_WIN32(ERROR_CANCELLED), HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE)})
-    {
-        Com::Scope com;
-        Com::Ptr<IClassFactory> factory;
-        Com::Ptr<ITaskHandler> handler;
-        const TestRegistration::Scope scope;
-        const TestCompletion completion;
-        const std::unique_ptr<TestTaskStatus, void (*)(TestTaskStatus *)> status(new TestTaskStatus,
-            [](TestTaskStatus *value) { value->Release(); });
-        const _bstr_t data(expected == S_FALSE ? Unicode::to_wstring(completion.Command("/task-HasRegistration")).c_str()
-            : expected == HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE) ? Unicode::to_wstring(completion.Command("/task-RegisterSilent")).c_str()
-            : expected == E_INVALIDARG ? L"" : AnyFSE::App::Constants::AnyFseTaskArgument);
-        HRESULT result = E_PENDING;
-
-        TRY(DllGetClassObject(tc::TaskHandlerClassId, IID_PPV_ARGS(&factory)));
-        TRY(factory->CreateInstance(nullptr, IID_PPV_ARGS(&handler)));
-        if (expected == HRESULT_FROM_WIN32(ERROR_INSTALL_FAILURE))
-            TestRegistration::start = [](const std::wstring &) { return DWORD{ERROR_INSTALL_FAILURE}; };
-        if (expected == HRESULT_FROM_WIN32(ERROR_CANCELLED)) TRY(handler->Stop(&result));
-        TRY(handler->Start(status.get(), data));
-        CHECK(handler->Start(status.get(), data) == HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED));
-        REQUIRE(WaitForSingleObject(status->completed, 10000) == WAIT_OBJECT_0);
-        CHECK(status->result == expected);
-    }
-    const ULONGLONG deadline = GetTickCount64() + 5000;
-    while (DllCanUnloadNow() != S_OK && GetTickCount64() < deadline) Sleep(1);
-    CHECK(DllCanUnloadNow() == S_OK);
+    const TestRegistration::Scope scope;
+    TestCompletion completion;
+    const std::wstring command(L"anyfse:///? EVENT = " + completion.id + L" & TASK = HasRegistration ");
+    CHECK(TestOptions::IsTask(command));
+    CHECK(TestOptions::Run(command) == S_FALSE);
+    CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0);
 }

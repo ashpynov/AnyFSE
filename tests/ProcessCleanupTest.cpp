@@ -92,15 +92,15 @@ static BOOL TestNext(HANDLE, LPPROCESSENTRY32 entry)
 static BOOL TestFirst(HANDLE handle, LPPROCESSENTRY32 entry) { return TestNext(handle, entry); }
 static HANDLE TestOpenProcess(DWORD access, BOOL, DWORD id)
 {
-    if (access == SYNCHRONIZE) return reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(id));
+    if (access == SYNCHRONIZE) return reinterpret_cast<HANDLE>((ULONG_PTR)id);
     if (access != (PROCESS_TERMINATE | SYNCHRONIZE)) { SetLastError(ERROR_ACCESS_DENIED); return nullptr; }
     if (id == 22 && scenario == "denied") { SetLastError(ERROR_ACCESS_DENIED); return nullptr; }
     if (id == 22 && scenario == "gone") { alive.erase(id); SetLastError(ERROR_INVALID_PARAMETER); return nullptr; }
-    return reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(id));
+    return reinterpret_cast<HANDLE>((ULONG_PTR)id);
 }
 static BOOL TestTerminate(HANDLE process, UINT)
 {
-    const DWORD id = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(process));
+    const DWORD id = (DWORD)(reinterpret_cast<ULONG_PTR>(process));
     attempted.insert(id);
     if (id == 22 && scenario == "terminate-denied") { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
     if (!(id == 22 && scenario == "timeout")) alive.erase(id);
@@ -117,7 +117,7 @@ static DWORD TestWait(HANDLE process, DWORD timeout)
     }
     // Deliberately clobber LastError: the termination error must have been captured already.
     SetLastError(ERROR_INVALID_FUNCTION);
-    return alive.count(static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(process))) ? WAIT_TIMEOUT : WAIT_OBJECT_0;
+    return alive.count((DWORD)(reinterpret_cast<ULONG_PTR>(process))) ? WAIT_TIMEOUT : WAIT_OBJECT_0;
 }
 
 static HWND TestFindWindow(LPCWSTR, LPCWSTR) { return scenario == "background" ? reinterpret_cast<HWND>(1) : nullptr; }
@@ -153,7 +153,7 @@ static BOOL TestPostThread(DWORD thread, UINT message, WPARAM, LPARAM)
 #undef PostThreadMessage
 #define PostThreadMessage TestPostThread
 #include "../src/Tools/Process.cpp"
-#include "../src/AppInstaller/UninstallCleanup.cpp"
+#include "../src/Installer/UninstallCleanup.cpp"
 
 namespace Ally::Services
 {

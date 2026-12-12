@@ -38,9 +38,9 @@
 #pragma comment(lib, "mfuuid.lib")
 #pragma comment(lib, "shlwapi.lib")
 
-namespace AnyFSE::App::Window
+namespace AnyFSE::App
 {
-    Logger log = LogManager::GetLogger("VideoPlayer");
+    static Logger log = LogManager::GetLogger("VideoPlayer");
 
     LRESULT CALLBACK SimpleVideoPlayer::VideoWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     {
@@ -48,7 +48,7 @@ namespace AnyFSE::App::Window
         if (message == WM_NCCREATE)
         {
             auto create = reinterpret_cast<CREATESTRUCT*>(lParam);
-            player = static_cast<SimpleVideoPlayer*>(create->lpCreateParams);
+            player = (SimpleVideoPlayer*)create->lpCreateParams;
             SetWindowLongPtr(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(player));
         }
         if (player)
@@ -100,7 +100,7 @@ namespace AnyFSE::App::Window
         RECT rect;
         GetClientRect(hwnd, &rect);
         COLORREF previousColor = SetDCBrushColor(hdc, m_backgroundColor);
-        FillRect(hdc, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        FillRect(hdc, &rect, (HBRUSH)GetStockObject(DC_BRUSH));
         SetDCBrushColor(hdc, previousColor);
         if (printClient && IsWindowVisible(hwnd))
         {
@@ -122,7 +122,7 @@ namespace AnyFSE::App::Window
 
         if (riid == IID_IUnknown || riid == __uuidof(IMFPMediaPlayerCallback))
         {
-            *ppv = static_cast<IMFPMediaPlayerCallback *>(this);
+            *ppv = (IMFPMediaPlayerCallback *)this;
             AddRef();
             return S_OK;
         }

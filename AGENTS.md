@@ -16,6 +16,7 @@
 ## C++ Style
 
 - Prefer explicit types over `auto`. Use `auto` only when spelling out the type would materially reduce readability, such as complex iterator or template types.
+- Use C-style casts `(Type)value` instead of `static_cast<Type>(value)` in project code.
 - Source lines up to 160 characters are acceptable. Do not wrap readable code to satisfy a narrower limit; split lines that exceed 160 characters.
 - Move string literals that represent paths, registry keys or values, protocol names, executable names, service names, and similar identifiers
   into the appropriate `Constants` module instead of embedding them at call sites. Keep implementation-only constants in their `.cpp` file; do not promote them to shared constants.

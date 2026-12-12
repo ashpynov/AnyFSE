@@ -90,11 +90,14 @@ if ($Mode -eq 'Build') {
             if ($LASTEXITCODE) { throw 'doctest runner compilation failed' }
         }
         $targets = @(
+            @{ Name = 'Options'; Sources = @('tests/OptionsTest.cpp', 'src/Options/Options.cpp'); Extra = @() },
+            @{ Name = 'CmdLineDispatch'; Sources = @('tests/CmdLineDispatchTest.cpp', 'src/App/CmdLine.cpp', 'src/Options/Options.cpp'); Extra = @() },
             @{ Name = 'Config'; Sources = @('tests/ConfigTest.cpp', 'src/Configuration/Config.cpp', 'src/Configuration/Config.Launchers.cpp',
                 'src/Tools/Unicode.cpp', 'src/Tools/Event.cpp'); Extra = @() },
             @{ Name = 'DevMode'; Sources = @('tests/DevModeTest.cpp'); Extra = @() },
-            @{ Name = 'Elevated'; Sources = @('tests/SystemTaskTest.cpp', 'src/Tools/Unicode.cpp'); Extra = @() },
-            @{ Name = 'Installer'; Sources = @('tests/InstallerTest.cpp', 'src/AppRegister/AppRegister.cpp'); Extra = @() },
+            @{ Name = 'Elevated'; Sources = @('tests/SystemTaskTest.cpp', 'src/Options/Options.cpp'); Extra = @() },
+            @{ Name = 'Installer'; Sources = @('tests/InstallerTest.cpp', 'src/Installer/AppRegister/AppRegister_Register.cpp', 'src/Tools/Unicode.cpp'); Extra = @() },
+            @{ Name = 'InstallModule'; Sources = @('tests/InstallModuleTest.cpp', 'src/Installer/AppRegister/AppRegister.cpp', 'src/Options/Options.cpp'); Extra = @() },
             @{ Name = 'ProcessCleanup'; Sources = @('tests/ProcessCleanupTest.cpp'); Extra = @() },
             @{ Name = 'PriIndexer'; Sources = @('tests/PriIndexerTest.cpp', 'src/Tools/PriIndexer.cpp', 'src/Tools/Unicode.cpp'); Extra = @() }
         )

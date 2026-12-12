@@ -330,7 +330,7 @@ namespace Ally
         if (IsServiceEvent(key))
             return;
 
-        const EventCode doubleKey = static_cast<EventCode>(key + Double);
+        const EventCode doubleKey = (EventCode)(key + Double);
         if (pressedKey != Unknown)
         {
             const bool twice = key == pressedKey && ButtonBind[doubleKey];
@@ -442,7 +442,7 @@ namespace Ally
                 INPUT input {};
                 input.type = INPUT_MOUSE;
                 input.mi.dwFlags = MOUSEEVENTF_WHEEL;
-                input.mi.mouseData = static_cast<DWORD>(id == HotkeyScrollUp ? WHEEL_DELTA : -WHEEL_DELTA);
+                input.mi.mouseData = (DWORD)(id == HotkeyScrollUp ? WHEEL_DELTA : -WHEEL_DELTA);
                 if (SendInput(1, &input, sizeof(input)) != 1)
                     log.Warn("Could not send cursor scroll input: error %lu", GetLastError());
                 break;
@@ -571,7 +571,7 @@ namespace Ally
                 // Ignore scroll notifications still queued after the registrations were released.
                 if ((msg.wParam == HotkeyScrollUp || msg.wParam == HotkeyScrollDown) && !controller.HasScrollHotkeys())
                     break;
-                OnHotkey(static_cast<int>(msg.wParam));
+                OnHotkey((int)msg.wParam);
                 break;
             case WM_USER:
                 OnUser(hwnd, hidEnabled, hDevice, rid, bModePressed, controller, pressedKey);

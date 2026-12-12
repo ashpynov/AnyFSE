@@ -9,7 +9,7 @@ namespace ACSEFilter::Hook
 {
     DWORD WINAPI Install(LPVOID context)
     {
-        const HMODULE selfModule = static_cast<HMODULE>(context);
+        const HMODULE selfModule = (HMODULE)context;
         const HMODULE targetModule = GetModuleHandle(Constants::AsusOptimizationProcess);
         if (!targetModule || targetModule == selfModule)
         {

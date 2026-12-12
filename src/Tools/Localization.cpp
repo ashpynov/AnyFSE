@@ -63,7 +63,7 @@ namespace AnyFSE::Tools::Localization
                 code = code.substr(1, code.size() - 2);
             }
             std::transform(code.begin(), code.end(), code.begin(), towupper);
-            (*locales)[code] = std::string(static_cast<const char *>(ptr), static_cast<size_t>(size));
+            (*locales)[code] = std::string((const char *)ptr, (size_t)size);
             return TRUE;
         }
 
@@ -450,7 +450,7 @@ namespace AnyFSE::Tools::Localization
             return format;
         }
 
-        std::wstring formatted(static_cast<size_t>(len), L'\0');
+        std::wstring formatted((size_t)len, L'\0');
         _vsnwprintf_s(formatted.data(), formatted.size() + 1, _TRUNCATE, format.c_str(), args);
         return formatted;
     }

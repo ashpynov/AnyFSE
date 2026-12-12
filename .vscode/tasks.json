@@ -39,7 +39,7 @@
                 "AnyFSE.sln",
                 "-property:Configuration=Release",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_Task;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
+                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_Install;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
             ],
             "problemMatcher": [
                 "$msCompile"
@@ -67,25 +67,11 @@
                 "AnyFSE.sln",
                 "-property:Configuration=Debug",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_Task;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
+                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_Install;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
             ],
             "problemMatcher": [
                 "$msCompile"
             ]
-        },
-        {
-            "type": "shell",
-            "label": "Build AnyFSE.Task Release",
-            "command": "msbuild.exe",
-            "args": ["AnyFSE.Task.vcxproj", "-property:Configuration=Release", "-property:Platform=x64"],
-            "problemMatcher": ["$msCompile"]
-        },
-        {
-            "type": "shell",
-            "label": "Build AnyFSE.Task Debug",
-            "command": "msbuild.exe",
-            "args": ["AnyFSE.Task.vcxproj", "-property:Configuration=Debug", "-property:Platform=x64"],
-            "problemMatcher": ["$msCompile"]
         },
         {
             "type": "shell",
@@ -140,6 +126,20 @@
             "problemMatcher": [
                 "$msCompile"
             ]
+        },
+        {
+            "type": "shell",
+            "label": "Build AnyFSE.Install Debug",
+            "command": "msbuild.exe",
+            "args": ["AnyFSE.Install.vcxproj", "-property:Configuration=Debug", "-property:Platform=x64"],
+            "problemMatcher": ["$msCompile"]
+        },
+        {
+            "type": "shell",
+            "label": "Build AnyFSE.Install Release",
+            "command": "msbuild.exe",
+            "args": ["AnyFSE.Install.vcxproj", "-property:Configuration=Release", "-property:Platform=x64"],
+            "problemMatcher": ["$msCompile"]
         },
         {
             "type": "shell",

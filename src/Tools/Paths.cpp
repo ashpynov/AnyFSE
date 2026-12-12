@@ -37,14 +37,14 @@ namespace AnyFSE::Tools::Paths
         if (OpenThreadToken(GetCurrentThread(), access, TRUE, &tokenHandle))
             return Handle(tokenHandle, CloseHandle);
         if (GetLastError() != ERROR_NO_TOKEN)
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot open the caller token");
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot open the caller token");
         if (!OpenProcessToken(GetCurrentProcess(), access, &tokenHandle))
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot open the current user token");
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot open the current user token");
         Handle token(tokenHandle, CloseHandle);
         TOKEN_ELEVATION elevation{};
         DWORD size = 0;
         if (!GetTokenInformation(token.get(), TokenElevation, &elevation, sizeof(elevation), &size))
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot read token elevation");
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot read token elevation");
         if (!elevation.TokenIsElevated)
             return token;
 
@@ -55,10 +55,10 @@ namespace AnyFSE::Tools::Paths
             return token; // Noninteractive launch: there is no shell caller to recover.
         DWORD shellProcessId = 0;
         if (!GetWindowThreadProcessId(shell, &shellProcessId))
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot identify the shell process");
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot identify the shell process");
         const Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, shellProcessId), CloseHandle);
         if (!process || !OpenProcessToken(process.get(), access, &tokenHandle))
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot open the launching user's token");
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot open the launching user's token");
         return Handle(tokenHandle, CloseHandle);
     }
 
@@ -74,13 +74,13 @@ namespace AnyFSE::Tools::Paths
         GetTokenInformation(UserToken(), TokenUser, nullptr, 0, &size);
         const DWORD error = GetLastError();
         if (error != ERROR_INSUFFICIENT_BUFFER)
-            throw std::system_error(static_cast<int>(error), std::system_category(), "Cannot determine the user token size");
+            throw std::system_error((int)error, std::system_category(), "Cannot determine the user token size");
         std::vector<BYTE> buffer(size);
         if (!GetTokenInformation(UserToken(), TokenUser, buffer.data(), size, &size))
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot read the current user token");
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot read the current user token");
         const TOKEN_USER *user = reinterpret_cast<const TOKEN_USER *>(buffer.data());
 
-        const BYTE *sid = static_cast<const BYTE *>(user->User.Sid);
+        const BYTE *sid = (const BYTE *)user->User.Sid;
         const DWORD sidSize = GetLengthSid(user->User.Sid);
         ULONGLONG hash = Fnv1aOffsetBasis;
         for (DWORD index = 0; index < sidSize; ++index)
@@ -98,7 +98,7 @@ namespace AnyFSE::Tools::Paths
             encoded[index - 1] = Base32Alphabet[hash & 31];
             hash >>= 5;
         }
-        DWORD rid = *GetSidSubAuthority(user->User.Sid, static_cast<DWORD>(*GetSidSubAuthorityCount(user->User.Sid)) - 1);
+        DWORD rid = *GetSidSubAuthority(user->User.Sid, (DWORD)*GetSidSubAuthorityCount(user->User.Sid) - 1);
         std::wstring encodedRid;
         do
         {
@@ -134,8 +134,8 @@ namespace AnyFSE::Tools::Paths
     fs::path ExpandPath(const std::wstring &path)
     {
         std::vector<wchar_t> expanded(32768);
-        if (!ExpandEnvironmentStringsForUser(UserToken(), path.c_str(), expanded.data(), static_cast<DWORD>(expanded.size())))
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot expand the launching user's path");
+        if (!ExpandEnvironmentStringsForUser(UserToken(), path.c_str(), expanded.data(), (DWORD)expanded.size()))
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot expand the launching user's path");
         return expanded.data();
     }
 
@@ -143,7 +143,7 @@ namespace AnyFSE::Tools::Paths
     {
         const DWORD size = ExpandEnvironmentStrings(path.c_str(), nullptr, 0);
         if (!size)
-            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), "Cannot determine the system path size");
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot determine the system path size");
         std::vector<wchar_t> expanded(size);
         const DWORD written = ExpandEnvironmentStrings(path.c_str(), expanded.data(), size);
         if (!written || written > size)

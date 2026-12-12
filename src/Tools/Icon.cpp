@@ -71,10 +71,10 @@ namespace AnyFSE::Tools::Icon
         Gdiplus::TRY(graphics.SetCompositingMode(Gdiplus::CompositingModeSourceCopy));
         Gdiplus::TRY(graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic));
         Gdiplus::TRY(graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf));
-        const float width = static_cast<float>(source.GetWidth());
-        const float height = static_cast<float>(source.GetHeight());
+        const float width = (float)source.GetWidth();
+        const float height = (float)source.GetHeight();
         const bool bottomLeft = logoSize < canvasSize;
-        const float iconSize = static_cast<float>(logoSize);
+        const float iconSize = (float)logoSize;
         const float scale = (std::min)(iconSize / width, iconSize / height);
         const float x = bottomLeft ? 0.0f : (canvasSize - width * scale) / 2;
         const float y = bottomLeft ? canvasSize - height * scale : (canvasSize - height * scale) / 2;
@@ -137,12 +137,12 @@ namespace AnyFSE::Tools::Icon
                 graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
                 Gdiplus::ImageAttributes attributes;
                 attributes.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
-                const float scale = min(static_cast<float>(size) / width, static_cast<float>(size) / height);
+                const float scale = min((float)size / width, (float)size / height);
                 const float scaledWidth = width * scale;
                 const float scaledHeight = height * scale;
                 const Gdiplus::RectF destination((size - scaledWidth) / 2, (size - scaledHeight) / 2, scaledWidth, scaledHeight);
                 drawStatus = graphics.DrawImage(bitmap, destination, 0, 0,
-                    static_cast<float>(width), static_cast<float>(height), Gdiplus::UnitPixel, &attributes);
+                    (float)width, (float)height, Gdiplus::UnitPixel, &attributes);
             }
             if (drawStatus == Gdiplus::Ok)
                 scaled.GetHICON(&hIcon);

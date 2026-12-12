@@ -49,14 +49,14 @@ namespace AnyFSE::Tools::PriIndexer
     {
         if (value > (std::numeric_limits<std::uint16_t>::max)())
             throw std::length_error("PRI 16-bit field overflow");
-        return static_cast<std::uint16_t>(value);
+        return (std::uint16_t)value;
     }
 
     static std::uint32_t U32(std::size_t value)
     {
         if (value > (std::numeric_limits<std::uint32_t>::max)())
             throw std::length_error("PRI 32-bit field overflow");
-        return static_cast<std::uint32_t>(value);
+        return (std::uint32_t)value;
     }
 
     struct Buffer
@@ -66,8 +66,8 @@ namespace AnyFSE::Tools::PriIndexer
         void Word(std::size_t value)
         {
             const std::uint16_t word = U16(value);
-            Byte(static_cast<std::uint8_t>(word));
-            Byte(static_cast<std::uint8_t>(word >> 8));
+            Byte((std::uint8_t)word);
+            Byte((std::uint8_t)(word >> 8));
         }
         void Dword(std::size_t value)
         {
@@ -79,14 +79,14 @@ namespace AnyFSE::Tools::PriIndexer
         void Text(const std::wstring &text)
         {
             for (const wchar_t character : text)
-                Word(static_cast<std::uint16_t>(character));
+                Word((std::uint16_t)character);
             Word(0);
         }
         void Tag(const char *text, std::size_t size)
         {
             std::size_t index = 0;
             while (index < size && text[index])
-                Byte(static_cast<std::uint8_t>(text[index++]));
+                Byte((std::uint8_t)(text[index++]));
             while (index++ < size)
                 Byte(0);
         }
@@ -95,7 +95,7 @@ namespace AnyFSE::Tools::PriIndexer
         {
             const std::uint32_t dword = U32(value);
             for (std::size_t index = 0; index < 4; ++index)
-                Data.at(offset + index) = static_cast<std::uint8_t>(dword >> (index * 8));
+                Data.at(offset + index) = (std::uint8_t)(dword >> (index * 8));
         }
     };
 
@@ -170,9 +170,9 @@ namespace AnyFSE::Tools::PriIndexer
     {
         // MakePri's Scale-100 fallback: prefer downscaling up to 2x, then penalize larger ratios.
         if (scale == 100) return 1000;
-        if (scale < 100) return static_cast<std::uint16_t>(500.0 + (scale - 50) * 5.0);
-        if (scale <= 200) return static_cast<std::uint16_t>(1000.0 - (scale - 100) * 2.5);
-        return static_cast<std::uint16_t>(500.0 - (scale - 200) * 0.3125);
+        if (scale < 100) return (std::uint16_t)(500.0 + (scale - 50) * 5.0);
+        if (scale <= 200) return (std::uint16_t)(1000.0 - (scale - 100) * 2.5);
+        return (std::uint16_t)(500.0 - (scale - 200) * 0.3125);
     }
 
     static std::vector<Resource> Prepare(const std::vector<PngResource> &resources)
@@ -197,10 +197,10 @@ namespace AnyFSE::Tools::PriIndexer
                     ScaleDefaultScore(input.Scale) });
             if (input.TargetSize)
                 candidate.Qualifiers.push_back({ 4, std::to_wstring(input.TargetSize), TargetSizePriority,
-                    static_cast<std::uint16_t>(input.TargetSize == 256 ? 1000 : 500) });
+                    (std::uint16_t)(input.TargetSize == 256 ? 1000 : 500) });
             if (!input.Theme.empty())
                 candidate.Qualifiers.push_back({ 6, Unicode::to_upper(input.Theme), ThemePriority,
-                    static_cast<std::uint16_t>(Unicode::to_upper(input.Theme) == DarkTheme ? 1000 : 0) });
+                    (std::uint16_t)(Unicode::to_upper(input.Theme) == DarkTheme ? 1000 : 0) });
             const std::wstring altForm = !input.AltForm.empty() ? Unicode::to_upper(input.AltForm)
                 : input.Form == AlternateForm::Unplated ? Unplated : input.Form == AlternateForm::LightUnplated ? LightUnplated : L"";
             if (!altForm.empty())
@@ -330,8 +330,8 @@ namespace AnyFSE::Tools::PriIndexer
             nameNodes.Word(nodes[node.Parent].Index);
             nameNodes.Word(node.Path.size());
             nameNodes.Word(node.Name.empty() ? 0 : Unicode::to_upper(node.Name).front());
-            nameNodes.Byte(static_cast<std::uint8_t>(node.Name.size()));
-            nameNodes.Byte(static_cast<std::uint8_t>((node.Scope ? 0x10 : 0) | (offset >> 16)));
+            nameNodes.Byte((std::uint8_t)node.Name.size());
+            nameNodes.Byte((std::uint8_t)((node.Scope ? 0x10 : 0) | (offset >> 16)));
             nameNodes.Word(offset & 0xffff);
             nameNodes.Word(node.Payload);
             if (node.Scope)
@@ -571,7 +571,7 @@ namespace AnyFSE::Tools::PriIndexer
         std::ofstream stream;
         stream.exceptions(std::ios::failbit | std::ios::badbit);
         stream.open(output, std::ios::binary | std::ios::trunc);
-        stream.write(reinterpret_cast<const char *>(data.data()), static_cast<std::streamsize>(data.size()));
+        stream.write(reinterpret_cast<const char *>(data.data()), (std::streamsize)data.size());
         stream.close();
     }
 }

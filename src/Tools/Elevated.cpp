@@ -10,7 +10,6 @@
 #include "App/Constants.hpp"
 #include "Tools/Com.hpp"
 #include "Tools/Registry.hpp"
-#include "Tools/Unicode.hpp"
 #include "Logging/LogManager.hpp"
 
 #pragma comment(lib, "taskschd.lib")
@@ -24,7 +23,7 @@ namespace AnyFSE::Tools::Elevated
     namespace c = App::Constants;
 
     static constexpr wchar_t EventSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)(A;;GA;;;IU)S:(ML;;NW;;;LW)";
-    static Logger callLog = LogManager::GetLogger("Elevated");
+    static Logger log = LogManager::GetLogger("Elevated");
     typedef std::unique_ptr<void, decltype(&CloseHandle)> Handle;
 
     static Handle CreateCompletionEvent(const std::wstring &name)
@@ -79,9 +78,9 @@ namespace AnyFSE::Tools::Elevated
             arguments.vt = VT_ARRAY | VT_BSTR;
             arguments.parray = SafeArrayCreateVector(VT_BSTR, 0, 2);
             if (!arguments.parray) throw std::bad_alloc();
-            TRY(SafeArrayPutElement(arguments.parray, &index, static_cast<BSTR>(command)));
+            TRY(SafeArrayPutElement(arguments.parray, &index, (BSTR)command));
             index = 1;
-            TRY(SafeArrayPutElement(arguments.parray, &index, static_cast<BSTR>(eventArgument)));
+            TRY(SafeArrayPutElement(arguments.parray, &index, (BSTR)eventArgument));
             if (runAsSystem)
                 TRY(task->Run(arguments, &running));
             else
@@ -90,12 +89,12 @@ namespace AnyFSE::Tools::Elevated
                 TRY(task->RunEx(arguments, TASK_RUN_USE_SESSION_ID, sessionId, nullptr, &running));
             }
             if (!running) throw std::runtime_error("Elevated task did not start");
-            callLog.Info("Task %s: submitted; waiting for handler completion", Unicode::to_string(name).c_str());
+            log.Info("Task %ls: submitted; waiting for handler completion", name.c_str());
             deadline = GetTickCount64() + timeout;
             do
             {
                 const ULONGLONG now = GetTickCount64();
-                const DWORD remaining = now < deadline ? static_cast<DWORD>(deadline - now) : 0;
+                const DWORD remaining = now < deadline ? (DWORD)(deadline - now) : 0;
                 HRESULT stateResult = S_OK;
 
                 if (!remaining) throw std::runtime_error("Task completion timed out");
@@ -107,14 +106,14 @@ namespace AnyFSE::Tools::Elevated
                 {
                     if (WaitForSingleObject(completion.get(), 0) == WAIT_OBJECT_0) break;
                     TRY(task->get_LastTaskResult(&result));
-                    callLog.Error("Task %s: ended without handler completion, result 0x%08lX",
-                        Unicode::to_string(name).c_str(), static_cast<unsigned long>(result));
-                    return FAILED(static_cast<HRESULT>(result)) ? static_cast<HRESULT>(result) : E_FAIL;
+                    log.Error("Task %ls: ended without handler completion, result 0x%08lX",
+                        name.c_str(), (unsigned long)result);
+                    return FAILED((HRESULT)result) ? (HRESULT)result : E_FAIL;
                 }
                 TRY(stateResult);
             } while (true);
-            callLog.Info("Task %s: handler completed; waiting for scheduler result", Unicode::to_string(name).c_str());
-            // The handler signals the event before TaskCompleted publishes the result to the scheduler.
+            log.Info("Task %ls: handler completed; waiting for scheduler result", name.c_str());
+            // The handler signals the event before the process exits and the scheduler publishes its result.
             do
             {
                 TRY(task->get_State(&state));
@@ -123,12 +122,12 @@ namespace AnyFSE::Tools::Elevated
                 Sleep(10);
             } while (true);
             TRY(task->get_LastTaskResult(&result));
-            callLog.Info("Task %s: result 0x%08lX", Unicode::to_string(name).c_str(), static_cast<unsigned long>(result));
-            return static_cast<HRESULT>(result);
+            log.Info("Task %ls: result 0x%08lX", name.c_str(), (unsigned long)result);
+            return (HRESULT)result;
         }
         catch (const std::exception &error)
         {
-            callLog.Error("Elevated task call failed: %s", error.what());
+            log.Error("Elevated task call failed: %s", error.what());
             return E_FAIL;
         }
     }

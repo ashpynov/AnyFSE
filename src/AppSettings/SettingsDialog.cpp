@@ -704,7 +704,7 @@ namespace AnyFSE::App::AppSettings::Settings
 
     HWND SettingsDialog::GetMainWindow()
     {
-        return FindWindow(App::Constants::MainWindowClass, NULL);
+        return FindWindow(App::Constants::SplashWindowClass, NULL);
     }
 
     void SettingsDialog::AddCaptionButtons()

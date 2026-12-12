@@ -104,8 +104,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\App\GamingExperience.cpp" />
-    <ClCompile Include="src\AppInstaller\AppUninstaller.cpp" />
-    <ClCompile Include="src\AppInstaller\UninstallCleanup.cpp" />
+    <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller.cpp" />
+    <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller_Dialog.cpp" />
+    <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller_Uninstall.cpp" />
+    <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller_Page.cpp" />
+    <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller_Tools.cpp" />
+    <ClCompile Include="src\Installer\UninstallCleanup.cpp" />
     <ClCompile Include="src\Ally\Services.cpp" />
     <ClCompile Include="src\FluentDesign\Theme.cpp" />
     <ClCompile Include="src\FluentDesign\Theme_Colors.cpp" />
@@ -117,12 +121,13 @@
     <ClCompile Include="src\FluentDesign\Popup.cpp" />
     <ClCompile Include="src\Tools\Packages.cpp" />
     <ClCompile Include="src\Tools\Elevated.cpp" />
-    <ClCompile Include="src\AppTask\AppTask.Handlers.DeviceForm.cpp" />
+    <ClCompile Include="src\Options\Options.cpp" />
+    <ClCompile Include="src\App\Task\Task.Handlers.DeviceForm.cpp" />
     <ClCompile Include="src\Tools\Event.cpp" />
     <ClCompile Include="src\Tools\Registry.cpp" />
     <ClCompile Include="src\Tools\Unicode.cpp" />
     <ClCompile Include="src\Tools\Process.cpp" />
-    <ClCompile Include="src\AppInstaller\ScheduledTask.cpp" />
+    <ClCompile Include="src\Installer\ScheduledTask.cpp" />
     <ClCompile Include="src\Tools\Window.cpp" />
     <ClCompile Include="src\Tools\Icon.cpp" />
     <ClCompile Include="src\Tools\Paths.cpp" />
@@ -130,7 +135,7 @@
     <ClCompile Include="src\Tools\Localization.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="src\AppInstaller\Installer.rc">
+    <ResourceCompile Include="src\Installer\Installer.rc">
       <AdditionalOptions>/v /I&quot;$(ProjectDir)src\Uninstaller&quot;/I&quot;$(ProjectDir)src&quot;</AdditionalOptions>
     </ResourceCompile>
   </ItemGroup>

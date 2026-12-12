@@ -14,7 +14,7 @@ namespace AnyFSE::Tools::Com
     inline void CheckResult(HRESULT result)
     {
         if (FAILED(result))
-            throw std::runtime_error("HRESULT error: " + std::to_string(static_cast<unsigned long>(result)));
+            throw std::runtime_error("HRESULT error: " + std::to_string((unsigned long)result));
     }
 
     inline void CheckResult(HRESULT result, HRESULT ignoredResult)
