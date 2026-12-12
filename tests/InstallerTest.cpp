@@ -283,6 +283,16 @@ TEST_CASE("Registration uses the shared installation and current user's package 
     CHECK(Test::state.developerMode == 0);
 }
 
+TEST_CASE("Silent registration leaves background startup to its caller after the registration task completes")
+{
+    Test::Reset();
+    Test::state.throwAt = "listener";
+    REQUIRE(app::Register(false));
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "package.verify") != Test::state.events.end());
+    CHECK(std::find(Test::state.events.begin(), Test::state.events.end(), "listener") == Test::state.events.end());
+    CHECK(Test::state.developerMode == 0);
+}
+
 TEST_CASE("Registration reports package failure and preserves its error after Developer Mode cleanup")
 {
     Test::Reset();

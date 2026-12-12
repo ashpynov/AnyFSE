@@ -9,13 +9,11 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
-#include <mutex>
 #include "App/Constants.hpp"
 #include "Configuration/Config.hpp"
 #include "Tools/Com.hpp"
 #include "Tools/Unicode.hpp"
 #include "Tools/Paths.hpp"
-#include "Logging/LogManager.hpp"
 
 #pragma comment(lib, "advapi32.lib")
 
@@ -26,8 +24,6 @@ namespace AnyFSE::AppTask
 
 
     static std::map<std::wstring, std::function<HRESULT()>> s_handlers;
-    static std::mutex s_runLock;
-    static Logger log = LogManager::GetLogger("Elevated");
     typedef std::unique_ptr<void, decltype(&CloseHandle)> Handle;
 
     static constexpr wchar_t EmptyTaskData[] = L"/task- /event-";
@@ -77,27 +73,17 @@ namespace AnyFSE::AppTask
             else if (name != c::ElevatedRegisterDialog) return E_INVALIDARG;
             result = s_handlers.at(name)();
         }
-        catch (const std::exception &error)
-        {
-            log.Error("Elevated task handler failed: %s", error.what());
-        }
         catch (...)
         {
-            log.Error("Elevated task handler failed with an unknown exception");
+            result = E_FAIL;
         }
         if (completion && !SetEvent(completion.get()))
-        {
-            const DWORD error = GetLastError();
-            log.Error("Cannot signal task completion event: %lu", error);
-            return HRESULT_FROM_WIN32(error);
-        }
+            return HRESULT_FROM_WIN32(GetLastError());
         return result;
     }
 
     HRESULT Run(const std::wstring &parameters)
     {
-        // A taskhost process may load multiple handler objects; Config and logging are process-wide.
-        const std::lock_guard<std::mutex> lock(s_runLock);
         const std::string command = Unicode::to_string(parameters);
         const char *commandLine = command.c_str();
         if (!IsTask(commandLine))
@@ -117,15 +103,11 @@ namespace AnyFSE::AppTask
             const std::wstring name = parameters.substr(offset, eventOffset - offset);
             RegisterHandlers();
             if (name != c::ElevatedRegisterDialog && name != c::ElevatedRegisterSilent && name != c::ElevatedHasRegistration)
-            {
                 Config::Load();
-                LogManager::Initialize("AnyFSE/Task", Config::LogLevel, Config::LogPath);
-            }
             return CallHandler(commandLine);
         }
-        catch (const std::exception &error)
+        catch (const std::exception &)
         {
-            LogManager::GetLogger("Elevated").Error(error, "Elevated task failed");
             return E_FAIL;
         }
     }

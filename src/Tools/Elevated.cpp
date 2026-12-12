@@ -10,6 +10,7 @@
 #include "App/Constants.hpp"
 #include "Tools/Com.hpp"
 #include "Tools/Registry.hpp"
+#include "Tools/Unicode.hpp"
 #include "Logging/LogManager.hpp"
 
 #pragma comment(lib, "taskschd.lib")
@@ -89,10 +90,30 @@ namespace AnyFSE::Tools::Elevated
                 TRY(task->RunEx(arguments, TASK_RUN_USE_SESSION_ID, sessionId, nullptr, &running));
             }
             if (!running) throw std::runtime_error("Elevated task did not start");
+            callLog.Info("Task %s: submitted; waiting for handler completion", Unicode::to_string(name).c_str());
             deadline = GetTickCount64() + timeout;
-            waitResult = WaitForSingleObject(completion.get(), timeout);
-            if (waitResult == WAIT_TIMEOUT) throw std::runtime_error("Task completion timed out");
-            if (waitResult != WAIT_OBJECT_0) TRY(HRESULT_FROM_WIN32(GetLastError()));
+            do
+            {
+                const ULONGLONG now = GetTickCount64();
+                const DWORD remaining = now < deadline ? static_cast<DWORD>(deadline - now) : 0;
+                HRESULT stateResult = S_OK;
+
+                if (!remaining) throw std::runtime_error("Task completion timed out");
+                waitResult = WaitForSingleObject(completion.get(), remaining < 100 ? remaining : 100);
+                if (waitResult == WAIT_OBJECT_0) break;
+                if (waitResult != WAIT_TIMEOUT) TRY(HRESULT_FROM_WIN32(GetLastError()));
+                stateResult = running->get_State(&state);
+                if (stateResult == SCHED_E_TASK_NOT_RUNNING || (SUCCEEDED(stateResult) && state == TASK_STATE_READY))
+                {
+                    if (WaitForSingleObject(completion.get(), 0) == WAIT_OBJECT_0) break;
+                    TRY(task->get_LastTaskResult(&result));
+                    callLog.Error("Task %s: ended without handler completion, result 0x%08lX",
+                        Unicode::to_string(name).c_str(), static_cast<unsigned long>(result));
+                    return FAILED(static_cast<HRESULT>(result)) ? static_cast<HRESULT>(result) : E_FAIL;
+                }
+                TRY(stateResult);
+            } while (true);
+            callLog.Info("Task %s: handler completed; waiting for scheduler result", Unicode::to_string(name).c_str());
             // The handler signals the event before TaskCompleted publishes the result to the scheduler.
             do
             {
@@ -102,6 +123,7 @@ namespace AnyFSE::Tools::Elevated
                 Sleep(10);
             } while (true);
             TRY(task->get_LastTaskResult(&result));
+            callLog.Info("Task %s: result 0x%08lX", Unicode::to_string(name).c_str(), static_cast<unsigned long>(result));
             return static_cast<HRESULT>(result);
         }
         catch (const std::exception &error)

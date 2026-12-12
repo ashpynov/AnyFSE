@@ -122,10 +122,13 @@ namespace AnyFSE
             ToolsEx::ScheduledTask::Register(Constants::SystemHelperTaskName, Paths::InstallPath(), true);
 
             SetCurrentProgress(Translate(L"progressRegisterPackage"));
-            CheckSuccess(
-                Packages::RemovePackage(Paths::PackageFamilyName(), true)
-                && (Elevated::RegisterSilent() == S_OK)
-            );
+            log.Info("Removing the previous user package before registration");
+            if (!Packages::RemovePackage(Paths::PackageFamilyName(), true)) CheckSuccess(false);
+            log.Info("Starting silent registration through the scheduled task");
+            TRY(Elevated::RegisterSilent());
+            CheckSuccess(true);
+            log.Info("Silent registration completed; starting the background task");
+            Elevated::StartBackground();
 
             if (acseServiceWasRunning)
             {

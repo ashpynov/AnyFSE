@@ -48,7 +48,7 @@ __declspec(dllexport)
 int WINAPI Main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
     if (lpCmdLine && _stricmp(lpCmdLine, AnyFSE::App::Constants::RegisterSilentArgumentsA) == 0)
-        return AnyFSE::App::Register() ? ERROR_SUCCESS : static_cast<int>(GetLastError());
+        return AnyFSE::App::Register(false) ? ERROR_SUCCESS : static_cast<int>(GetLastError());
 
     HWND hDialogWnd = FindWindow(AnyFSE::App::AppSettings::Settings::SettingsDialog::DialogClassName, NULL);
     if (hDialogWnd)

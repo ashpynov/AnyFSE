@@ -6,23 +6,22 @@
 #include <string>
 #include <utility>
 
-#define TRY(expression) \
-    do { \
-        const HRESULT anyfseTryResult = (expression); \
-        if (FAILED(anyfseTryResult)) \
-            throw std::runtime_error(std::string(__FILE__) + ":" + std::to_string(__LINE__) + \
-                ": HRESULT error: " + std::to_string(static_cast<unsigned long>(anyfseTryResult))); \
-    } while (false)
-
-#define TRY_IGNORE(command, error) \
-    do { \
-        const HRESULT anyfseIgnoredResult = (command); \
-        if (anyfseIgnoredResult != HRESULT_FROM_WIN32(error)) \
-            TRY(anyfseIgnoredResult); \
-    } while (false)
+#define TRY(expression) AnyFSE::Tools::Com::CheckResult((expression))
+#define TRY_IGNORE(command, error) AnyFSE::Tools::Com::CheckResult((command), HRESULT_FROM_WIN32(error))
 
 namespace AnyFSE::Tools::Com
 {
+    inline void CheckResult(HRESULT result)
+    {
+        if (FAILED(result))
+            throw std::runtime_error("HRESULT error: " + std::to_string(static_cast<unsigned long>(result)));
+    }
+
+    inline void CheckResult(HRESULT result, HRESULT ignoredResult)
+    {
+        if (result != ignoredResult) CheckResult(result);
+    }
+
     template <typename T>
     class Ptr
     {

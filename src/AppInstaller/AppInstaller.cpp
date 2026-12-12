@@ -109,9 +109,14 @@ namespace AnyFSE
                 if (registration == S_FALSE)
                 {
                     if (!elevated)
-                        return static_cast<int>(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe,
-                            silent ? c::RegisterSilentArguments : L"", silent));
+                    {
+                        const DWORD result = Process::StartProcess(Paths::InstallPath() / c::AnyFseExe,
+                            silent ? c::RegisterSilentArguments : L"", silent);
+                        if (result == ERROR_SUCCESS && silent) Elevated::StartBackground();
+                        return static_cast<int>(result);
+                    }
                     const HRESULT result = silent ? Elevated::RegisterSilent() : Elevated::RegisterDialog();
+                    if (result == S_OK && silent) Elevated::StartBackground();
                     return FAILED(result) ? 1 : 0;
                 }
             }

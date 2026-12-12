@@ -21,7 +21,7 @@ namespace AnyFSE::App
         return Packages::IsPackageInstalled(Paths::PackageFamilyName());
     }
 
-    bool Register()
+    bool Register(bool startBackground)
     {
         Config::Load();
         Config::LoadLauncherInfo();
@@ -52,7 +52,7 @@ namespace AnyFSE::App
             if (!Config::Launcher.Name.empty() && !Config::Launcher.IconFile.empty())
                 Tools::HomeApp::Register(Config::Launcher);
         }
-        Elevated::StartBackground();
+        if (startBackground) Elevated::StartBackground();
         return true;
     }
 }

@@ -11,6 +11,7 @@
 #include <utility>
 #include <iostream>
 #include <atomic>
+#include <vector>
 #include "Tools/Elevated.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
@@ -31,6 +32,7 @@ namespace TestRegistration
 }
 
 #include "../src/AppTask/AppTask.Handlers.cpp"
+#include "../src/AppTask/AppTask.Handlers.DeviceForm.cpp"
 
 namespace AnyFSE::Configuration
 {
@@ -75,14 +77,23 @@ namespace TestDevModeWrite
     static std::wstring valueName;
 }
 
+namespace TestTaskRegistry
+{
+    static std::function<bool(const std::wstring &, const std::wstring &, const std::wstring &)> write;
+    static std::function<bool(const std::wstring &)> remove;
+    struct Scope { ~Scope() { write = {}; remove = {}; } };
+}
+
 namespace AnyFSE::Tools::Registry
 {
-    bool WriteString(const std::wstring &, const std::wstring &, const std::wstring &)
+    bool WriteString(const std::wstring &key, const std::wstring &name, const std::wstring &value)
     {
+        if (TestTaskRegistry::write) return TestTaskRegistry::write(key, name, value);
         throw std::runtime_error("Unexpected COM registration in the task definition test");
     }
-    bool DeleteKey(const std::wstring &)
+    bool DeleteKey(const std::wstring &key)
     {
+        if (TestTaskRegistry::remove) return TestTaskRegistry::remove(key);
         throw std::runtime_error("Unexpected COM unregistration in the task definition test");
     }
     DWORD ReadDWORD(const std::wstring &, const std::wstring &, DWORD)
@@ -115,6 +126,7 @@ namespace AnyFSE::Logging
         throw std::runtime_error("Unexpected log initialization in the task test");
     }
     void Logger::Error(const char *, ...) {}
+    void Logger::Info(const char *, ...) {}
     void Logger::Error(const std::exception &, const char *, ...) {}
 }
 
@@ -178,7 +190,7 @@ TEST_CASE("Completion events belong to individual calls")
     REQUIRE_MESSAGE((WaitForSingleObject(first.event.get(), 0) == WAIT_OBJECT_0), "First completion was not signaled");
     REQUIRE_MESSAGE((WaitForSingleObject(second.event.get(), 0) == WAIT_TIMEOUT), "Different call's event was signaled");
     task::Register(L"Complete", [&]() -> HRESULT { ++calls; throw std::runtime_error("Expected failure"); });
-    REQUIRE_MESSAGE((FAILED(task::CallHandler(second.Command("/task-Complete").c_str())) && calls == 2), "Handler failure was not logged as failure");
+    REQUIRE_MESSAGE((FAILED(task::CallHandler(second.Command("/task-Complete").c_str())) && calls == 2), "Handler failure was not reported");
     REQUIRE_MESSAGE((WaitForSingleObject(second.event.get(), 0) == WAIT_OBJECT_0), "Failed handler did not signal completion");
     task::Register(L"\u0417\u0430\u0434\u0430\u0447\u0430", [&]() { ++calls; return S_OK; });
     REQUIRE_MESSAGE((Dispatch(u8"/task-\u0417\u0430\u0434\u0430\u0447\u0430") && calls == 3), "UTF-8 command was not decoded to its wide handler name");
@@ -258,7 +270,7 @@ TEST_CASE("COM pointers manage interface ownership")
         "COM pointer destruction leaked or released an interface twice");
 }
 
-TEST_CASE("HRESULT macros evaluate once and report the call site")
+TEST_CASE("HRESULT checks evaluate once and report the error code")
 {
     int evaluations = 0;
     if (true)
@@ -267,7 +279,6 @@ TEST_CASE("HRESULT macros evaluate once and report the call site")
         REQUIRE_MESSAGE((false), "TRY breaks if/else");
     REQUIRE_MESSAGE((evaluations == 1), "TRY evaluated its argument more than once");
     bool failureReported = false;
-    const int failureLine = __LINE__ + 3;
     try
     {
         TRY((++evaluations, E_FAIL));
@@ -275,9 +286,7 @@ TEST_CASE("HRESULT macros evaluate once and report the call site")
     catch (const std::runtime_error &error)
     {
         const std::string message(error.what());
-        REQUIRE_MESSAGE((message.find(std::string(__FILE__) + ":" + std::to_string(failureLine) + ":") != std::string::npos),
-            "TRY did not report its call site");
-        REQUIRE_MESSAGE((message.find(std::to_string(static_cast<unsigned long>(E_FAIL))) != std::string::npos), "TRY did not report HRESULT");
+        CHECK(message == "HRESULT error: " + std::to_string(static_cast<unsigned long>(E_FAIL)));
         failureReported = true;
     }
     REQUIRE_MESSAGE((failureReported && evaluations == 2), "TRY did not throw or evaluated a failure more than once");
@@ -290,7 +299,6 @@ TEST_CASE("HRESULT macros evaluate once and report the call site")
     TRY_IGNORE((++evaluations, S_FALSE), ERROR_FILE_NOT_FOUND);
     REQUIRE_MESSAGE((evaluations == 2), "TRY_IGNORE evaluated its command more than once");
     failureReported = false;
-    const int ignoredFailureLine = __LINE__ + 3;
     try
     {
         TRY_IGNORE((++evaluations, E_ACCESSDENIED), ERROR_FILE_NOT_FOUND);
@@ -298,9 +306,7 @@ TEST_CASE("HRESULT macros evaluate once and report the call site")
     catch (const std::runtime_error &error)
     {
         const std::string message(error.what());
-        REQUIRE_MESSAGE((message.find(std::string(__FILE__) + ":" + std::to_string(ignoredFailureLine) + ":") != std::string::npos),
-            "TRY_IGNORE did not report its call site");
-        REQUIRE_MESSAGE((message.find(std::to_string(static_cast<unsigned long>(E_ACCESSDENIED))) != std::string::npos), "TRY_IGNORE did not report HRESULT");
+        CHECK(message == "HRESULT error: " + std::to_string(static_cast<unsigned long>(E_ACCESSDENIED)));
         failureReported = true;
     }
     REQUIRE_MESSAGE((failureReported && evaluations == 3), "TRY_IGNORE suppressed another failure or repeated its command");
@@ -397,6 +403,40 @@ TEST_CASE("COM tasks share the handler and commands while preserving queued exec
         CHECK(std::wstring(static_cast<const wchar_t *>(data)) == arguments);
         CHECK(triggerCount == (runAsSystem ? 0 : 2));
     }
+}
+
+TEST_CASE("COM handler registration enables surrogate activation and removes both registration keys")
+{
+    namespace tc = AnyFSE::AppTask::Constants;
+    const TestTaskRegistry::Scope scope;
+    std::map<std::pair<std::wstring, std::wstring>, std::wstring> values;
+    std::vector<std::wstring> removed;
+    bool failSurrogate = false;
+    TestTaskRegistry::write = [&](const std::wstring &key, const std::wstring &name, const std::wstring &value)
+    {
+        values.insert_or_assign(std::make_pair(key, name), value);
+        return !(failSurrogate && key == tc::TaskHandlerAppIdRegKey);
+    };
+    TestTaskRegistry::remove = [&](const std::wstring &key) { removed.push_back(key); return true; };
+    SUBCASE("Registration and cleanup")
+    {
+        AnyFSE::ToolsEx::ScheduledTask::RegisterHandler(L"C:\\AnyFSE");
+        AnyFSE::ToolsEx::ScheduledTask::UnregisterHandler();
+        REQUIRE(removed.size() == 2);
+        CHECK(removed[0] == tc::TaskHandlerRegKey);
+        CHECK(removed[1] == tc::TaskHandlerAppIdRegKey);
+    }
+    SUBCASE("Surrogate registration failure is reported")
+    {
+        failSurrogate = true;
+        CHECK_THROWS_AS(AnyFSE::ToolsEx::ScheduledTask::RegisterHandler(L"C:\\AnyFSE"), std::runtime_error);
+    }
+    REQUIRE(values.size() == 4);
+    const std::wstring serverKey = std::wstring(tc::TaskHandlerRegKey) + tc::InprocServerSubKey;
+    CHECK(values.at(std::make_pair(serverKey, L"")) == L"C:\\AnyFSE\\AnyFSE.Task.dll");
+    CHECK(values.at(std::make_pair(serverKey, tc::ThreadingModelRegValue)) == tc::ThreadingModel);
+    CHECK(values.at(std::make_pair(std::wstring(tc::TaskHandlerRegKey), tc::AppIdRegValue)) == tc::TaskHandlerClassIdText);
+    CHECK(values.at(std::make_pair(std::wstring(tc::TaskHandlerAppIdRegKey), tc::DllSurrogateRegValue)).empty());
 }
 
 TEST_CASE("Task DLL uses the shared prefix for commands and automatic startup")

@@ -81,12 +81,20 @@ namespace AnyFSE::ToolsEx::ScheduledTask
         TRY(handler->put_Data(_bstr_t(c::AnyFseTaskArgument)));
     }
 
+    static void RegisterHandler(const std::wstring &installPath)
+    {
+        const std::wstring library = (std::filesystem::path(installPath) / c::TaskDll);
+        const std::wstring serverKey = std::wstring(tc::TaskHandlerRegKey) + tc::InprocServerSubKey;
+        TRY(Registry::WriteString(serverKey, L"", library) ? S_OK : E_ACCESSDENIED);
+        TRY(Registry::WriteString(serverKey, tc::ThreadingModelRegValue, tc::ThreadingModel) ? S_OK : E_ACCESSDENIED);
+        TRY(Registry::WriteString(tc::TaskHandlerRegKey, tc::AppIdRegValue, tc::TaskHandlerClassIdText) ? S_OK : E_ACCESSDENIED);
+        TRY(Registry::WriteString(tc::TaskHandlerAppIdRegKey, tc::DllSurrogateRegValue, L"") ? S_OK : E_ACCESSDENIED);
+    }
+
     void Register(const std::wstring &taskName, const std::wstring &installPath, bool runAsSystem)
     {
         const wchar_t *accountSid = runAsSystem ? SystemAccountSid : UsersGroupSid;
         const TASK_LOGON_TYPE logonType = runAsSystem ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_GROUP;
-        const std::wstring library = (std::filesystem::path(installPath) / c::TaskDll);
-        const std::wstring serverKey = std::wstring(tc::TaskHandlerRegKey) + tc::InprocServerSubKey;
 
         Com::Scope com;
         Com::Ptr<ITaskFolder> folder;
@@ -98,8 +106,7 @@ namespace AnyFSE::ToolsEx::ScheduledTask
         TRY(service->NewTask(0, &task));
 
         ConfigureDefinition(task.Get(), runAsSystem);
-        TRY(Registry::WriteString(serverKey, L"", library) ? S_OK : E_ACCESSDENIED);
-        TRY(Registry::WriteString(serverKey, tc::ThreadingModelRegValue, tc::ThreadingModel) ? S_OK : E_ACCESSDENIED);
+        RegisterHandler(installPath);
 
         // Users may read/run either task; only administrators and SYSTEM may change them.
         TRY(folder->RegisterTaskDefinition(_bstr_t(taskName.c_str()), task.Get(), TASK_CREATE_OR_UPDATE | TASK_DONT_ADD_PRINCIPAL_ACE,
@@ -132,5 +139,6 @@ namespace AnyFSE::ToolsEx::ScheduledTask
     void UnregisterHandler()
     {
         Registry::DeleteKey(tc::TaskHandlerRegKey);
+        Registry::DeleteKey(tc::TaskHandlerAppIdRegKey);
     }
 }
