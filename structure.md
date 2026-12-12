@@ -32,7 +32,7 @@ Crockford Base32 в нижнем регистре, затем через деф�
 %PROGRAMFILES%\AnyFSE\
   AnyFSE.exe
   AnyFSE.Settings.dll
-  AnyFSE.Install.dll
+  AnyFSE.Register.dll
   AnyFSE.ACSEFilterHook.dll
   AnyFSE.ACSEFilterInjector.exe
   unins000.exe
@@ -165,7 +165,7 @@ HomeApp регистрируется для пользовательского l
 ## Регистрация при открытии настроек
 
 [App.cpp](src/App/App.cpp) в `AnyFSE.exe` перед загрузкой Settings проверяет регистрацию пакета текущего пользователя.
-Если пакет отсутствует, вызывает `Main` из `AnyFSE.Install.dll`. После успешной регистрации загружается `AnyFSE.Settings.dll`;
+Если пакет отсутствует, вызывает `Main` из `AnyFSE.Register.dll`. После успешной регистрации загружается `AnyFSE.Settings.dll`;
 при отмене или ошибке окно настроек не открывается. Settings не зависит от регистрации.
 
 Этот вход проверяет регистрацию текущего пользователя. Проверки версии Uninstall и наличия системной задачи здесь нет.

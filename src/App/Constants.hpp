@@ -17,7 +17,7 @@ namespace AnyFSE::App::Constants
 
     // Product files
     inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
-    inline constexpr wchar_t AnyFseInstallDll[] = L"AnyFSE.Install.dll";
+    inline constexpr wchar_t AnyFseRegisterDll[] = L"AnyFSE.Register.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
     inline constexpr wchar_t LegacyTaskExe[] = L"AnyFSE.Task.exe";
     inline constexpr wchar_t LegacyElevatedExe[] = L"AnyFSE.Elevated.exe";

@@ -140,7 +140,7 @@ TEST_CASE("Registration uses the Install DLL and preserves its exit code")
     CHECK(cmd::Register(result));
     CHECK(result == ERROR_INSTALL_FAILURE);
     CHECK(TestCmdLine::libraryArguments == AnyFSE::App::Constants::RegisterSilentArguments);
-    CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.Install.dll");
+    CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.Register.dll");
     opt::Parse(L"/register");
     CHECK(cmd::Register(result));
     CHECK(TestCmdLine::libraryArguments == AnyFSE::App::Constants::RegisterArgument);
@@ -162,7 +162,7 @@ TEST_CASE("Empty startup command registers only when configuration is missing")
     CHECK(cmd::Register(result));
     CHECK(result == ERROR_INSTALL_FAILURE);
     CHECK(TestCmdLine::libraryArguments == AnyFSE::App::Constants::RegisterArgument);
-    CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.Install.dll");
+    CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.Register.dll");
 
     TestCmdLine::configured = true;
     TestCmdLine::libraryPath.clear();

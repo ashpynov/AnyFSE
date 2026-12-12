@@ -129,7 +129,7 @@ namespace AnyFSE::App::CmdLine
         if (!opt::Register() && !(opt::Empty() && !Config::IsConfigured()))
             return false;
 
-        const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseInstallDll;
+        const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseRegisterDll;
         std::wstring arguments = opt::Silent() ? Constants::RegisterSilentArguments : Constants::RegisterArgument;
         result = App::CallLibrary(library.c_str(), GetModuleHandle(NULL), NULL, arguments.data(), 0);
         return true;

@@ -112,7 +112,7 @@ namespace AnyFSE::App
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         if (!Packages::IsPackageInstalled(Paths::PackageFamilyName()))
         {
-            const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseInstallDll;
+            const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseRegisterDll;
             const int registrationResult = CallLibrary(library.c_str(), GetModuleHandle(NULL), nullptr, nullptr, 0);
             if (registrationResult != IDOK || !Packages::IsPackageInstalled(Paths::PackageFamilyName()))
                 return registrationResult == -1 ? 1 : IDCANCEL;
