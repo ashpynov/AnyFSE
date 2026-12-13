@@ -1,6 +1,7 @@
 #include "Task.hpp"
 #include "Configuration/Config.hpp"
 #include "Tools/Paths.hpp"
+#include "Tools/Packages.hpp"
 #include "Tools/Process.hpp"
 #include "App/Constants.hpp"
 #include "App/Launchers.hpp"
@@ -22,11 +23,12 @@ namespace AnyFSE::App::Task
 
     HRESULT HasRegistration()
     {
-        return Config::IsConfigured() ? S_OK : S_FALSE;
+        return Packages::IsPackageInstalled(Paths::PackageFamilyName()) ? S_OK : S_FALSE;
     }
 
     HRESULT RegisterSilent()
     {
+        if (!Packages::RemovePackage(Paths::PackageFamilyName(), true)) return E_FAIL;
         return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::RegisterSilentArguments, true));
     }
 

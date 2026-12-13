@@ -167,7 +167,6 @@ namespace AnyFSE::Installer
             void OnSelectLanguage(const std::wstring &localeCode);
             void UpdateDialogTitle();
 
-            bool IsConfigured();
             void ShowErrorPage(const std::wstring &caption, const std::wstring &text, const std::wstring &icon = L"");
 
             void OnInitDialog(HWND hwnd);

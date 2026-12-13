@@ -87,9 +87,9 @@ namespace AnyFSE::Tools::Paths
 {
     const std::filesystem::path &InstallPath() { return Test::InstallRoot; }
     const std::filesystem::path &PackagePath() { return Test::PackageRoot; }
-    std::wstring PackageName() { return Test::PackageName; }
-    std::wstring PackageFamilyName() { return Test::FamilyName; }
-    std::wstring AppUserModelId() { return Test::AppUserModelId; }
+    const std::wstring &PackageName() { return Test::PackageName; }
+    const std::wstring &PackageFamilyName() { return Test::FamilyName; }
+    const std::wstring &AppUserModelId() { return Test::AppUserModelId; }
 }
 
 namespace AnyFSE::Configuration

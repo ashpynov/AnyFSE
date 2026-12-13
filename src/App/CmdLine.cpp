@@ -7,6 +7,7 @@
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/HomeApp.hpp"
+#include "Tools/Packages.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
 #include "App/Launchers.hpp"
@@ -126,7 +127,7 @@ namespace AnyFSE::App::CmdLine
 
     bool Register(int &result)
     {
-        if (!opt::Register() && !(opt::Empty() && !Config::IsConfigured()))
+        if (!opt::Register() && (!opt::Empty() || Packages::IsPackageInstalled(Paths::PackageFamilyName())))
             return false;
 
         const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseRegisterDll;

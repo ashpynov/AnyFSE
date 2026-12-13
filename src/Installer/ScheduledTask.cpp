@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include "App/Constants.hpp"
 #include "Tools/Com.hpp"
+#include "Logging/LogManager.hpp"
 
 #pragma comment(lib, "taskschd.lib")
 #pragma comment(lib, "comsuppw.lib")
@@ -79,25 +80,43 @@ namespace AnyFSE::Installer::ScheduledTask
         TRY(executableAction->put_WorkingDirectory(_bstr_t(installPath.c_str())));
     }
 
-    void Register(const std::wstring &taskName, const std::wstring &installPath, bool runAsSystem)
+    bool Register(const std::wstring &taskName, const std::wstring &installPath, bool runAsSystem)
     {
-        const wchar_t *accountSid = runAsSystem ? SystemAccountSid : UsersGroupSid;
-        const TASK_LOGON_TYPE logonType = runAsSystem ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_GROUP;
+        try
+        {
+            const wchar_t *accountSid = runAsSystem ? SystemAccountSid : UsersGroupSid;
+            const TASK_LOGON_TYPE logonType = runAsSystem ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_GROUP;
 
-        Com::Scope com;
-        Com::Ptr<ITaskFolder> folder;
-        Com::Ptr<ITaskDefinition> task;
-        Com::Ptr<IRegisteredTask> registered;
+            Com::Scope com;
+            Com::Ptr<ITaskFolder> folder;
+            Com::Ptr<ITaskDefinition> task;
+            Com::Ptr<IRegisteredTask> registered;
 
-        const Com::Ptr<ITaskService> service = Connect();
-        TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
-        TRY(service->NewTask(0, &task));
+            const Com::Ptr<ITaskService> service = Connect();
+            TRY(service->GetFolder(_bstr_t(c::TaskSchedulerRoot), &folder));
+            TRY(service->NewTask(0, &task));
 
-        ConfigureDefinition(task.Get(), installPath, runAsSystem);
+            ConfigureDefinition(task.Get(), installPath, runAsSystem);
 
-        // Users may read/run either task; only administrators and SYSTEM may change them.
-        TRY(folder->RegisterTaskDefinition(_bstr_t(taskName.c_str()), task.Get(), TASK_CREATE_OR_UPDATE | TASK_DONT_ADD_PRINCIPAL_ACE,
-            _variant_t(accountSid), _variant_t(), logonType, _variant_t(TaskSecurityDescriptor), &registered));
+            // Users may read/run either task; only administrators and SYSTEM may change them.
+            TRY(folder->RegisterTaskDefinition(_bstr_t(taskName.c_str()), task.Get(), TASK_CREATE_OR_UPDATE | TASK_DONT_ADD_PRINCIPAL_ACE,
+                _variant_t(accountSid), _variant_t(), logonType, _variant_t(TaskSecurityDescriptor), &registered));
+            return true;
+        }
+        catch (const _com_error &error)
+        {
+            LogManager::GetLogger("ScheduledTask").Error("Cannot register task %ls: HRESULT 0x%08lX", taskName.c_str(), (unsigned long)error.Error());
+        }
+        catch (const std::exception &error)
+        {
+            LogManager::GetLogger("ScheduledTask").Error(error, "Cannot register task %ls", taskName.c_str());
+        }
+        catch (...)
+        {
+            LogManager::GetLogger("ScheduledTask").Error("Cannot register task %ls: unknown exception", taskName.c_str());
+        }
+        SetLastError(ERROR_INSTALL_FAILURE);
+        return false;
     }
 
     bool Exists(const std::wstring &taskName)

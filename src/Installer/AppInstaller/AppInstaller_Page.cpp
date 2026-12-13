@@ -262,14 +262,9 @@ namespace AnyFSE::Installer
                 Translate(L"doneBtn"),
                 Translate(L"installerDoneDescription"),
                 Translate(L"configureBtn"), delegate(OnSettings),
-                IsConfigured() ? Translate(L"doneBtn") : L"", delegate(OnDone)
+                Translate(L"doneBtn"), delegate(OnDone)
             );
         }
-    }
-
-    bool AppInstaller::IsConfigured()
-    {
-        return fs::exists(Paths::ConfigPath() / App::Constants::AnyFseConfigFile);
     }
 
     void AppInstaller::ShowErrorPage(const std::wstring &caption, const std::wstring &text, const std::wstring &icon)

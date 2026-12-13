@@ -65,6 +65,7 @@ namespace AnyFSE::Installer
             {
                 None = -1,
                 Welcome = 0,
+                Progress,
                 Complete,
                 Error,
                 Count
@@ -82,9 +83,10 @@ namespace AnyFSE::Installer
             {}
 
         private:
-            HINSTANCE m_hInstance;
-            HWND m_hDialog;
+            HINSTANCE m_hInstance = nullptr;
+            HWND m_hDialog = nullptr;
             UninstallMode m_mode = UninstallMode::Full;
+            std::list<std::wstring> m_progressStatus;
 
             const int Layout_DialogWidth = 480;
             const int Layout_DialogHeight = 280;
@@ -130,6 +132,10 @@ namespace AnyFSE::Installer
                 const std::function<void()> &callbackLeft=[](){}
             );
             void ShowWelcomePage();
+            void ShowProgressPage();
+            std::wstring GetProgressText(int lines = 5) const;
+            void SetCurrentProgress(const std::wstring &status);
+            void CheckSuccess(bool success);
             void ShowCompletePage();
             void ShowErrorPage(const std::wstring& caption, const std::wstring& text, const std::wstring& icon = L"");
             void PopulateLanguageMenu();

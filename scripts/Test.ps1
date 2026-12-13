@@ -101,7 +101,7 @@ if ($Mode -eq 'Build') {
             @{ Name = 'ProcessCleanup'; Sources = @('tests/ProcessCleanupTest.cpp'); Extra = @() },
             @{ Name = 'PriIndexer'; Sources = @('tests/PriIndexerTest.cpp', 'src/Tools/PriIndexer.cpp', 'src/Tools/Unicode.cpp'); Extra = @() }
         )
-        # Paths.cpp caches the launching user's token and SID for the lifetime of a process.
+        # Paths.cpp caches the effective user ID for the lifetime of a process.
         # Compile each identity scenario separately to preserve this behavior without test-only reset hooks.
         foreach ($scenario in @('normal', 'elevated', 'impersonated', 'headless', 'denied')) {
             $targets += @{ Name = "UserPaths-$scenario"; Sources = @('tests/UserPathsTest.cpp'); Extra = @("/DANYFSE_PATH_SCENARIO=$scenario") }

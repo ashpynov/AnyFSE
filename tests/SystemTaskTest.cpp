@@ -11,13 +11,29 @@
 #include <utility>
 #include <iostream>
 #include "Tools/Elevated.hpp"
+#include "Tools/Packages.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
 
 #include "../src/Tools/Elevated.cpp"
 #include "../src/App/Task/Task.cpp"
 
+namespace TestScheduledTask
+{
+    static int failureKind = 0;
+
+    static HRESULT CreateInstance(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *result)
+    {
+        *result = nullptr;
+        if (failureKind == 1) throw _com_error(E_OUTOFMEMORY);
+        if (failureKind == 2) throw 42;
+        return E_ACCESSDENIED;
+    }
+}
+
+#define CoCreateInstance TestScheduledTask::CreateInstance
 #include "../src/Installer/ScheduledTask.cpp"
+#undef CoCreateInstance
 
 namespace task = AnyFSE::App::Task;
 namespace tools = AnyFSE::Tools;
@@ -32,6 +48,10 @@ namespace TestOptions
 namespace TestRegistration
 {
     static bool configured = false;
+    static bool packageInstalled = false;
+    static int packageRemovals = 0;
+    static bool removalSucceeds = true;
+    static const std::wstring PackageFamily = L"AnyFSE.TestFamily";
     static bool waitRequested = false;
     static bool allowConfigLoad = false;
     static int configLoads = 0;
@@ -42,7 +62,8 @@ namespace TestRegistration
     {
         ~Scope()
         {
-            configured = false; waitRequested = false; allowConfigLoad = false;
+            configured = false; packageInstalled = false; waitRequested = false; allowConfigLoad = false;
+            packageRemovals = 0; removalSucceeds = true;
             configLoads = 0; launcherSettingsLoads = 0; start = {}; launch = {};
         }
     };
@@ -75,6 +96,7 @@ namespace AnyFSE::App::Launchers
 
 namespace AnyFSE::Tools::Paths
 {
+    const std::wstring &PackageFamilyName() { return TestRegistration::PackageFamily; }
     const std::filesystem::path &InstallPath()
     {
         if (!TestRegistration::start) throw std::runtime_error("Unexpected installation path lookup in the task test");
@@ -82,6 +104,24 @@ namespace AnyFSE::Tools::Paths
         return path;
     }
     const std::filesystem::path &DataPath() { throw std::runtime_error("Unexpected data path lookup in the task test"); }
+}
+
+namespace AnyFSE::Tools::Packages
+{
+    bool RemovePackage(const std::wstring &family, bool preserveData)
+    {
+        CHECK(family == TestRegistration::PackageFamily);
+        CHECK(preserveData);
+        ++TestRegistration::packageRemovals;
+        return TestRegistration::removalSucceeds;
+    }
+
+    bool IsPackageInstalled(const std::wstring &family, bool allUsers)
+    {
+        CHECK(family == TestRegistration::PackageFamily);
+        CHECK_FALSE(allUsers);
+        return TestRegistration::packageInstalled;
+    }
 }
 
 namespace AnyFSE::Tools::Process
@@ -416,6 +456,19 @@ TEST_CASE("Empty event values do not execute task handlers")
     CHECK(calls == 0);
 }
 
+TEST_CASE("Task registration catches failures and sets a Win32 error without registering a task")
+{
+    SUBCASE("HRESULT failure") { TestScheduledTask::failureKind = 0; }
+    SUBCASE("COM wrapper exception") { TestScheduledTask::failureKind = 1; }
+    SUBCASE("Unknown exception") { TestScheduledTask::failureKind = 2; }
+    for (const bool runAsSystem : {false, true})
+    {
+        SetLastError(ERROR_SUCCESS);
+        CHECK_FALSE(AnyFSE::Installer::ScheduledTask::Register(L"TestTask", L"C:\\AnyFSE", runAsSystem));
+        CHECK(GetLastError() == ERROR_INSTALL_FAILURE);
+    }
+}
+
 TEST_CASE("Executable tasks share the commands while preserving queued execution and different principals")
 {
     namespace c = AnyFSE::App::Constants;
@@ -557,9 +610,24 @@ TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion n
     SUBCASE("Silent")
     {
         completionExpected = true;
+        TestRegistration::start = [&](const std::wstring &value)
+        {
+            CHECK(TestRegistration::packageRemovals == 1);
+            CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_TIMEOUT);
+            arguments = value;
+            return DWORD{ERROR_SUCCESS};
+        };
         CHECK(TestOptions::Run(completion.Command(L"/task=RegisterSilent")) == S_OK);
         CHECK(arguments == L"/register /silent");
         CHECK(TestRegistration::waitRequested);
+    }
+    SUBCASE("Package removal failure")
+    {
+        completionExpected = true;
+        TestRegistration::removalSucceeds = false;
+        CHECK(TestOptions::Run(completion.Command(L"/task=RegisterSilent")) == E_FAIL);
+        CHECK(TestRegistration::packageRemovals == 1);
+        CHECK_FALSE(launched);
     }
     SUBCASE("Child process failure")
     {
@@ -587,13 +655,19 @@ TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion n
     CHECK(WaitForSingleObject(completion.event.get(), 0) == (completionExpected ? WAIT_OBJECT_0 : WAIT_TIMEOUT));
 }
 
-TEST_CASE("HasRegistration checks the user profile and returns S_FALSE through the task result")
+TEST_CASE("HasRegistration checks the user package independently of configuration")
 {
     const TestRegistration::Scope scope;
     TestCompletion completion;
-    SUBCASE("Profile missing") { TestRegistration::configured = false; }
-    SUBCASE("Profile present") { TestRegistration::configured = true; }
-    const HRESULT expected = TestRegistration::configured ? S_OK : S_FALSE;
+    SUBCASE("Package and configuration missing") {}
+    SUBCASE("Configuration present, package missing") { TestRegistration::configured = true; }
+    SUBCASE("Package present, configuration missing") { TestRegistration::packageInstalled = true; }
+    SUBCASE("Package and configuration present")
+    {
+        TestRegistration::configured = true;
+        TestRegistration::packageInstalled = true;
+    }
+    const HRESULT expected = TestRegistration::packageInstalled ? S_OK : S_FALSE;
     CHECK(TestOptions::Run(completion.Command(L"/task=HasRegistration")) == expected);
     CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0);
 }

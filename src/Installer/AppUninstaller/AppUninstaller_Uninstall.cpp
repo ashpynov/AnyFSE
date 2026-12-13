@@ -29,6 +29,7 @@
 #include "Tools/Registry.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Packages.hpp"
+#include "Tools/Com.hpp"
 #include "App/Constants.hpp"
 #include "App/Task/Task.hpp"
 #include "Installer/ScheduledTask.hpp"
@@ -40,39 +41,62 @@ namespace AnyFSE::Installer
 
     void AppUninstaller::Uninstall(UninstallMode mode)
     {
+        m_mode = mode;
+        m_progressStatus.clear();
+        if (!m_hDialog)
+            Tools::Localization::InitializeFromLocales();
         LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::UserTempPath());
         log.Info("Starting uninstallation, mode %d", (int)mode);
+        if (m_hDialog && mode == UninstallMode::Full)
+            ShowProgressPage();
 
+        SetCurrentProgress(Translate(L"progressDeleteHelperTasks"));
         ScheduledTask::Delete(Constants::AnyFseTaskName);
         ScheduledTask::Delete(Constants::SystemHelperTaskName);
-        if (!UninstallCleanup::StopApplications())
-            throw Logging::Logger::APIError(GetLastError());
+        CheckSuccess(true);
 
-        if (mode == UninstallMode::Full)
-            Task::RestoreGamingPC();
-
-        if (mode == UninstallMode::Downgrade)
-            Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Paths::AppUserModelId());
+        SetCurrentProgress(Translate(L"installerStopExistingApp"));
+        CheckSuccess(UninstallCleanup::StopApplications());
 
         if (mode == UninstallMode::Downgrade)
+        {
+            SetCurrentProgress(Translate(L"progressRemoveLauncherRegistration"));
+            if (!Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Paths::AppUserModelId()))
+                CheckSuccess(false);
             Packages::RemovePackagesByNamePrefix(Constants::HomeAppPackageNamePrefix, Constants::PackagePublisherId);
+            CheckSuccess(true);
+        }
 
         // Remove HomeApp registrations before their files in each base package's LocalState.
         if (mode == UninstallMode::Full)
         {
+            SetCurrentProgress(Translate(L"progressRestorePCMode"));
+            TRY(Task::RestoreGamingPC());
+            CheckSuccess(true);
+
+            SetCurrentProgress(Translate(L"progressRemoveLauncherRegistration"));
             Packages::RemovePackagesByNamePrefix(Constants::HomeAppPackageNamePrefix, Constants::PackagePublisherId);
+            CheckSuccess(true);
+
+            SetCurrentProgress(Translate(L"progressRemoveAnyFSERegistration"));
             Packages::RemovePackagesByNamePrefix(Constants::PackageNamePrefix, Constants::PackagePublisherId);
-            Packages::RemovePackageForAllUsers(Constants::LegacyPackageFamilyName);
+            CheckSuccess(true);
         }
 
+        SetCurrentProgress(Translate(L"progressRemoveAnyFSEFiles"));
         const bool removeDir = DeleteFiles(Paths::InstallPath());
+        CheckSuccess(removeDir);
 
-        Registry::DeleteKey(Constants::UninstallAnyFseRegKey);
+        SetCurrentProgress(Translate(L"progressRemoveUninstallRegistration"));
+        CheckSuccess(Registry::DeleteKey(Constants::UninstallAnyFseRegKey));
 
         // When replacing this version, the installer owns cleanup after this process exits.
         // Never queue deletion of a path that will contain the new version.
         if (mode == UninstallMode::Full)
-            AutoDeleteSelf(Tools::Paths::InstallPath(), removeDir);
+        {
+            SetCurrentProgress(Translate(L"progressRegisterUninstallCleanup"));
+            CheckSuccess(AutoDeleteSelf(Paths::InstallPath(), removeDir));
+        }
 
         log.Info("Uninstallation completed");
         if (mode == UninstallMode::Full)
@@ -88,7 +112,7 @@ namespace AnyFSE::Installer
         catch(const std::exception& e)
         {
             log.Error(e, "Uninstallation failed");
-            ShowErrorPage(Translate(L"uninstallationErrorCaption"), Unicode::to_wstring(e.what()));
+            ShowErrorPage(Translate(L"uninstallationErrorCaption"), GetProgressText(4) + Unicode::to_wstring(e.what()));
             return;
         }
         ShowCompletePage();

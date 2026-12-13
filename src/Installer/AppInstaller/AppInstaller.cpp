@@ -28,7 +28,6 @@
 #include <filesystem>
 
 #include "AppInstaller.hpp"
-#include "Configuration/Config.hpp"
 #include "Tools/Elevated.hpp"
 #include "Tools/Registry.hpp"
 #include "Options/Options.hpp"
@@ -36,6 +35,7 @@
 #include "Logging/LogManager.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
+#include "Tools/Packages.hpp"
 #include "Tools/Localization.hpp"
 #include "App/GamingExperience.hpp"
 
@@ -79,7 +79,8 @@ namespace AnyFSE::Installer
             const InstallMode mode = SelectInstallMode(false, installed, opt::Update(), installedVersion);
             if (mode == InstallMode::RegisterOnly)
             {
-                const HRESULT registration = elevated ? Elevated::HasRegistration() : (Config::IsConfigured() ? S_OK : S_FALSE);
+                const HRESULT registration = elevated ? Elevated::HasRegistration()
+                    : (Packages::IsPackageInstalled(Paths::PackageFamilyName()) ? S_OK : S_FALSE);
                 if (FAILED(registration))
                 {
                     log.Error("Cannot check user registration: 0x%08lX", (unsigned long)registration);

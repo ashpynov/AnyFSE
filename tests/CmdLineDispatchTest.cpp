@@ -8,6 +8,7 @@
 #include "App/Launchers.hpp"
 #include "Ally/Ally.hpp"
 #include "Tools/Paths.hpp"
+#include "Tools/Packages.hpp"
 #include "Tools/HomeApp.hpp"
 #include "Tools/Registry.hpp"
 #include "Logging/LogManager.hpp"
@@ -15,6 +16,8 @@
 namespace TestCmdLine
 {
     static bool configured = true;
+    static bool packageInstalled = true;
+    static const std::wstring PackageFamily = L"AnyFSE.TestFamily";
     static int launcherCalls = 0;
     static int startupCalls = 0;
     static AnyFSE::App::GamingExperience::ConfirmationMode mode = AnyFSE::App::GamingExperience::Ask;
@@ -52,10 +55,21 @@ namespace AnyFSE::App::Launchers
 
 namespace AnyFSE::Tools::Paths
 {
+    const std::wstring &PackageFamilyName() { return TestCmdLine::PackageFamily; }
     const std::filesystem::path &ExePath()
     {
         static const std::filesystem::path path = L"C:\\AnyFSE";
         return path;
+    }
+}
+
+namespace AnyFSE::Tools::Packages
+{
+    bool IsPackageInstalled(const std::wstring &family, bool allUsers)
+    {
+        CHECK(family == TestCmdLine::PackageFamily);
+        CHECK_FALSE(allUsers);
+        return TestCmdLine::packageInstalled;
     }
 }
 
@@ -153,18 +167,20 @@ TEST_CASE("Registration uses the Install DLL and preserves its exit code")
     }
 }
 
-TEST_CASE("Empty startup command registers only when configuration is missing")
+TEST_CASE("Empty startup command checks user package registration independently of configuration")
 {
     namespace cmd = AnyFSE::App::CmdLine;
     int result = -1;
     opt::Parse(L"");
-    TestCmdLine::configured = false;
+    TestCmdLine::configured = true;
+    TestCmdLine::packageInstalled = false;
     CHECK(cmd::Register(result));
     CHECK(result == ERROR_INSTALL_FAILURE);
     CHECK(TestCmdLine::libraryArguments == AnyFSE::App::Constants::RegisterArgument);
     CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.Register.dll");
 
-    TestCmdLine::configured = true;
+    TestCmdLine::configured = false;
+    TestCmdLine::packageInstalled = true;
     TestCmdLine::libraryPath.clear();
     result = -1;
     CHECK_FALSE(cmd::Register(result));
@@ -172,10 +188,11 @@ TEST_CASE("Empty startup command registers only when configuration is missing")
     CHECK(TestCmdLine::libraryPath.empty());
 
     opt::Parse(L"/launcher");
-    TestCmdLine::configured = false;
+    TestCmdLine::packageInstalled = false;
     CHECK_FALSE(cmd::Register(result));
     CHECK(TestCmdLine::libraryPath.empty());
     TestCmdLine::configured = true;
+    TestCmdLine::packageInstalled = true;
 }
 
 TEST_CASE("Settings retains configuration fallback and matches the explicit parameter exactly")

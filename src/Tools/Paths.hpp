@@ -4,26 +4,26 @@
 
 namespace AnyFSE::Tools::Paths
 {
-    std::filesystem::path ExpandPath(const std::wstring &path);
+    namespace fs = std::filesystem;
     // Fixed paths are initialized on first use and remain valid for the module's lifetime.
-    const std::filesystem::path &UserTempPath();
     const std::wstring &UserId();
-    std::wstring PackageName();
-    std::wstring PackageFamilyName();
-    std::wstring AppUserModelId();
-    const std::filesystem::path &PackagePath();
-    const std::filesystem::path &ConfigPath();
-    const std::filesystem::path &LogsPath();
-    const std::filesystem::path &TempPath();
-    const std::filesystem::path &DumpsPath();
-    const std::filesystem::path &SplashDefaultPath();
-    const std::filesystem::path &ExeFileName();
-    const std::filesystem::path &ExePath();
-    const std::filesystem::path &InstallPath();
-    const std::filesystem::path &HomeAppPath();
+    const std::wstring &PackageName();
+    const std::wstring &PackageFamilyName();
+    const std::wstring &AppUserModelId();
 
-    const std::filesystem::path &AppPath();
-    const std::filesystem::path &DataPath();
+    const fs::path &UserTempPath();
+    const fs::path &PackagePath();
+    const fs::path &ConfigPath();
+    const fs::path &LogsPath();
+    const fs::path &TempPath();
+    const fs::path &DumpsPath();
+    const fs::path &SplashDefaultPath();
+    const fs::path &ExeFileName();
+    const fs::path &ExePath();
+    const fs::path &InstallPath();
+    const fs::path &HomeAppPath();
+    const fs::path &AppPath();
+    const fs::path &DataPath();
 }
 
 namespace Paths = AnyFSE::Tools::Paths;

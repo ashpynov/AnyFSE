@@ -23,6 +23,7 @@
 
 #include <windows.h>
 #include <filesystem>
+#include <iterator>
 #include <vector>
 #include "AppUninstaller.hpp"
 #include "Logging/LogManager.hpp"
@@ -133,6 +134,7 @@ namespace AnyFSE::Installer
         m_textStatic.SetText(text);
         m_rightButton.SetText(buttonRight);
         m_rightButton.OnChanged = callbackRight;
+        m_rightButton.Show(!buttonRight.empty());
 
         if( !buttonLeft.empty())
         {
@@ -159,6 +161,49 @@ namespace AnyFSE::Installer
             Translate(L"cancelBtn"), delegate(OnCancel),
             Translate(L"uninstallBtn"), delegate(OnUninstall)
         );
+    }
+
+    void AppUninstaller::ShowProgressPage()
+    {
+        m_languageButton.Show(false);
+        ShowPage(Icon_Delete, Translate(L"uninstallerProgressCaption"), L"", L"", []() {});
+    }
+
+    std::wstring AppUninstaller::GetProgressText(int lines) const
+    {
+        std::wstring text;
+        std::list<std::wstring>::const_iterator first = m_progressStatus.begin();
+        if (m_progressStatus.size() > (size_t)lines)
+            std::advance(first, m_progressStatus.size() - lines);
+        for (; first != m_progressStatus.end(); ++first)
+            text += *first + L"\n";
+        return text;
+    }
+
+    void AppUninstaller::SetCurrentProgress(const std::wstring &status)
+    {
+        m_progressStatus.push_back(status);
+        LogManager::GetLogger("Uninstaller").Info("Starting step: %ls", status.c_str());
+        if (m_hDialog && m_mode == UninstallMode::Full)
+        {
+            m_textStatic.SetText(GetProgressText());
+            RedrawWindow(m_hDialog, nullptr, nullptr, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
+        }
+    }
+
+    void AppUninstaller::CheckSuccess(bool success)
+    {
+        const DWORD error = success ? ERROR_SUCCESS : GetLastError();
+        std::wstring &step = m_progressStatus.back();
+        LogManager::GetLogger("Uninstaller").Info("%ls - %s", step.c_str(), success ? "OK" : "FAIL");
+        step.insert(0, success ? L"\x2713 " : L"\x2715 ");
+        if (m_hDialog && m_mode == UninstallMode::Full)
+        {
+            m_textStatic.SetText(GetProgressText());
+            RedrawWindow(m_hDialog, nullptr, nullptr, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
+        }
+        if (!success)
+            throw Logger::APIError(error ? error : ERROR_INSTALL_FAILURE);
     }
 
     void AppUninstaller::ShowCompletePage()

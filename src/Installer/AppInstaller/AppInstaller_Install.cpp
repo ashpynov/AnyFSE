@@ -44,18 +44,6 @@ namespace AnyFSE::Installer
     namespace fs = std::filesystem;
     static Logger log = LogManager::GetLogger("Installer");
 
-    static void MigrateConfiguration()
-    {
-        const fs::path configPath = Paths::ConfigPath() / Constants::AnyFseConfigFile;
-        const fs::path legacyConfigPath = Paths::AppPath().parent_path() / Constants::LegacyPackageFamilyName
-            / Constants::AppLocalStateDirectory / Constants::AnyFseConfigFile;
-        if (!fs::exists(configPath) && fs::is_regular_file(legacyConfigPath))
-        {
-            fs::create_directories(configPath.parent_path());
-            fs::copy_file(legacyConfigPath, configPath);
-        }
-    }
-
     bool AppInstaller::OnInstall()
     {
         bool acseServiceWasRunning = false;
@@ -66,6 +54,7 @@ namespace AnyFSE::Installer
         {
             LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::UserTempPath());
 
+            log.Info("Checking Gaming Experience API and Gaming Handheld mode");
             if (!GamingExperience::ApiIsAvailable)
             {
                 log.Error("Gaming Experience API is not available");
@@ -83,6 +72,7 @@ namespace AnyFSE::Installer
             Sleep(1);
 
             path = Paths::UserTempPath() / Constants::TempInstallDirName;
+            log.Info("Preparing installation temporary directory: %ls", path.c_str());
             if (fs::exists(path))
                 fs::remove_all(path);
 
@@ -90,60 +80,71 @@ namespace AnyFSE::Installer
             acseServiceWasRunning = IsInjectorServiceRun();
 
 #ifdef OFFLINE_INSTALLER
+            log.Info("Unpacking installation files");
             SetCurrentProgress(Translate(L"progressUnpackFiles"));
             CheckSuccess(ExtractEmbeddedZip(path));
 #else
+            log.Info("Downloading installation files");
             SetCurrentProgress(Translate(L"progressDownloadFiles"));
             CheckSuccess(DownloadFiles(path));
 #endif
+            log.Info("Stopping existing applications");
             SetCurrentProgress(Translate(L"installerStopExistingApp"));
             CheckSuccess(UninstallCleanup::StopApplications());
 
-            MigrateConfiguration();
+            log.Info("Removing the legacy package");
             Packages::RemovePackage(Constants::LegacyPackageFamilyName, true);
 
             const std::wstring oldPath = Registry::ReadString(registryPath, L"InstallLocation");
             if (!oldPath.empty())
             {
+                log.Info("Removing the previous installation: %ls", oldPath.c_str());
                 SetCurrentProgress(Translate(L"progressRemoveOldVersion"));
                 CheckSuccess(DeleteOldVersion());
             }
 
             if (IsNeedEnableAsusOptimization())
             {
+                log.Info("Restoring the ASUS Optimization service");
                 SetCurrentProgress(Translate(L"progressRestoreAsusOptimizationService"));
                 CheckSuccess(EnableAsusOptimization());
             }
+            log.Info("Copying installation files to %ls", Paths::InstallPath().c_str());
+            SetCurrentProgress(Translate(L"progressCopyFiles"));
+            CheckSuccess(CopyFiles(path, Paths::InstallPath()));
 
-            CopyFiles(path, Paths::InstallPath());
-            RegisterUninstall();
-            ScheduledTask::Register(Constants::AnyFseTaskName, Paths::InstallPath());
-            ScheduledTask::Register(Constants::SystemHelperTaskName, Paths::InstallPath(), true);
+            log.Info("Registering uninstall information");
+            SetCurrentProgress(Translate(L"progressRegisterUninstall"));
+            CheckSuccess(RegisterUninstall());
 
-            SetCurrentProgress(Translate(L"progressRegisterPackage"));
-            log.Info("Removing the previous user package before registration");
-            if (!Packages::RemovePackage(Paths::PackageFamilyName(), true)) CheckSuccess(false);
+            log.Info("Registering user and SYSTEM helper tasks");
+            SetCurrentProgress(Translate(L"progressRegisterHelperTasks"));
+            CheckSuccess( ScheduledTask::Register(Constants::AnyFseTaskName, Paths::InstallPath())
+                && ScheduledTask::Register(Constants::SystemHelperTaskName, Paths::InstallPath(), true));
+
             log.Info("Starting silent registration through the scheduled task");
-            TRY(Elevated::RegisterSilent());
-            CheckSuccess(true);
-            log.Info("Silent registration completed; starting the background task");
-            Elevated::StartBackground();
+            SetCurrentProgress(Translate(L"progressRegisterPackage"));
+            CheckSuccess(SUCCEEDED(Elevated::RegisterSilent()));
+
+            log.Info("Starting the background task");
+            SetCurrentProgress(Translate(L"progressStartBackgroundService"));
+            CheckSuccess(Elevated::StartBackground());
 
             if (acseServiceWasRunning)
             {
+                log.Info("Starting the ACSE injector service");
                 SetCurrentProgress(Translate(L"progressStartAcseInjectorService"));
                 CheckSuccess(EnableInjectorService());
             }
 
-            SetCurrentProgress(Translate(L"progressCleanupFiles"));
-            CheckSuccess(true);
-
             if (m_hDialog)
                 ShowCompletePage();
 
+            log.Info("Cleaning up installation temporary files");
             if (fs::exists(path))
                 fs::remove_all(path);
 
+            log.Info("Installation completed successfully");
             LogManager::DeleteLog();
             return true;
         }
@@ -155,7 +156,10 @@ namespace AnyFSE::Installer
 
             // Best-effort service recovery after failed update.
             if (acseServiceWasRunning)
+            {
+                log.Info("Recovering the ACSE injector service after installation failure");
                 EnableInjectorService();
+            }
 
             return false;
         }
