@@ -14,6 +14,7 @@
 #include "Tools/Packages.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
+#include "Configuration/Config.hpp"
 
 #include "../src/Tools/Elevated.cpp"
 #include "../src/App/Task/Task.cpp"
@@ -56,15 +57,23 @@ namespace TestRegistration
     static bool allowConfigLoad = false;
     static int configLoads = 0;
     static int launcherSettingsLoads = 0;
+    namespace
+    {
+        int filterUpdates = 0;
+        DWORD filterOptions = MAXDWORD;
+    }
     static std::function<void(bool)> launch;
     static std::function<DWORD(const std::wstring &)> start;
     struct Scope
     {
+        Scope() { filterUpdates = 0; filterOptions = MAXDWORD; }
         ~Scope()
         {
             configured = false; packageInstalled = false; waitRequested = false; allowConfigLoad = false;
             packageRemovals = 0; removalSucceeds = true;
             configLoads = 0; launcherSettingsLoads = 0; start = {}; launch = {};
+            filterUpdates = 0; filterOptions = MAXDWORD;
+            AnyFSE::Configuration::Config::AllyHidEnable = false;
         }
     };
 }
@@ -74,6 +83,7 @@ namespace TestRegistration
 
 namespace AnyFSE::Configuration
 {
+    bool Config::AllyHidEnable = false;
     LogLevels Config::LogLevel = LogLevels::Disabled;
     std::wstring Config::LogPath;
     bool Config::IsConfigured() { return TestRegistration::configured; }
@@ -85,6 +95,16 @@ namespace AnyFSE::Configuration
         ++TestRegistration::configLoads;
         if (TestRegistration::allowConfigLoad) return;
         throw std::runtime_error("Unexpected configuration load in the task test");
+    }
+}
+
+namespace Ally
+{
+    bool SetACSEFilterOptions(DWORD options)
+    {
+        ++TestRegistration::filterUpdates;
+        TestRegistration::filterOptions = options;
+        return true;
     }
 }
 
@@ -574,6 +594,22 @@ TEST_CASE("Background handler loads configuration itself and task dispatch does 
         CHECK(task::StartBackground() == S_OK);
         CHECK(TestRegistration::configLoads == 0);
     }
+    CHECK(TestRegistration::filterUpdates == 1);
+    CHECK(TestRegistration::filterOptions == 0);
+}
+
+TEST_CASE("Background activation applies the user's suppression mask even without a listener")
+{
+    const TestRegistration::Scope scope;
+    TestRegistration::allowConfigLoad = true;
+    TestRegistration::configured = true;
+    AnyFSE::Configuration::Config::AllyHidEnable = true;
+    CHECK(task::StartBackground() == S_OK);
+    CHECK(TestRegistration::filterOptions == ACSEFilter::Config::AllSuppressionOptions);
+    AnyFSE::Configuration::Config::AllyHidEnable = false;
+    CHECK(task::StartBackground() == S_OK);
+    CHECK(TestRegistration::filterOptions == 0);
+    CHECK(TestRegistration::filterUpdates == 2);
 }
 
 TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion notification")

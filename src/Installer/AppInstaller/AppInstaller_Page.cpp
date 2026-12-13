@@ -357,6 +357,7 @@ namespace AnyFSE::Installer
     bool AppInstaller::DeleteOldVersion()
     {
         const std::wstring uninstaller = Registry::ReadString(registryPath, L"UninstallString");
+        const std::wstring installedVersion = Registry::ReadString(registryPath, App::Constants::UninstallDisplayVersionRegValue);
         std::error_code error;
         if (uninstaller.empty() || !fs::exists(uninstaller, error))
         {
@@ -365,7 +366,7 @@ namespace AnyFSE::Installer
         // Execute uninstaller
         SHELLEXECUTEINFO sei = { sizeof(sei) };
         sei.lpFile = uninstaller.c_str();
-        sei.lpParameters = App::Constants::UninstallerUpdateArguments;
+        sei.lpParameters = SelectUninstallArguments(installedVersion);
         sei.nShow = SW_HIDE;
         sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
 

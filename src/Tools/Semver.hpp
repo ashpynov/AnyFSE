@@ -4,7 +4,7 @@
 #include <sstream>
 #include <string>
 
-namespace AnyFSE::Updater
+namespace AnyFSE::Tools::Semver
 {
     struct SemVer
     {
@@ -54,3 +54,5 @@ namespace AnyFSE::Updater
         return SemVerGreater(ParseSemVer(a), ParseSemVer(b));
     }
 }
+
+namespace Semver = AnyFSE::Tools::Semver;

@@ -1,7 +1,9 @@
 #include "doctest.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -24,7 +26,7 @@ namespace Test
     namespace fs = std::filesystem;
     namespace c = AnyFSE::App::Constants;
 
-    // The only real filesystem operation is creating this empty directory under build/tests.
+    // All filesystem fixtures stay under build/tests.
     const fs::path Fixture = fs::path(__FILE__).parent_path().parent_path() / L"build/tests/installer";
     const fs::path InstallRoot = Fixture / L"install";
     const fs::path PackageRoot = Fixture / L"package";
@@ -265,6 +267,78 @@ TEST_CASE("Registration-only mode requires the exact installer version in the Un
         }
         CHECK_FALSE(installer::HasMatchingInstallation(true, L"", L""));
     }
+}
+
+TEST_CASE("Installer selects full removal for versions older than 0.99.0 using the shared SemVer comparison")
+{
+    for (const wchar_t *version : {L"0.9.9", L"0.98.999", L"v0.98.1", L"0.99.0-beta"})
+    {
+        CAPTURE(version);
+        CHECK(std::wstring(installer::SelectUninstallArguments(version)) == c::UninstallerFullArguments);
+    }
+    for (const wchar_t *version : {L"", L"0.99.0", L"0.99.1", L"0.100.0", L"1.0.0"})
+    {
+        CAPTURE(version);
+        CHECK(std::wstring(installer::SelectUninstallArguments(version)) == c::UninstallerUpdateArguments);
+    }
+}
+
+TEST_CASE("Installer migrates the newest AnyFSE config and preserves the current config")
+{
+    namespace fs = std::filesystem;
+    const fs::path root = Test::Fixture / L"migration";
+    const fs::path current = root / L"ArtemShpynov.AnyFSE.current_test" / c::AppLocalStateDirectory;
+    const fs::path legacy = root / c::LegacyPackageFamilyName / c::AppLocalStateDirectory;
+    const fs::path previous = root / L"ArtemShpynov.AnyFSE.previous_test" / c::AppLocalStateDirectory;
+    const fs::path unrelated = root / L"Other.Application_test" / c::AppLocalStateDirectory;
+    const fs::path config = current / c::AnyFseConfigFile;
+    fs::remove_all(root);
+    REQUIRE_FALSE(installer::MigrateConfig(root, current));
+    for (const fs::path &directory : {legacy, previous, unrelated})
+        fs::create_directories(directory);
+    std::ofstream(legacy / c::AnyFseConfigFile) << "legacy";
+    std::ofstream(previous / c::AnyFseConfigFile) << "previous";
+    std::ofstream(unrelated / c::AnyFseConfigFile) << "unrelated";
+    const fs::file_time_type now = fs::file_time_type::clock::now();
+    fs::last_write_time(legacy / c::AnyFseConfigFile, now - std::chrono::hours(2));
+    fs::last_write_time(previous / c::AnyFseConfigFile, now - std::chrono::hours(1));
+    fs::last_write_time(unrelated / c::AnyFseConfigFile, now);
+
+    SUBCASE("Newest matching config wins")
+    {
+        REQUIRE(installer::MigrateConfig(root, current));
+        std::string contents;
+        std::ifstream(config) >> contents;
+        CHECK(contents == "previous");
+        CHECK(fs::is_regular_file(previous / c::AnyFseConfigFile));
+        CHECK_FALSE(installer::MigrateConfig(root, current));
+    }
+    SUBCASE("Existing current config wins")
+    {
+        fs::create_directories(current);
+        std::ofstream(config) << "current";
+        CHECK_FALSE(installer::MigrateConfig(root, current));
+        std::string contents;
+        std::ifstream(config) >> contents;
+        CHECK(contents == "current");
+    }
+    SUBCASE("Legacy config is supported")
+    {
+        fs::remove(previous / c::AnyFseConfigFile);
+        REQUIRE(installer::MigrateConfig(root, current));
+        std::string contents;
+        std::ifstream(config) >> contents;
+        CHECK(contents == "legacy");
+    }
+    SUBCASE("Empty current package and unrelated config are ignored")
+    {
+        fs::create_directories(current);
+        fs::remove(legacy / c::AnyFseConfigFile);
+        fs::remove(previous / c::AnyFseConfigFile);
+        CHECK_FALSE(installer::MigrateConfig(root, current));
+        CHECK_FALSE(fs::exists(config));
+    }
+    fs::remove_all(root);
 }
 
 TEST_CASE("Registration uses the shared installation and current user's package without removing packages")

@@ -17,6 +17,12 @@ namespace ACSEFilter::Hook
             return 1;
         }
 
+        if (!InitializeFilterState())
+        {
+            LOG(L"Failed to open the shared filter state.");
+            return 1;
+        }
+
         if (!PatchImport(targetModule, Constants::DeviceIoControlFunction, (void *)HookDeviceIoControl))
         {
             LOG(L"Failed to patch the target DeviceIoControl import.");

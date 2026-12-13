@@ -4,6 +4,7 @@ namespace AnyFSE::App::Constants
 {
     // Package / identity
     inline constexpr wchar_t LegacyPackageFamilyName[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4";
+    inline constexpr wchar_t ConfigPackageNamePrefix[] = L"ArtemShpynov.AnyFSE";
     inline constexpr wchar_t LegacyAppUserModelId[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4!App";
     inline constexpr wchar_t PackageNamePrefix[] = L"ArtemShpynov.AnyFSE.";
     inline constexpr wchar_t HomeAppPackageNamePrefix[] = L"ArtemShpynov.AnyFSE.HomeApp.";
@@ -51,10 +52,12 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t InstallerExeSuffix[] = L".exe";
     inline constexpr wchar_t UninstallerExe[] = L"unins000.exe";
     inline constexpr wchar_t UninstallerUpdateArguments[] = L"/s /u /v1";
+    inline constexpr wchar_t UninstallerFullArguments[] = L"/s";
     inline constexpr wchar_t InjectorExe[] = L"AnyFSE.ACSEFilterInjector.exe";
 
     // ASUS / ACSE integration
     inline constexpr wchar_t InjectorServiceName[] = L"ACSEFilterInjector";
+    inline constexpr wchar_t AcseFilterStateName[] = L"Global\\AnyFSE.ACSEFilter.State";
     inline constexpr wchar_t InjectorServiceArgument[] = L"--service";
     inline constexpr wchar_t CreateServiceArgument[] = L"--create-service";
     inline constexpr wchar_t RemoveServiceArgument[] = L"--remove-service";

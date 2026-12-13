@@ -166,7 +166,10 @@ namespace AnyFSE::Installer
     void AppUninstaller::ShowProgressPage()
     {
         m_languageButton.Show(false);
-        ShowPage(Icon_Delete, Translate(L"uninstallerProgressCaption"), L"", L"", []() {});
+        ShowPage(Icon_Progress,
+            Translate(L"uninstallerProgressCaption"),
+            Translate(L"progressPreparation"),
+            L"", delegate(OnCancel));
     }
 
     std::wstring AppUninstaller::GetProgressText(int lines) const
@@ -176,7 +179,11 @@ namespace AnyFSE::Installer
         if (m_progressStatus.size() > (size_t)lines)
             std::advance(first, m_progressStatus.size() - lines);
         for (; first != m_progressStatus.end(); ++first)
+        {
+            if (!first->empty() && first->front() != L'\x2713' && first->front() != L'\x2715')
+                text += L" \x2012  ";
             text += *first + L"\n";
+        }
         return text;
     }
 
@@ -184,7 +191,12 @@ namespace AnyFSE::Installer
     {
         m_progressStatus.push_back(status);
         LogManager::GetLogger("Uninstaller").Info("Starting step: %ls", status.c_str());
-        if (m_hDialog && m_mode == UninstallMode::Full)
+        RefreshProgress();
+    }
+
+    void AppUninstaller::RefreshProgress()
+    {
+        if (m_hDialog)
         {
             m_textStatic.SetText(GetProgressText());
             RedrawWindow(m_hDialog, nullptr, nullptr, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
@@ -197,11 +209,7 @@ namespace AnyFSE::Installer
         std::wstring &step = m_progressStatus.back();
         LogManager::GetLogger("Uninstaller").Info("%ls - %s", step.c_str(), success ? "OK" : "FAIL");
         step.insert(0, success ? L"\x2713 " : L"\x2715 ");
-        if (m_hDialog && m_mode == UninstallMode::Full)
-        {
-            m_textStatic.SetText(GetProgressText());
-            RedrawWindow(m_hDialog, nullptr, nullptr, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
-        }
+        RefreshProgress();
         if (!success)
             throw Logger::APIError(error ? error : ERROR_INSTALL_FAILURE);
     }

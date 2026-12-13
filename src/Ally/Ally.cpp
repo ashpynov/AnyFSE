@@ -20,6 +20,8 @@
 #include "App/GamingExperience.hpp"
 #include "Ally/Controller.hpp"
 #include "Ally/Profile.hpp"
+#include "Ally/ACSEfilter/Config.h"
+#include "Ally/ACSEfilter/State.hpp"
 
 using namespace AnyFSE::App;
 
@@ -500,6 +502,7 @@ namespace Ally
 
     DWORD WINAPI Background(LPVOID lpParam)
     {
+        SetACSEFilterOptions(Config::AllyHidEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
         if (FindWindow(Constants::BackgroundWindowClass, NULL) != NULL)
             return 0;
 
@@ -591,12 +594,34 @@ namespace Ally
         return 0;
     }
 
+    bool SetACSEFilterOptions(DWORD options)
+    {
+        ACSEFilter::State state;
+        for (int attempt = 0; !state.Open(FILE_MAP_WRITE); ++attempt)
+        {
+            const DWORD error = GetLastError();
+            // A service starting at logon may not have published the mapping yet.
+            if (error == ERROR_FILE_NOT_FOUND && attempt < 20 && IsInjectorEnabled())
+            {
+                Sleep(100);
+                continue;
+            }
+            if (error != ERROR_FILE_NOT_FOUND)
+                log.Warn("Could not open ACSE filter state: error %lu", error);
+            SetLastError(error);
+            return false;
+        }
+        state.Write(options);
+        return true;
+    }
+
     void EnableACSEInjector(bool bEnable)
     {
         bEnable &= IsNativeHandlerEnabled();
 
-        if (IsInjectorEnabled() == bEnable )
+        if (!bEnable || IsInjectorEnabled())
         {
+            SetACSEFilterOptions(bEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
             return;
         }
 
@@ -605,7 +630,7 @@ namespace Ally
         execute.cbSize = sizeof(execute);
         execute.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
         execute.lpFile = injectorExe.c_str();
-        execute.lpParameters = bEnable ? Constants::CreateServiceArgument : Constants::RemoveServiceArgument;
+        execute.lpParameters = Constants::CreateServiceArgument;
         execute.nShow = SW_HIDE;
         if (!ShellExecuteExW(&execute))
         {
@@ -622,6 +647,8 @@ namespace Ally
             log.Error(log.APIError(), "Could not obtain injector service operation result");
         else if (exitCode != ERROR_SUCCESS)
             log.Error("Injector service operation failed: %lu", exitCode);
+        else
+            SetACSEFilterOptions(ACSEFilter::Config::AllSuppressionOptions);
         CloseHandle(execute.hProcess);
     }
 

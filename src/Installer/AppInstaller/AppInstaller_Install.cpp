@@ -92,6 +92,9 @@ namespace AnyFSE::Installer
             SetCurrentProgress(Translate(L"installerStopExistingApp"));
             CheckSuccess(UninstallCleanup::StopApplications());
 
+            log.Info("Migrating configuration from previous AnyFSE packages");
+            MigrateConfig(Paths::ConfigPath().parent_path().parent_path(), Paths::ConfigPath());
+
             log.Info("Removing the legacy package");
             Packages::RemovePackage(Constants::LegacyPackageFamilyName, true);
 
@@ -101,6 +104,10 @@ namespace AnyFSE::Installer
                 log.Info("Removing the previous installation: %ls", oldPath.c_str());
                 SetCurrentProgress(Translate(L"progressRemoveOldVersion"));
                 CheckSuccess(DeleteOldVersion());
+                // A full uninstall of a legacy version can restore the original device form.
+                if (!GamingExperience::IsGamingHandheld()
+                    && (FAILED(Task::EnableGamingHandheld()) || !GamingExperience::IsGamingHandheld()))
+                    throw std::runtime_error("Cannot enable Gaming Handheld mode after removing the previous installation");
             }
 
             if (IsNeedEnableAsusOptimization())
@@ -126,16 +133,16 @@ namespace AnyFSE::Installer
             SetCurrentProgress(Translate(L"progressRegisterPackage"));
             CheckSuccess(SUCCEEDED(Elevated::RegisterSilent()));
 
-            log.Info("Starting the background task");
-            SetCurrentProgress(Translate(L"progressStartBackgroundService"));
-            CheckSuccess(Elevated::StartBackground());
-
             if (acseServiceWasRunning)
             {
                 log.Info("Starting the ACSE injector service");
                 SetCurrentProgress(Translate(L"progressStartAcseInjectorService"));
                 CheckSuccess(EnableInjectorService());
             }
+
+            log.Info("Starting the background task");
+            SetCurrentProgress(Translate(L"progressStartBackgroundService"));
+            CheckSuccess(Elevated::StartBackground());
 
             if (m_hDialog)
                 ShowCompletePage();

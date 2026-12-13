@@ -88,7 +88,7 @@ namespace AnyFSE::Installer
             UninstallMode m_mode = UninstallMode::Full;
             std::list<std::wstring> m_progressStatus;
 
-            const int Layout_DialogWidth = 480;
+            const int Layout_DialogWidth = 540;
             const int Layout_DialogHeight = 280;
             const int Layout_Margins = 16;
             const int Layout_ImageWidth = 48;
@@ -100,6 +100,7 @@ namespace AnyFSE::Installer
             const int Layout_ButtonPadding = 16;
 
             const wchar_t * Icon_Delete = L"C:\\Windows\\system32\\imageres.dll,-55";
+            const wchar_t * Icon_Progress = L"C:\\Windows\\system32\\imageres.dll,-5357";
             const wchar_t * Icon_Error = L"C:\\Windows\\system32\\imageres.dll,-98";
             const wchar_t * Icon_Permission = L"C:\\Windows\\system32\\imageres.dll,-105";
             const wchar_t * Icon_Done = L"C:\\Windows\\system32\\imageres.dll,-1400";
@@ -133,6 +134,7 @@ namespace AnyFSE::Installer
             );
             void ShowWelcomePage();
             void ShowProgressPage();
+            void RefreshProgress();
             std::wstring GetProgressText(int lines = 5) const;
             void SetCurrentProgress(const std::wstring &status);
             void CheckSuccess(bool success);

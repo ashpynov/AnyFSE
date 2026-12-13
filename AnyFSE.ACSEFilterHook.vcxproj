@@ -83,6 +83,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Ally\ACSEfilter\Config.h" />
+    <ClInclude Include="src\Ally\ACSEfilter\State.hpp" />
     <ClInclude Include="src\Ally\ACSEfilter\DebugLog.h" />
     <ClInclude Include="src\Ally\ACSEfilter\DeviceIoControlFilter.h" />
     <ClInclude Include="src\Ally\ACSEfilter\IATHook.h" />

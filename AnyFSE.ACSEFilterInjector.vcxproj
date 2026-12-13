@@ -101,6 +101,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Ally\ACSEfilter\DebugLog.h" />
+    <ClInclude Include="src\Ally\ACSEfilter\State.hpp" />
     <ClInclude Include="src\Ally\Services.hpp" />
     <ClInclude Include="src\resource.h" />
   </ItemGroup>

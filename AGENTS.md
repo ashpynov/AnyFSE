@@ -26,7 +26,7 @@
 - Avoid introduce `using namespace` or individual `using` declarations except local single place case. Prefer a short namespace alias such as
   `namespace c = AnyFSE::App::Constants;` and access constants as `c::Name`.
 - Do not specify *W versions of API.
-- Do not use anonymous namespaces. Keep private helpers and state in the module's named namespace, with `static` linkage where appropriate.
+- Prefer anonymous namespaces for private helpers and state instead of `static` linkage.
 - Reuse shared helpers instead of duplicating implementations such as HRESULT checks and COM initialization scopes.
 
 ## COM Code

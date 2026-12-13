@@ -68,6 +68,7 @@ namespace Ally
     DWORD WINAPI Background(LPVOID lpParam);
 
     void EnableACSEInjector(bool bEnable);
+    bool SetACSEFilterOptions(DWORD options);
     bool IsNativeHandlerEnabled();
     bool IsInjectorEnabled();
     bool UpdateBackground();

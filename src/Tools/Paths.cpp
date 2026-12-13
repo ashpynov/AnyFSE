@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <sstream>
 #include <windows.h>
 #include <filesystem>
 #include <vector>
@@ -19,7 +20,6 @@ namespace AnyFSE::Tools::Paths
     {
         static constexpr ULONGLONG Fnv1aOffsetBasis = 14695981039346656037ull;
         static constexpr ULONGLONG Fnv1aPrime = 1099511628211ull;
-        static constexpr wchar_t Base32Alphabet[] = L"0123456789abcdefghjkmnpqrstvwxyz";
         static constexpr wchar_t LogsDirectory[] = L"logs";
         static constexpr wchar_t DumpsDirectory[] = L"dumps";
         static constexpr wchar_t SplashDirectory[] = L"splash";
@@ -49,16 +49,9 @@ namespace AnyFSE::Tools::Paths
                 hash *= Fnv1aPrime;
             }
 
-            // Encode all 64 hash bits as 13 Crockford Base32 characters, padding the final bit with zero.
-            std::wstring encoded(13, L'0');
-            encoded.back() = Base32Alphabet[((hash & 15) << 1) & 31];
-            hash >>= 4;
-            for (size_t index = encoded.size() - 1; index > 0; --index)
-            {
-                encoded[index - 1] = Base32Alphabet[hash & 31];
-                hash >>= 5;
-            }
-            return encoded;
+            std::wostringstream encoded;
+            encoded << std::hex << hash;
+            return encoded.str();
         }
 
         fs::path ExpandPath(const std::wstring &path)

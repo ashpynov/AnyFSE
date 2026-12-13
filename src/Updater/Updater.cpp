@@ -13,7 +13,7 @@
 #include <string>
 
 #include "Updater.hpp"
-#include "Updater/Version.hpp"
+#include "Tools/Semver.hpp"
 #include "App/Constants.hpp"
 #include "Updater/Updater.hpp"
 #include "Tools/Unicode.hpp"
@@ -339,7 +339,7 @@ namespace AnyFSE::Updater
 
         std::string curVerUtf8 = Tools::Unicode::to_string(minVersion.empty() ?  GetModuleVersion() : minVersion);
 
-        SemVer current = ParseSemVer(curVerUtf8);
+        Semver::SemVer current = Semver::ParseSemVer(curVerUtf8);
 
         if (!includePreRelease)
         {
@@ -351,8 +351,8 @@ namespace AnyFSE::Updater
                 log.Debug("releases/latest Tag not found");
                 return info; // empty
             }
-            SemVer remote = ParseSemVer(tag);
-            if (SemVerGreater(remote, current))
+            Semver::SemVer remote = Semver::ParseSemVer(tag);
+            if (Semver::SemVerGreater(remote, current))
             {
                 log.Debug("Found latest version %s", tag.c_str());
 
@@ -372,7 +372,7 @@ namespace AnyFSE::Updater
             throw std::runtime_error("Invalid releases response");
         }
 
-        SemVer best = current;
+        Semver::SemVer best = current;
         std::string bestTag;
         std::string bestUrl;
 
@@ -381,8 +381,8 @@ namespace AnyFSE::Updater
             std::string tag = item.value("tag_name", "");
             if (tag.empty())
                 continue;
-            SemVer sv = ParseSemVer(tag);
-            if (SemVerGreater(sv, best))
+            Semver::SemVer sv = Semver::ParseSemVer(tag);
+            if (Semver::SemVerGreater(sv, best))
             {
                 best = sv;
                 bestTag = tag;

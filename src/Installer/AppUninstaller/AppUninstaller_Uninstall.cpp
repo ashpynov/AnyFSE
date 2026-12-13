@@ -47,7 +47,7 @@ namespace AnyFSE::Installer
             Tools::Localization::InitializeFromLocales();
         LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::UserTempPath());
         log.Info("Starting uninstallation, mode %d", (int)mode);
-        if (m_hDialog && mode == UninstallMode::Full)
+        if (m_hDialog)
             ShowProgressPage();
 
         SetCurrentProgress(Translate(L"progressDeleteHelperTasks"));

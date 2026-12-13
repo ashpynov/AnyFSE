@@ -29,6 +29,7 @@
 #include <vector>
 #include <string>
 #include <string_view>
+#include <filesystem>
 #include "App/Constants.hpp"
 #include "Tools/Localization.hpp"
 #include "FluentDesign/Theme.hpp"
@@ -66,6 +67,8 @@ namespace AnyFSE::Installer
     enum class InstallMode { Install, Update, RegisterOnly };
 
     bool HasMatchingInstallation(bool installed, std::wstring_view installedVersion, std::wstring_view installerVersion);
+    const wchar_t *SelectUninstallArguments(std::wstring_view installedVersion);
+    bool MigrateConfig(const std::filesystem::path &packagesRoot, const std::filesystem::path &configPath);
     InstallMode SelectInstallMode(bool hasProfile, bool installed, bool autoUpdate, std::wstring_view installedVersion);
 
     class AppInstaller

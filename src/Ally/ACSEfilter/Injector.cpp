@@ -6,11 +6,15 @@
 #include <exception>
 #include <filesystem>
 #include <shellapi.h>
+#include <sddl.h>
 #include <string>
 #include "../../App/Constants.hpp"
 #include "../Services.hpp"
 #include "../../Tools/PowerEfficiency.hpp"
 #include "DebugLog.h"
+#include "State.hpp"
+
+#pragma comment(lib, "Advapi32.lib")
 
 namespace
 {
@@ -30,6 +34,7 @@ namespace
         PROCESS_VM_WRITE |
         PROCESS_VM_READ;
     constexpr DWORD kTargetProcessWaitAccess = SYNCHRONIZE;
+    constexpr wchar_t StateSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;0x0006;;;AU)";
 
     SERVICE_STATUS_HANDLE g_serviceStatusHandle = nullptr;
     SERVICE_STATUS g_serviceStatus = {};
@@ -39,6 +44,20 @@ namespace
     bool g_shutdownRequested = false;
 
     bool RestartTargetService();
+
+    bool CreateFilterState(ACSEFilter::State& state)
+    {
+        PSECURITY_DESCRIPTOR descriptor = nullptr;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptor(StateSecurityDescriptor, SDDL_REVISION_1, &descriptor, nullptr))
+            return false;
+        SECURITY_ATTRIBUTES attributes = {sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+        HANDLE mapping = CreateFileMapping(INVALID_HANDLE_VALUE, &attributes, PAGE_READWRITE, 0, sizeof(DWORD), Constants::AcseFilterStateName);
+        const DWORD error = GetLastError();
+        LocalFree(descriptor);
+        SetLastError(error);
+        // A newly created page is zeroed (Off). Preserve the mask if a surviving DLL still owns the mapping.
+        return state.Attach(mapping, FILE_MAP_READ);
+    }
 
     bool SetDebugPrivilege(bool enabled)
     {
@@ -408,6 +427,7 @@ namespace
 
     void WINAPI ServiceMain(DWORD, LPWSTR *)
     {
+        ACSEFilter::State state;
         g_serviceStatusHandle = RegisterServiceCtrlHandlerW(kServiceName, ServiceControlHandler);
         if (!g_serviceStatusHandle)
         {
@@ -420,6 +440,16 @@ namespace
         if (!g_serviceStopEvent)
         {
             ReportServiceStatus(SERVICE_STOPPED, GetLastError());
+            return;
+        }
+
+        if (!CreateFilterState(state))
+        {
+            const DWORD error = GetLastError();
+            LOG_ERROR("Could not create shared filter state");
+            CloseHandle(g_serviceStopEvent);
+            g_serviceStopEvent = nullptr;
+            ReportServiceStatus(SERVICE_STOPPED, error);
             return;
         }
 
@@ -482,6 +512,12 @@ namespace
 
     int RunConsoleDebug()
     {
+        ACSEFilter::State state;
+        if (!CreateFilterState(state))
+        {
+            LOG_ERROR("Could not create shared filter state");
+            return 1;
+        }
         SetDebugPrivilege(false);
 
         g_consoleStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -607,49 +643,49 @@ namespace
         return running;
     }
 
-} // namespace
-
-int RunFromArgs(int argc, wchar_t **argv)
-{
-    if (argc <= 1)
+    int RunFromArgs(int argc, wchar_t **argv)
     {
-        MessageBoxW(
-            nullptr,
-            L"This executable is intended to run as a Windows service.\nDo not run it directly without parameters.",
-            L"AnyFSE ACSE Filter Injector",
-            MB_OK | MB_ICONERROR);
+        if (argc <= 1)
+        {
+            MessageBoxW(
+                nullptr,
+                L"This executable is intended to run as a Windows service.\nDo not run it directly without parameters.",
+                L"AnyFSE ACSE Filter Injector",
+                MB_OK | MB_ICONERROR);
+            return 1;
+        }
+
+        const std::wstring command = ToLower(argv[1]);
+        if (command == Constants::CreateServiceArgument || command == Constants::RemoveServiceArgument)
+        {
+            if (argc != 2) return ERROR_INVALID_PARAMETER;
+            const bool success = command == Constants::CreateServiceArgument
+                ? Ally::Services::CreateInjector()
+                : Ally::Services::RemoveInjector();
+            if (!success)
+            {
+                const DWORD error = GetLastError();
+                LOG(L"Service operation %ls failed: %lu", command.c_str(), error);
+                return error ? (int)error : ERROR_GEN_FAILURE;
+            }
+            return ERROR_SUCCESS;
+        }
+
+        if (command == Constants::InjectorServiceArgument)
+        {
+            return RunServiceDispatcher();
+        }
+
+        if (command == L"--debug" || command == L"--console")
+        {
+            return RunConsoleDebug();
+        }
+
+        LOG(L"Unknown command: %s", argv[1]);
         return 1;
     }
 
-    const std::wstring command = ToLower(argv[1]);
-    if (command == Constants::CreateServiceArgument || command == Constants::RemoveServiceArgument)
-    {
-        if (argc != 2) return ERROR_INVALID_PARAMETER;
-        const bool success = command == Constants::CreateServiceArgument
-            ? Ally::Services::CreateInjector()
-            : Ally::Services::RemoveInjector();
-        if (!success)
-        {
-            const DWORD error = GetLastError();
-            LOG(L"Service operation %ls failed: %lu", command.c_str(), error);
-            return error ? (int)error : ERROR_GEN_FAILURE;
-        }
-        return ERROR_SUCCESS;
-    }
-
-    if (command == Constants::InjectorServiceArgument)
-    {
-        return RunServiceDispatcher();
-    }
-
-    if (command == L"--debug" || command == L"--console")
-    {
-        return RunConsoleDebug();
-    }
-
-    LOG(L"Unknown command: %s", argv[1]);
-    return 1;
-}
+} // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {

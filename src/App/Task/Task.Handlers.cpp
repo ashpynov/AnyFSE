@@ -6,6 +6,8 @@
 #include "App/Constants.hpp"
 #include "App/Launchers.hpp"
 #include "Tools/Registry.hpp"
+#include "Ally/Ally.hpp"
+#include "Ally/ACSEfilter/Config.h"
 
 namespace AnyFSE::App::Task
 {
@@ -34,13 +36,16 @@ namespace AnyFSE::App::Task
 
     HRESULT StartBackground()
     {
-        if (!Config::IsConfigured()
-            || FindWindow(c::BackgroundWindowClass, nullptr))
+        if (!Config::IsConfigured())
+        {
+            Ally::SetACSEFilterOptions(0);
             return S_OK;
+        }
 
         Config::Load();
+        Ally::SetACSEFilterOptions(Config::AllyHidEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
 
-        if (!Config::IsBackgroundEnabled() )
+        if (FindWindow(c::BackgroundWindowClass, nullptr) || !Config::IsBackgroundEnabled())
             return S_OK;
 
         return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::BackgroundArgument));

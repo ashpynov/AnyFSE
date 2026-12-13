@@ -90,6 +90,7 @@ if ($Mode -eq 'Build') {
             if ($LASTEXITCODE) { throw 'doctest runner compilation failed' }
         }
         $targets = @(
+            @{ Name = 'ACSEFilter'; Sources = @('tests/ACSEFilterTest.cpp'); Extra = @() },
             @{ Name = 'Options'; Sources = @('tests/OptionsTest.cpp', 'src/Options/Options.cpp'); Extra = @() },
             @{ Name = 'CmdLineDispatch'; Sources = @('tests/CmdLineDispatchTest.cpp', 'src/App/CmdLine.cpp', 'src/Options/Options.cpp'); Extra = @() },
             @{ Name = 'Config'; Sources = @('tests/ConfigTest.cpp', 'src/Configuration/Config.cpp', 'src/Configuration/Config.Launchers.cpp',
