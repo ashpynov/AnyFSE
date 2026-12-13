@@ -72,7 +72,7 @@ TEST_CASE("Paths use the process environment and effective user identity")
     REQUIRE(InitializeSid(userSid, &authority, 2));
     REQUIRE(InitializeSid(adminSid, &authority, 2));
     *GetSidSubAuthority(userSid, 0) = *GetSidSubAuthority(adminSid, 0) = 21;
-    *GetSidSubAuthority(userSid, 1) = 1664; // This SID's hash starts with zero bits, exercising hex without padding.
+    *GetSidSubAuthority(userSid, 1) = 1664; // This SID's hash starts with zero bits, exercising 16-digit hex padding.
     *GetSidSubAuthority(adminSid, 1) = 1002;
     namespace p = AnyFSE::Tools::Paths;
     const std::wstring profile = scenario == "normal" ? L"C:\\Users\\Caller" : L"C:\\Users\\Administrator";
@@ -92,7 +92,7 @@ TEST_CASE("Paths use the process environment and effective user identity")
         return;
     }
     const std::wstring id = p::UserId();
-    CHECK(id == (scenario == "normal" || scenario == "impersonated" ? L"a149b39a9a9cfe" : L"4716002751c2afb3"));
+    CHECK(id == (scenario == "normal" || scenario == "impersonated" ? L"00a149b39a9a9cfe" : L"4716002751c2afb3"));
     CHECK(p::HomeAppPackageFamilyName() == L"ArtemShpynov.AnyFSE.HomeApp." + id + L"_by4wjhxmygwn4");
     CHECK(p::PackageFamilyName() == L"ArtemShpynov.AnyFSE." + id + L"_by4wjhxmygwn4");
     CHECK(p::AppPath().parent_path() == std::filesystem::path(profile) / L"AppData\\Local\\Packages");

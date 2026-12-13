@@ -51,6 +51,7 @@ namespace FluentDesign
 
         bool m_showProgress = false;
         double m_progress = -1.0;
+        int m_progressDiameter = 0;
         UINT_PTR m_progressTimer = 0;
         ULONGLONG m_progressStarted = 0;
 
@@ -136,6 +137,7 @@ namespace FluentDesign
         void CancelAnimation(int endAngle = 0);
 
         Button& SetProgress(double progress);
+        Button& SetProgressDiameter(int diameter);
         Button& SetIndeterminateProgress() { return SetProgress(-1.0); }
         Button& ClearProgress();
 

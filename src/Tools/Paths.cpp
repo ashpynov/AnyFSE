@@ -2,6 +2,7 @@
 
 #include <string>
 #include <sstream>
+#include <iomanip>
 #include <windows.h>
 #include <filesystem>
 #include <vector>
@@ -50,7 +51,7 @@ namespace AnyFSE::Tools::Paths
             }
 
             std::wostringstream encoded;
-            encoded << std::hex << hash;
+            encoded << std::hex << std::setfill(L'0') << std::setw(16) << hash;
             return encoded.str();
         }
 

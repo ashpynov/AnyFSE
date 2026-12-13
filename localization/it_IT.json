@@ -1,6 +1,7 @@
 {
   "installBtn": "Installa",
   "installerScopeCaption": "Chi utilizzerà AnyFSE?",
+  "settingsConfiguringLauncher": "Configurazione del launcher",
   "showLogBtn": "Mostra registro",
   "registerWelcomeDescription": "Questo installerà la versione %ls di AnyFSE per il tuo account utente.\n\n\nFai clic su Avanti per procedere o su Annulla per uscire.",
   "registerDoneDescription": "L'installazione di AnyFSE è stata completata.",
