@@ -22,6 +22,7 @@
 //
 
 #include "SettingsDialog.hpp"
+#include "LauncherProgressDialog.hpp"
 #include "Resource.h"
 #include <windows.h>
 #include <Windows.h>
@@ -53,9 +54,9 @@ namespace AnyFSE::App::AppSettings::Settings
 {
     static Logger log = LogManager::GetLogger("Settings");
 
-    INT_PTR SettingsDialog::Show(HINSTANCE hInstance)
+    INT_PTR SettingsDialog::Show(HINSTANCE hInstance, bool registerHomeApp)
     {
-
+        m_registerHomeApp = registerHomeApp;
         WNDCLASSEX wc = {0};
         wc.cbSize = sizeof(WNDCLASSEX);
         wc.lpfnWndProc = DefDlgProc;  // Use DefDlgProc for dialog classes!
@@ -820,6 +821,11 @@ namespace AnyFSE::App::AppSettings::Settings
     void SettingsDialog::OnOk()
     {
         SaveSettings();
+        if (m_registerHomeApp && !Config::Launcher.Name.empty() && !Config::Launcher.IconFile.empty())
+        {
+            LauncherProgressDialog().Show(m_hDialog, Config::Launcher);
+            m_registerHomeApp = false;
+        }
         EndDialog(m_hDialog, IDOK);
     }
 
@@ -855,18 +861,19 @@ namespace AnyFSE::App::AppSettings::Settings
 
     void SettingsDialog::OnClose()
     {
-        SaveSettings();
-        EndDialog(m_hDialog, IDOK);
-        //EndDialog(m_hDialog, IDCANCEL);
+        OnOk();
     }
 
     void SettingsDialog::SaveSettings()
     {
+        const std::wstring launcherName = Config::Launcher.Name;
+        const std::wstring launcherPath = Config::Launcher.StartCommand;
         for (Page::SettingsPage* page : m_pages)
         {
             page->SaveControls();
         }
 
+        m_registerHomeApp = m_registerHomeApp || launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand;
         Config::Save();
         Ally::EnableACSEInjector(Config::AllyHidEnable);
 

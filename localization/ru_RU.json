@@ -1,4 +1,5 @@
 {
+  "settingsConfiguringLauncher": "Настройка лаунчера",
   "showLogBtn": "Показать журнал",
   "registerWelcomeDescription": "Программа установит AnyFSE версии %ls для вашей учётной записи.\n\n\nНажмите \"Далее\", чтобы продолжить, или \"Отмена\" для выхода.",
   "registerDoneDescription": "Установка AnyFSE завершена.",

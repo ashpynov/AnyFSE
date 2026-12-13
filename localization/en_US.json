@@ -1,4 +1,5 @@
 {
+  "settingsConfiguringLauncher": "Configuring launcher",
   "showLogBtn": "Show log",
   "registerWelcomeDescription": "This will install AnyFSE version %ls for your user account.\n\n\nClick Next to proceed or Cancel to exit.",
   "registerDoneDescription": "AnyFSE installation has been completed.",

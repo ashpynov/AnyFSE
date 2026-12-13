@@ -1,4 +1,5 @@
 {
+  "settingsConfiguringLauncher": "Başlatıcı yapılandırılıyor",
   "showLogBtn": "Günlüğü göster",
   "registerWelcomeDescription": "Bu kullanıcı hesabınız için %ls sürümlü AnyFSE’yi kuracaktır. \n\n\nDevam etmek için ileri’ye yada çıkmak için iptal’e basın. ",
   "registerDoneDescription": "AnyFSE kurulumu tamamlandı.",

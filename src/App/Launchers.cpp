@@ -34,7 +34,9 @@
 #include "Tools/Unicode.hpp"
 #include "Tools/Packages.hpp"
 #include "Tools/WindowClosedEvent.hpp"
+#include "Tools/Com.hpp"
 #include "App/GamingExperience.hpp"
+#include "App/ShellWindow.hpp"
 
 
 namespace AnyFSE::App::Launchers
@@ -160,6 +162,21 @@ namespace AnyFSE::App::Launchers
         FocusLauncher();  // Attempt to fix activation of playnite
     }
 
+    void GeForceBorderless()
+    {
+        HWND hWnd = GetLauncherWindow(true, true);
+        if (!hWnd)
+            return;
+
+        const LONG_PTR oldStyle = GetWindowLongPtr(hWnd, GWL_STYLE);
+        const LONG_PTR newStyle = (oldStyle & ~WS_OVERLAPPEDWINDOW) | (GamingExperience::IsFullscreenMode() ? WS_MAXIMIZE : WS_OVERLAPPEDWINDOW);
+        if (oldStyle == newStyle)
+            return;
+
+        SetWindowLongPtr(hWnd, GWL_STYLE, newStyle);
+        SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+
     void StartLauncher(bool elevated)
     {
         if (elevated)
@@ -221,6 +238,18 @@ namespace AnyFSE::App::Launchers
         HWND launcherHwnd = GetLauncherWindow(true, true);
         if (launcherHwnd)
         {
+            if (GamingExperience::IsFullscreenMode())
+            {
+                try
+                {
+                    Com::Scope com;
+                    TRY(ShellWindow::SwitchTo(launcherHwnd));
+                }
+                catch (const std::exception &error)
+                {
+                    log.Warn(error, "Cannot switch to launcher shell view");
+                }
+            }
             Process::BringWindowToForeground(launcherHwnd, SW_SHOWMAXIMIZED);
         }
     }

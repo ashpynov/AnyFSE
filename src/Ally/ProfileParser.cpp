@@ -181,7 +181,7 @@ namespace Ally::ProfileParser
         fs::path source;
         try
         {
-            const fs::path root(Paths::ExpandPath(c::AllyProfileRootPath));
+            const fs::path &root = Paths::AllyProfileRootPath();
             source = root / profilePath;
             const bool hasProfile = fs::exists(source);
             if (!hasProfile)

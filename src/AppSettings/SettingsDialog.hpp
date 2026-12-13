@@ -73,6 +73,7 @@ namespace AnyFSE::App::AppSettings::Settings
         inline static const wchar_t* DialogClassName = App::Constants::SettingsDialogClass;
 
         HWND GetHwnd() { return m_hDialog; }
+        bool LauncherRegistrationPending() const { return m_registerHomeApp; }
 
         template <class T>
         SettingsLine& AddSettingsLine(
@@ -94,7 +95,7 @@ namespace AnyFSE::App::AppSettings::Settings
         void UpdateLine(SettingsLine *line);
 
     public:
-        INT_PTR Show(HINSTANCE hInstance);
+        INT_PTR Show(HINSTANCE hInstance, bool registerHomeApp = false);
         void CenterDialog(HWND hwnd);
         void StoreWindowPlacement();
         void RestoreWindowPlacement();
@@ -159,6 +160,7 @@ namespace AnyFSE::App::AppSettings::Settings
 
         HINSTANCE m_hInstance = nullptr;
         HWND m_hDialog = nullptr;
+        bool m_registerHomeApp = false;
 
 
         std::wstring m_pageName = L"";
