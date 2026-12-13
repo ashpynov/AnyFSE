@@ -316,8 +316,9 @@ namespace FluentDesign
             iconRect = MeasureIconLayers(graphics, m_icon, iconFont, format);
         }
 
-        float spacing = (!m_text.empty() && !m_icon.empty()) ? m_theme.DpiScaleF(6.0f) : 0.0f;
-        const float progressDiameter = iconRect.Height + m_theme.DpiScaleF(6.0f);
+        float spacing = (!m_text.empty() && (!m_icon.empty() || m_showProgress)) ? m_theme.DpiScaleF(6.0f) : 0.0f;
+        const float progressDiameter = m_progressDiameter > 0 ? m_theme.DpiScale(m_progressDiameter)
+            : (m_icon.empty() ? iconFont.GetHeight(&graphics) : iconRect.Height) + m_theme.DpiScaleF(6.0f);
         float iconWidth = m_showProgress ? (std::max)(iconRect.Width, progressDiameter) : iconRect.Width;
         float width = textRect.Width + iconWidth + spacing;
         float height = (std::max)(textRect.Height, m_showProgress ? progressDiameter : iconRect.Height);
@@ -367,6 +368,13 @@ namespace FluentDesign
             KillTimer(m_hWnd, m_animationTimer);
         m_animationTimer = 0;
         SetAngle(endAngle);
+    }
+
+    Button& Button::SetProgressDiameter(int diameter)
+    {
+        m_progressDiameter = (std::max)(diameter, 0);
+        InvalidateRect(m_hWnd, nullptr, FALSE);
+        return *this;
     }
 
     Button& Button::SetProgress(double progress)
@@ -646,8 +654,9 @@ namespace FluentDesign
             iconRect = MeasureIconLayers(graphics, m_icon, iconFont, format);
         }
 
-        const float spacing = (!m_text.empty() && !m_icon.empty()) ? m_theme.DpiScaleF(6.0f) : 0.0f;
-        const float progressDiameter = iconRect.Height + m_theme.DpiScaleF(6.0f);
+        const float spacing = (!m_text.empty() && (!m_icon.empty() || m_showProgress)) ? m_theme.DpiScaleF(6.0f) : 0.0f;
+        const float progressDiameter = m_progressDiameter > 0 ? m_theme.DpiScale(m_progressDiameter)
+            : (m_icon.empty() ? iconFont.GetHeight(&graphics) : iconRect.Height) + m_theme.DpiScaleF(6.0f);
         const float iconWidth = m_showProgress ? (std::max)(iconRect.Width, progressDiameter) : iconRect.Width;
         const float contentWidth = iconWidth + spacing + textRect.Width;
         float x = br.X;
@@ -660,7 +669,7 @@ namespace FluentDesign
             x = br.GetRight() - contentWidth;
         }
 
-        if (!m_icon.empty())
+        if (!m_icon.empty() || m_showProgress)
         {
             RectF iconDraw = br;
             iconDraw.X = x + (iconWidth - iconRect.Width) / 2.0f;

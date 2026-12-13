@@ -100,6 +100,18 @@ namespace AnyFSE::Tools::Paths
         return path;
     }
 
+    const fs::path &AllyProfileRootPath()
+    {
+        static const fs::path path = ExpandPath(c::AllyProfileRootPath);
+        return path;
+    }
+
+    const fs::path &PlayniteConfigPath()
+    {
+        static const fs::path path = ExpandPath(c::PlayniteConfigPath);
+        return path;
+    }
+
     static const fs::path &AppLocalPath()
     {
         static const fs::path path = AppPath() / c::AppLocalStateDirectory;

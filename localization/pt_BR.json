@@ -1,4 +1,5 @@
 {
+  "settingsConfiguringLauncher": "Configurando inicializador",
   "showLogBtn": "Mostrar log",
   "registerWelcomeDescription": "O instalador instalará o AnyFSE versão %ls para sua conta de usuário.\n\n\nClique em \"Avançar\" para continuar ou em \"Cancelar\" para sair.",
   "registerDoneDescription": "A instalação do AnyFSE foi concluída.",

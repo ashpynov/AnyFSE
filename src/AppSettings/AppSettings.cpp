@@ -28,7 +28,6 @@
 #include "Tools/Process.hpp"
 #include "Tools/Localization.hpp"
 #include "Tools/Paths.hpp"
-#include "Tools/HomeApp.hpp"
 #include "App/Constants.hpp"
 
 #include "AppSettings/SettingsDialog.hpp"
@@ -67,17 +66,11 @@ int WINAPI Main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLine, 
     int result = 0;
     do
     {
-        const std::wstring launcherName = Config::Launcher.Name;
-        const std::wstring launcherPath = Config::Launcher.StartCommand;
-        result = (int)AnyFSE::App::AppSettings::Settings::SettingsDialog().Show(hInstance);
-        registerHomeApp = registerHomeApp || launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand;
+        AnyFSE::App::AppSettings::Settings::SettingsDialog dialog;
+        result = (int)dialog.Show(hInstance, registerHomeApp);
+        registerHomeApp = dialog.LauncherRegistrationPending();
     } while (result == IDRETRY);
 
-    // Apply the final launcher once all settings dialogs have closed, including language changes.
-    if (registerHomeApp)
-    {
-        HomeApp::Register(Config::Launcher);
-    }
     return result;
 };
 

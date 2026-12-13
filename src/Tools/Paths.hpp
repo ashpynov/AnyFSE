@@ -12,6 +12,8 @@ namespace AnyFSE::Tools::Paths
     const std::wstring &AppUserModelId();
 
     const fs::path &UserTempPath();
+    const fs::path &AllyProfileRootPath();
+    const fs::path &PlayniteConfigPath();
     const fs::path &PackagePath();
     const fs::path &ConfigPath();
     const fs::path &LogsPath();
