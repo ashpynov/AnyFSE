@@ -1,7 +1,6 @@
 #include "doctest.h"
 
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -20,6 +19,7 @@
 #include "Tools/PriIndexer.hpp"
 #include "Tools/Registry.hpp"
 #include "../src/Installer/AppInstaller/AppInstaller_Tools.cpp"
+#include "../src/Installer/AppInstaller/AppInstaller_Migrate.cpp"
 
 namespace Test
 {
@@ -30,6 +30,9 @@ namespace Test
     const fs::path Fixture = fs::path(__FILE__).parent_path().parent_path() / L"build/tests/installer";
     const fs::path InstallRoot = Fixture / L"install";
     const fs::path PackageRoot = Fixture / L"package";
+    const fs::path CleanupRoot = Fixture / L"cleanup-0.90.27";
+    const fs::path CurrentApp = CleanupRoot / L"ArtemShpynov.AnyFSE.bbb8b1ed8905d3e5_by4wjhxmygwn4";
+    const fs::path CurrentConfig = CurrentApp / c::AppLocalStateDirectory;
     const std::wstring PackageName = L"AnyFSE.InstallerTest";
     const std::wstring FamilyName = PackageName + L"_test";
     const std::wstring AppUserModelId = FamilyName + L"!App";
@@ -87,6 +90,8 @@ namespace Test
 // They never access HKLM, launch processes/tasks, create links or register Windows packages.
 namespace AnyFSE::Tools::Paths
 {
+    const std::filesystem::path &AppPath() { return Test::CurrentApp; }
+    const std::filesystem::path &ConfigPath() { return Test::CurrentConfig; }
     const std::filesystem::path &InstallPath() { return Test::InstallRoot; }
     const std::filesystem::path &PackagePath() { return Test::PackageRoot; }
     const std::wstring &PackageName() { return Test::PackageName; }
@@ -218,6 +223,7 @@ namespace AnyFSE::Logging
 {
     Logger::Logger(const std::string &name) : m_loggerName(name) {}
     Logger LogManager::GetLogger(const std::string &name) { return Logger(name); }
+    void Logger::Info(const char *, ...) {}
     void Logger::Error(const std::exception &, const char *, ...) { Test::state.events.push_back("cleanup.error"); }
 }
 
@@ -269,75 +275,60 @@ TEST_CASE("Registration-only mode requires the exact installer version in the Un
     }
 }
 
-TEST_CASE("Installer selects full removal for versions older than 0.99.0 using the shared SemVer comparison")
-{
-    for (const wchar_t *version : {L"0.9.9", L"0.98.999", L"v0.98.1", L"0.99.0-beta"})
-    {
-        CAPTURE(version);
-        CHECK(std::wstring(installer::SelectUninstallArguments(version)) == c::UninstallerFullArguments);
-    }
-    for (const wchar_t *version : {L"", L"0.99.0", L"0.99.1", L"0.100.0", L"1.0.0"})
-    {
-        CAPTURE(version);
-        CHECK(std::wstring(installer::SelectUninstallArguments(version)) == c::UninstallerUpdateArguments);
-    }
-}
-
-TEST_CASE("Installer migrates the newest AnyFSE config and preserves the current config")
+TEST_CASE("Installer removes only one matching 0.90.27 package directory per call")
 {
     namespace fs = std::filesystem;
-    const fs::path root = Test::Fixture / L"migration";
-    const fs::path current = root / L"ArtemShpynov.AnyFSE.current_test" / c::AppLocalStateDirectory;
-    const fs::path legacy = root / c::LegacyPackageFamilyName / c::AppLocalStateDirectory;
-    const fs::path previous = root / L"ArtemShpynov.AnyFSE.previous_test" / c::AppLocalStateDirectory;
-    const fs::path unrelated = root / L"Other.Application_test" / c::AppLocalStateDirectory;
-    const fs::path config = current / c::AnyFseConfigFile;
+    const fs::path &root = Test::CleanupRoot;
+    const fs::path first = root / L"ArtemShpynov.AnyFSE.qewb3vc90q9ya-z9_by4wjhxmygwn4";
+    const fs::path second = root / L"ArtemShpynov.AnyFSE.1234567890123-ab_by4wjhxmygwn4";
+    const fs::path otherPublisher = root / L"ArtemShpynov.AnyFSE.qewb3vc90q9ya-z9_by4wjhxmygwn5";
+    const fs::path otherApp = root / L"ArtemShpynov.AnyXYZ.qewb3vc90q9ya-z9_by4wjhxmygwn4";
+    const fs::path shortName = root / L"ArtemShpynov.AnyFSE.qewb3vc90q9ya-z_by4wjhxmygwn4";
+    const fs::path file = root / L"ArtemShpynov.AnyFSE.1234567890123-xy_by4wjhxmygwn4";
     fs::remove_all(root);
-    REQUIRE_FALSE(installer::MigrateConfig(root, current));
-    for (const fs::path &directory : {legacy, previous, unrelated})
-        fs::create_directories(directory);
-    std::ofstream(legacy / c::AnyFseConfigFile) << "legacy";
-    std::ofstream(previous / c::AnyFseConfigFile) << "previous";
-    std::ofstream(unrelated / c::AnyFseConfigFile) << "unrelated";
-    const fs::file_time_type now = fs::file_time_type::clock::now();
-    fs::last_write_time(legacy / c::AnyFseConfigFile, now - std::chrono::hours(2));
-    fs::last_write_time(previous / c::AnyFseConfigFile, now - std::chrono::hours(1));
-    fs::last_write_time(unrelated / c::AnyFseConfigFile, now);
+    for (const fs::path &directory : {first, second, Test::CurrentApp, otherPublisher, otherApp, shortName})
+        fs::create_directories(directory / c::AppLocalStateDirectory);
+    std::ofstream(file) << "keep";
 
-    SUBCASE("Newest matching config wins")
-    {
-        REQUIRE(installer::MigrateConfig(root, current));
-        std::string contents;
-        std::ifstream(config) >> contents;
-        CHECK(contents == "previous");
-        CHECK(fs::is_regular_file(previous / c::AnyFseConfigFile));
-        CHECK_FALSE(installer::MigrateConfig(root, current));
-    }
-    SUBCASE("Existing current config wins")
-    {
-        fs::create_directories(current);
-        std::ofstream(config) << "current";
-        CHECK_FALSE(installer::MigrateConfig(root, current));
-        std::string contents;
-        std::ifstream(config) >> contents;
-        CHECK(contents == "current");
-    }
-    SUBCASE("Legacy config is supported")
-    {
-        fs::remove(previous / c::AnyFseConfigFile);
-        REQUIRE(installer::MigrateConfig(root, current));
-        std::string contents;
-        std::ifstream(config) >> contents;
-        CHECK(contents == "legacy");
-    }
-    SUBCASE("Empty current package and unrelated config are ignored")
-    {
-        fs::create_directories(current);
-        fs::remove(legacy / c::AnyFseConfigFile);
-        fs::remove(previous / c::AnyFseConfigFile);
-        CHECK_FALSE(installer::MigrateConfig(root, current));
-        CHECK_FALSE(fs::exists(config));
-    }
+    installer::Delete_0_90_27_Directory();
+    CHECK(fs::exists(first) != fs::exists(second));
+
+    installer::Delete_0_90_27_Directory();
+    CHECK_FALSE(fs::exists(first));
+    CHECK_FALSE(fs::exists(second));
+
+    installer::Delete_0_90_27_Directory();
+    for (const fs::path &directory : {Test::CurrentApp, otherPublisher, otherApp, shortName})
+        CHECK(fs::is_directory(directory / c::AppLocalStateDirectory));
+    CHECK(fs::is_regular_file(file));
+    fs::remove_all(root);
+}
+
+TEST_CASE("Installer migrates only the legacy package config and preserves the current config")
+{
+    namespace fs = std::filesystem;
+    const fs::path &root = Test::CleanupRoot;
+    const fs::path legacy = root / L"ArtemShpynov.AnyFSE_by4wjhxmygwn4";
+    const fs::path source = legacy / c::AppLocalStateDirectory / c::AnyFseConfigFile;
+    const fs::path previous = root / L"ArtemShpynov.AnyFSE.previous_test" / c::AppLocalStateDirectory;
+    const fs::path config = Test::CurrentConfig / c::AnyFseConfigFile;
+    fs::remove_all(root);
+    fs::create_directories(previous);
+    std::ofstream(previous / c::AnyFseConfigFile) << "previous";
+    fs::create_directories(source.parent_path());
+    CHECK_FALSE(installer::MigrateConfig());
+    CHECK_FALSE(fs::exists(config));
+
+    std::ofstream(source) << "legacy";
+    REQUIRE(installer::MigrateConfig());
+    std::string contents;
+    std::ifstream(config) >> contents;
+    CHECK(contents == "legacy");
+
+    std::ofstream(config) << "current";
+    CHECK_FALSE(installer::MigrateConfig());
+    std::ifstream(config) >> contents;
+    CHECK(contents == "current");
     fs::remove_all(root);
 }
 

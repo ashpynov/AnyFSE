@@ -67,14 +67,10 @@ namespace AnyFSE::Installer
     enum class InstallMode { Install, Update, RegisterOnly };
 
     bool HasMatchingInstallation(bool installed, std::wstring_view installedVersion, std::wstring_view installerVersion);
-    const wchar_t *SelectUninstallArguments(std::wstring_view installedVersion);
-    bool MigrateConfig(const std::filesystem::path &packagesRoot, const std::filesystem::path &configPath);
     InstallMode SelectInstallMode(bool hasProfile, bool installed, bool autoUpdate, std::wstring_view installedVersion);
 
     class AppInstaller
     {
-        private:
-
         public:
             int Main(HINSTANCE hInstance, const wchar_t *arguments);
             int Show(HINSTANCE hInstance);
@@ -118,8 +114,6 @@ namespace AnyFSE::Installer
             const int Layout_ButtonHeight = 32;
             const int Layout_EditHeight = 36;
             const int Layout_ButtonPadding = 16;
-
-            const wchar_t * registryPath = App::Constants::UninstallAnyFseRegKey;
 
             const wchar_t * Icon_EULA = L"C:\\Windows\\system32\\imageres.dll,-81";
             const wchar_t * Icon_Browse = L"C:\\Windows\\system32\\imageres.dll,-1025";
@@ -202,6 +196,7 @@ namespace AnyFSE::Installer
             bool RegisterUninstall();
             bool IsInjectorServiceRun();
             bool EnableInjectorService();
+            bool EnsureGamingHandheldMode();
             bool IsNeedEnableAsusOptimization();
             bool EnableAsusOptimization();
     };

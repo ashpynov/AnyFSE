@@ -28,7 +28,7 @@
 #include "Tools/nlohmann/adl_serializer_wstring.hpp"
 #include "App/Launchers.hpp"
 
-#ifdef DEFINE_DETECTORS
+#ifdef ANYFSE_SETTINGS
 #include <functional>
 #include <tuple>
 #include <utility>

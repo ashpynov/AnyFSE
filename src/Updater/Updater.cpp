@@ -50,7 +50,7 @@ namespace AnyFSE::Updater
     {
         return alt
             ? App::Constants::UpdaterUserAgentHeader
-            : std::wstring(App::Constants::UpdaterUserAgentHeader) + App::Constants::UpdaterGitHubAcceptHeader;
+            : std::wstring(App::Constants::UpdaterUserAgentHeader) + L"Accept: application/vnd.github.v3+json\r\n";
     }
 
     const std::wstring GetReleasesLatest(bool alt = true)
@@ -158,7 +158,7 @@ namespace AnyFSE::Updater
     {
         log.Debug("Getting url: %ls", path.c_str());
 
-        HINTERNET hSession = WinHttpOpen(App::Constants::UpdaterSessionUserAgent,
+        HINTERNET hSession = WinHttpOpen(L"AnyFSE-Updater/1.0",
                                          WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                          WINHTTP_NO_PROXY_NAME,
                                          WINHTTP_NO_PROXY_BYPASS, 0);
@@ -272,8 +272,7 @@ namespace AnyFSE::Updater
         if (version.empty())
             return {};
 
-        const std::string installerName = Unicode::to_string(App::Constants::InstallerExePrefix) + version
-            + Unicode::to_string(App::Constants::InstallerExeSuffix);
+        const std::string installerName = "AnyFSE.Installer." + version + ".exe";
         for (const json &asset : release["assets"])
         {
             const std::string name = asset.value("name", "");
@@ -445,8 +444,7 @@ namespace AnyFSE::Updater
             throw std::runtime_error("No downloadable asset found for tag");
 
 
-        const std::filesystem::path localPath = Paths::TempPath()
-            / (App::Constants::UpdaterTempExePrefix + tag + App::Constants::UpdaterTempExeSuffix);
+        const std::filesystem::path localPath = Paths::TempPath() / (L"AnyFSE." + tag + L".Update.exe");
 
         // download
         std::wstring wurl = Tools::Unicode::to_wstring(downloadUrl);

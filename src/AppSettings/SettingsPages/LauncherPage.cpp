@@ -469,7 +469,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         }
 
         m_pAsAdminLine->Enable(enabledAnyFSE && !m_config.StartCommand.empty()
-            && m_config.StartCommand.find(c::ProtocolSeparator) == std::wstring::npos);
+            && m_config.StartCommand.find(L"://") == std::wstring::npos);
         if (!m_pAsAdminLine->IsEnabled())
         {
             m_asAdminToggle.SetCheck(false);

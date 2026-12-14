@@ -24,6 +24,7 @@
 #include <windows.h>
 #include <exception>
 #include "AppUninstaller.hpp"
+#include "Installer/Constants.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Unicode.hpp"
 #include "Tools/Registry.hpp"
@@ -37,6 +38,8 @@
 
 namespace AnyFSE::Installer
 {
+    namespace c = App::Constants;
+
     static Logger log = LogManager::GetLogger("Uninstaller");
 
     void AppUninstaller::Uninstall(UninstallMode mode)
@@ -45,14 +48,14 @@ namespace AnyFSE::Installer
         m_progressStatus.clear();
         if (!m_hDialog)
             Tools::Localization::InitializeFromLocales();
-        LogManager::Initialize(Constants::InstallerLogName, LogLevels::Trace, Paths::UserTempPath());
+        LogManager::Initialize("AnyFSE.Installer", LogLevels::Trace, Paths::UserTempPath());
         log.Info("Starting uninstallation, mode %d", (int)mode);
         if (m_hDialog)
             ShowProgressPage();
 
         SetCurrentProgress(Translate(L"progressDeleteHelperTasks"));
-        ScheduledTask::Delete(Constants::AnyFseTaskName);
-        ScheduledTask::Delete(Constants::SystemHelperTaskName);
+        ScheduledTask::Delete(c::AnyFseTaskName);
+        ScheduledTask::Delete(c::SystemHelperTaskName);
         CheckSuccess(true);
 
         SetCurrentProgress(Translate(L"installerStopExistingApp"));
@@ -61,9 +64,9 @@ namespace AnyFSE::Installer
         if (mode == UninstallMode::Downgrade)
         {
             SetCurrentProgress(Translate(L"progressRemoveLauncherRegistration"));
-            if (!Registry::WriteString(Constants::GamingHomeAppRegKey, Constants::GamingHomeAppRegValue, Paths::AppUserModelId()))
+            if (!Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId()))
                 CheckSuccess(false);
-            Packages::RemovePackagesByNamePrefix(Constants::HomeAppPackageNamePrefix, Constants::PackagePublisherId);
+            Packages::RemovePackagesByNamePrefix(c::HomeAppPackageNamePrefix, c::PackagePublisherId);
             CheckSuccess(true);
         }
 
@@ -75,11 +78,11 @@ namespace AnyFSE::Installer
             CheckSuccess(true);
 
             SetCurrentProgress(Translate(L"progressRemoveLauncherRegistration"));
-            Packages::RemovePackagesByNamePrefix(Constants::HomeAppPackageNamePrefix, Constants::PackagePublisherId);
+            Packages::RemovePackagesByNamePrefix(c::HomeAppPackageNamePrefix, c::PackagePublisherId);
             CheckSuccess(true);
 
             SetCurrentProgress(Translate(L"progressRemoveAnyFSERegistration"));
-            Packages::RemovePackagesByNamePrefix(Constants::PackageNamePrefix, Constants::PackagePublisherId);
+            Packages::RemovePackagesByNamePrefix(c::PackageNamePrefix, c::PackagePublisherId);
             CheckSuccess(true);
         }
 

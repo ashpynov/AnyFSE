@@ -13,7 +13,7 @@ namespace AnyFSE::Tools::Paths
 
     const fs::path &UserTempPath();
     const fs::path &AllyProfileRootPath();
-    const fs::path &PlayniteConfigPath();
+    const fs::path &AppDataPath();
     const fs::path &PackagePath();
     const fs::path &ConfigPath();
     const fs::path &LogsPath();

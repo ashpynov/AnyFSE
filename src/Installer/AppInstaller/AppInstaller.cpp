@@ -28,6 +28,7 @@
 #include <filesystem>
 
 #include "AppInstaller.hpp"
+#include "Installer/Constants.hpp"
 #include "Tools/Elevated.hpp"
 #include "Tools/Registry.hpp"
 #include "Options/Options.hpp"
@@ -74,7 +75,7 @@ namespace AnyFSE::Installer
             namespace c = App::Constants;
             Tools::Localization::InitializeFromLocales();
             const bool elevated = Admin::IsRunningAsAdministrator();
-            const std::wstring installedVersion = Registry::ReadString(registryPath, c::UninstallDisplayVersionRegValue);
+            const std::wstring installedVersion = Registry::ReadString(Constants::UninstallAnyFseRegKey, L"DisplayVersion");
             const bool installed = std::filesystem::is_regular_file(Paths::InstallPath() / c::AnyFseExe);
             const InstallMode mode = SelectInstallMode(false, installed, opt::Update(), installedVersion);
             if (mode == InstallMode::RegisterOnly)

@@ -37,6 +37,7 @@ namespace TestScheduledTask
 #undef CoCreateInstance
 
 namespace task = AnyFSE::App::Task;
+namespace scheduledTask = AnyFSE::Installer::ScheduledTask;
 namespace tools = AnyFSE::Tools;
 
 namespace TestOptions
@@ -518,7 +519,7 @@ TEST_CASE("Executable tasks share the commands while preserving queued execution
         TASK_RUNLEVEL_TYPE runLevel = TASK_RUNLEVEL_LUA;
         LONG actionCount = 0;
         LONG triggerCount = 0;
-        const wchar_t *arguments = c::AnyFseTaskArgument;
+        const wchar_t *arguments = scheduledTask::AnyFseTaskArgument;
 
         TRY(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&scheduler)));
         TRY(scheduler->NewTask(0, &definition));
@@ -556,9 +557,8 @@ TEST_CASE("Executable tasks share the commands while preserving queued execution
 
 TEST_CASE("Task dispatcher parses task parameters and automatic startup")
 {
-    namespace c = AnyFSE::App::Constants;
-    CHECK(TestOptions::Run(std::wstring(c::AnyFseTaskArgument)) == S_OK);
-    CHECK(TestOptions::IsTask(std::wstring(c::AnyFseTaskArgument)));
+    CHECK(TestOptions::Run(std::wstring(scheduledTask::AnyFseTaskArgument)) == S_OK);
+    CHECK(TestOptions::IsTask(std::wstring(scheduledTask::AnyFseTaskArgument)));
     CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task= /event=")));
     CHECK_FALSE(TestOptions::IsTask(std::wstring(L"anyfse:///? EVENT = & TASK = ")));
     CHECK_FALSE(TestOptions::IsTask(std::wstring(L"/task=")));
@@ -578,7 +578,7 @@ TEST_CASE("Background handler loads configuration itself and task dispatch does 
     }
     SUBCASE("Automatic startup")
     {
-        CHECK(TestOptions::Run(std::wstring(AnyFSE::App::Constants::AnyFseTaskArgument)) == S_OK);
+        CHECK(TestOptions::Run(std::wstring(scheduledTask::AnyFseTaskArgument)) == S_OK);
         CHECK(TestRegistration::configLoads == 1);
     }
     SUBCASE("Explicit background task")

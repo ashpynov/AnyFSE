@@ -82,7 +82,7 @@
                 "-property:Offline=Offline",
                 "-property:Configuration=Release",
                 "-property:Platform=x64",
-                "-property:SELF_SIGN=false"
+                "-property:SELF_SIGN=true"
             ],
             "problemMatcher": [
                 "$msCompile"

@@ -3,8 +3,6 @@
 namespace AnyFSE::App::Constants
 {
     // Package / identity
-    inline constexpr wchar_t LegacyPackageFamilyName[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4";
-    inline constexpr wchar_t ConfigPackageNamePrefix[] = L"ArtemShpynov.AnyFSE";
     inline constexpr wchar_t LegacyAppUserModelId[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4!App";
     inline constexpr wchar_t PackageNamePrefix[] = L"ArtemShpynov.AnyFSE.";
     inline constexpr wchar_t HomeAppPackageNamePrefix[] = L"ArtemShpynov.AnyFSE.HomeApp.";
@@ -20,10 +18,6 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
     inline constexpr wchar_t AnyFseRegisterDll[] = L"AnyFSE.Register.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
-    inline constexpr wchar_t LegacyTaskExe[] = L"AnyFSE.Task.exe";
-    inline constexpr wchar_t LegacyElevatedExe[] = L"AnyFSE.Elevated.exe";
-    inline constexpr wchar_t LauncherArgument[] = L"/launcher";
-    inline constexpr wchar_t AdminAppsArgument[] = L"/adminapps";
     inline constexpr wchar_t AnyFseConfigFile[] = L"AnyFSE.json";
     inline constexpr wchar_t AppLocalStateDirectory[] = L"LocalState";
     inline constexpr wchar_t AppLocalCacheDirectory[] = L"LocalCache";
@@ -39,20 +33,13 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t ElevatedRegisterSilent[] = L"RegisterSilent";
     inline constexpr wchar_t ElevatedHasRegistration[] = L"HasRegistration";
     inline constexpr wchar_t RegisterArgument[] = L"/register";
-    inline constexpr wchar_t SilentArgument[] = L"/silent";
     inline constexpr wchar_t RegisterSilentArguments[] = L"/register /silent";
 
-    inline constexpr wchar_t AnyFseTaskArgument[] = L"/task=$(Arg0) /event=$(Arg1)";
     inline constexpr wchar_t EventPrefix[] = L"Global\\AnyFSE.Task.";
     inline constexpr wchar_t SystemHelperTaskName[] = L"AnyFSE System Helper";
     inline constexpr wchar_t SystemDevModeEnable[] = L"devmode-enable";
     inline constexpr wchar_t SystemDevModeDisable[] = L"devmode-disable";
     inline constexpr wchar_t TaskSchedulerRoot[] = L"\\";
-    inline constexpr wchar_t InstallerExePrefix[] = L"AnyFSE.Installer.";
-    inline constexpr wchar_t InstallerExeSuffix[] = L".exe";
-    inline constexpr wchar_t UninstallerExe[] = L"unins000.exe";
-    inline constexpr wchar_t UninstallerUpdateArguments[] = L"/s /u /v1";
-    inline constexpr wchar_t UninstallerFullArguments[] = L"/s";
     inline constexpr wchar_t InjectorExe[] = L"AnyFSE.ACSEFilterInjector.exe";
 
     // ASUS / ACSE integration
@@ -69,14 +56,9 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t AsusOptimizationProcess[] = L"AsusOptimization.exe";
     inline constexpr wchar_t ArmouryCrateServiceProcess[] = L"ArmouryCrateSE.Service.exe";
 
-    // Windows imports used by ACSEFilter.
-    inline constexpr char DeviceIoControlFunction[] = "DeviceIoControl";
-
     // Registry
     inline constexpr wchar_t GameBarRegKey[] = L"HKEY_CURRENT_USER\\Software\\Microsoft\\GameBar";
     inline constexpr wchar_t LegacyGamepadXboxGuideButtonEnabledRegValue[] = L"LegacyGamepadXboxGuideButtonEnabled";
-    inline constexpr wchar_t UninstallAnyFseRegKey[] = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyFSE";
-    inline constexpr wchar_t UninstallDisplayVersionRegValue[] = L"DisplayVersion";
     inline constexpr wchar_t DeviceFormRegKey[] = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\OEM";
     inline constexpr wchar_t DeviceFormRegValue[] = L"DeviceForm";
     inline constexpr wchar_t DeviceFormBackupRegValue[] = L"DeviceForm_AnyFSE";
@@ -109,10 +91,7 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t AllyGamepadTemplateId[] = L"_sys_gamepad";
     inline constexpr wchar_t AllyCombKeys[] = L"CombKeys";
 
-    inline constexpr wchar_t GamepadCursorIconPath[] = L"@/Assets/gamepad_cursor";
-
     // Installer / updater assets
-    inline constexpr char InstallerLogName[] = "AnyFSE.Installer";
     inline constexpr wchar_t AppxManifestFile[] = L"AppxManifest.xml";
     inline constexpr wchar_t CustomCapabilityFile[] = L"CustomCapability.SCCD";
     inline constexpr wchar_t ResourceIndexFile[] = L"resources.pri";
@@ -125,19 +104,12 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t InstallRootPath[] = L"%PROGRAMFILES%\\AnyFSE";
     inline constexpr wchar_t PackagesRootPath[] = L"%LOCALAPPDATA%\\Packages";
     inline constexpr wchar_t UserTempPath[] = L"%TEMP%";
-    inline constexpr wchar_t PlayniteConfigPath[] = L"%APPDATA%\\Playnite";
     inline constexpr wchar_t HomeAppManifestTemplateFile[] = L"AppxManifest.template";
 
     inline constexpr wchar_t AppModelUnlockRegKey[] = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock";
     inline constexpr wchar_t AllowDevelopmentRegValue[] = L"AllowDevelopmentWithoutDevLicense";
-    inline constexpr wchar_t ZipExtension[] = L".zip";
-    inline constexpr wchar_t ReleaseZipPrefix[] = L"AnyFSE.";
-    inline constexpr wchar_t TempInstallDirName[] = L"AnyFSE_install";
-    inline constexpr wchar_t GitHubReleaseRoot[] = L"https://github.com/ashpynov/AnyFSE/releases/download/v";
-    inline constexpr wchar_t CodebergReleaseRoot[] = L"https://codeberg.org/ashpynov/AnyFSE/releases/download/v";
     inline constexpr wchar_t UpdaterCommandMessage[] = L"AnyFSE.Updater.Command";
     inline constexpr wchar_t AnyFseProtocolSettings[] = L"anyfse://settings";
-    inline constexpr wchar_t ProtocolSeparator[] = L"://";
     inline constexpr wchar_t BackgroundArgument[] = L"/Background";
     inline constexpr wchar_t BackgroundWindowClass[] = L"AnyFSE Background";
     inline constexpr wchar_t SplashWindowClass[] = L"AnyFSE";
@@ -147,10 +119,6 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t TooltipWindowClass[] = L"STATIC";
     inline constexpr wchar_t UpdaterNotifyWindowClass[] = L"AnyFSE_Updater_NotifyWnd";
     inline constexpr wchar_t UpdaterUserAgentHeader[] = L"User-Agent: AnyFSE-Updater\r\n";
-    inline constexpr wchar_t UpdaterGitHubAcceptHeader[] = L"Accept: application/vnd.github.v3+json\r\n";
-    inline constexpr wchar_t UpdaterSessionUserAgent[] = L"AnyFSE-Updater/1.0";
-    inline constexpr wchar_t UpdaterTempExePrefix[] = L"AnyFSE.";
-    inline constexpr wchar_t UpdaterTempExeSuffix[] = L".Update.exe";
 
 }
 

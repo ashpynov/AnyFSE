@@ -1,10 +1,9 @@
 #include "doctest.h"
 #include "Options/Options.hpp"
-#include "App/Constants.hpp"
 
 TEST_CASE("Installer and uninstaller flags match complete parameter names")
 {
-    opt::Parse(AnyFSE::App::Constants::UninstallerUpdateArguments);
+    opt::Parse(L"/s /u /v1");
     CHECK(opt::Silent());
     CHECK(opt::Update());
     CHECK(opt::Version1());

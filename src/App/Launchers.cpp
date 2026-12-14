@@ -124,7 +124,7 @@ namespace AnyFSE::App::Launchers
             {
                 log.Debug("Playnite is not portable, config is in %%APPDATA%%");
 
-                configPath = Paths::PlayniteConfigPath();
+                configPath = Paths::AppDataPath() / L"Playnite";
             }
 
             fs::path flagFile = configPath.append(L"safestart.flag");

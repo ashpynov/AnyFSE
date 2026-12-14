@@ -23,7 +23,7 @@ namespace ACSEFilter::Hook
             return 1;
         }
 
-        if (!PatchImport(targetModule, Constants::DeviceIoControlFunction, (void *)HookDeviceIoControl))
+        if (!PatchImport(targetModule, "DeviceIoControl", (void *)HookDeviceIoControl))
         {
             LOG(L"Failed to patch the target DeviceIoControl import.");
             return 1;

@@ -10,6 +10,12 @@ namespace AnyFSE::Installer::UninstallCleanup
     namespace c = App::Constants;
     static Logger log = LogManager::GetLogger("Uninstaller");
 
+    namespace
+    {
+        constexpr wchar_t LegacyTaskExe[] = L"AnyFSE.Task.exe";
+        constexpr wchar_t LegacyElevatedExe[] = L"AnyFSE.Elevated.exe";
+    }
+
     class DebugPrivilegeScope
     {
         HANDLE m_token = nullptr;
@@ -85,7 +91,7 @@ namespace AnyFSE::Installer::UninstallCleanup
             const DebugPrivilegeScope privilege;
             if (privilege.Error())
                 log.Warn(log.APIError(privilege.Error()), "Cannot enable SeDebugPrivilege; using existing process access rights");
-            const std::wstring names = std::wstring(c::AnyFseExe) + L";" + c::LegacyTaskExe + L";" + c::InjectorExe + L";" + c::LegacyElevatedExe;
+            const std::wstring names = std::wstring(c::AnyFseExe) + L";" + LegacyTaskExe + L";" + c::InjectorExe + L";" + LegacyElevatedExe;
             processesStopped = Process::KillAllByName(names);
             processError = processesStopped ? ERROR_SUCCESS : GetLastError();
         }

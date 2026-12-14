@@ -99,9 +99,9 @@ namespace AnyFSE::Tools::Paths
         return path;
     }
 
-    const fs::path &PlayniteConfigPath()
+    const fs::path &AppDataPath()
     {
-        static const fs::path path = ExpandPath(c::PlayniteConfigPath);
+        static const fs::path path = ExpandPath(L"%APPDATA%");
         return path;
     }
 

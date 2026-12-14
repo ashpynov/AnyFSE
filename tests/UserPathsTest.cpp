@@ -76,7 +76,7 @@ TEST_CASE("Paths use the process environment and effective user identity")
     *GetSidSubAuthority(adminSid, 1) = 1002;
     namespace p = AnyFSE::Tools::Paths;
     const std::wstring profile = scenario == "normal" ? L"C:\\Users\\Caller" : L"C:\\Users\\Administrator";
-    CHECK(p::PlayniteConfigPath() == profile + L"\\AppData\\Roaming\\Playnite");
+    CHECK(p::AppDataPath() == profile + L"\\AppData\\Roaming");
     CHECK(p::AllyProfileRootPath() == std::filesystem::path(profile)
         / L"AppData\\Local\\Packages\\B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy\\LocalState\\GamepadCustomize");
     CHECK(p::ExpandPath(L"%USERPROFILE%") == profile);
@@ -99,7 +99,7 @@ TEST_CASE("Paths use the process environment and effective user identity")
     const PathGetter getters[] = {
         p::UserTempPath, p::PackagePath, p::ConfigPath, p::LogsPath, p::TempPath,
         p::DumpsPath, p::SplashDefaultPath, p::ExeFileName, p::ExePath, p::InstallPath,
-        p::HomeAppPath, p::AppPath, p::DataPath, p::PlayniteConfigPath, p::AllyProfileRootPath
+        p::HomeAppPath, p::AppPath, p::DataPath, p::AppDataPath, p::AllyProfileRootPath
     };
     std::vector<const std::filesystem::path *> cached;
     for (PathGetter getter : getters)

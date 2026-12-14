@@ -18,6 +18,7 @@ namespace AnyFSE::Installer::ScheduledTask
 {
     namespace c = App::Constants;
 
+    constexpr wchar_t AnyFseTaskArgument[] = L"/task=$(Arg0) /event=$(Arg1)";
     constexpr wchar_t SystemAccountSid[] = L"S-1-5-18";
     constexpr wchar_t UsersGroupSid[] = L"S-1-5-32-545";
     constexpr wchar_t TaskSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;BU)";
@@ -76,7 +77,7 @@ namespace AnyFSE::Installer::ScheduledTask
         TRY(actions->Create(TASK_ACTION_EXEC, &action));
         TRY(action.As(&executableAction));
         TRY(executableAction->put_Path(_bstr_t(executable.c_str())));
-        TRY(executableAction->put_Arguments(_bstr_t(c::AnyFseTaskArgument)));
+        TRY(executableAction->put_Arguments(_bstr_t(AnyFseTaskArgument)));
         TRY(executableAction->put_WorkingDirectory(_bstr_t(installPath.c_str())));
     }
 

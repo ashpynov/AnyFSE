@@ -23,7 +23,6 @@
 
 #include <windows.h>
 #include <commctrl.h>
-#include <shellapi.h>
 #include <shlobj.h>
 #include <objbase.h>
 #include <string>
@@ -34,7 +33,6 @@
 
 #include "Tools/Process.hpp"
 #include "Tools/Unicode.hpp"
-#include "Tools/Registry.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Localization.hpp"
 #include "App/Constants.hpp"
@@ -48,7 +46,6 @@
 
 namespace AnyFSE::Installer
 {
-    namespace fs = std::filesystem;
     static Logger log = LogManager::GetLogger("Installer");
 
     std::list<HWND> AppInstaller::CreatePage()
@@ -354,30 +351,6 @@ namespace AnyFSE::Installer
         }
     }
 
-    bool AppInstaller::DeleteOldVersion()
-    {
-        const std::wstring uninstaller = Registry::ReadString(registryPath, L"UninstallString");
-        const std::wstring installedVersion = Registry::ReadString(registryPath, App::Constants::UninstallDisplayVersionRegValue);
-        std::error_code error;
-        if (uninstaller.empty() || !fs::exists(uninstaller, error))
-        {
-            return true;
-        }
-        // Execute uninstaller
-        SHELLEXECUTEINFO sei = { sizeof(sei) };
-        sei.lpFile = uninstaller.c_str();
-        sei.lpParameters = SelectUninstallArguments(installedVersion);
-        sei.nShow = SW_HIDE;
-        sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-
-        if (ShellExecuteEx(&sei) && sei.hProcess)
-        {
-            WaitForSingleObject(sei.hProcess, INFINITE);
-            CloseHandle(sei.hProcess);
-        }
-        return true;
-    }
-
 #ifdef OFFLINE_INSTALLER
     bool AppInstaller::ExtractEmbeddedZip(const std::wstring &path)
     {
@@ -421,6 +394,12 @@ namespace AnyFSE::Installer
         return success;
     }
 #else
+    namespace
+    {
+        constexpr wchar_t GitHubReleaseRoot[] = L"https://github.com/ashpynov/AnyFSE/releases/download/v";
+        constexpr wchar_t CodebergReleaseRoot[] = L"https://codeberg.org/ashpynov/AnyFSE/releases/download/v";
+    }
+
     bool AppInstaller::DownloadFiles(const std::wstring &path)
     {
         try {
@@ -428,9 +407,9 @@ namespace AnyFSE::Installer
         } catch (const std::filesystem::filesystem_error&) {
             throw std::exception("Cannot create binary folder");
         }
-        const std::wstring rootPath = std::wstring(App::Constants::GitHubReleaseRoot) + Unicode::to_wstring(APP_VERSION);
-        const std::wstring rootPathAlt = std::wstring(App::Constants::CodebergReleaseRoot) + Unicode::to_wstring(APP_VERSION);
-        const std::wstring zipName = std::wstring(App::Constants::ReleaseZipPrefix) + Unicode::to_wstring(APP_VERSION) + App::Constants::ZipExtension;
+        const std::wstring rootPath = std::wstring(GitHubReleaseRoot) + Unicode::to_wstring(APP_VERSION);
+        const std::wstring rootPathAlt = std::wstring(CodebergReleaseRoot) + Unicode::to_wstring(APP_VERSION);
+        const std::wstring zipName = L"AnyFSE." + Unicode::to_wstring(APP_VERSION) + L".zip";
         const std::wstring zipArchive = path + L"\\" + zipName;
 
         HRESULT hr = URLDownloadToFileW(

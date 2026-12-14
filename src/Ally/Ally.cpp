@@ -27,6 +27,9 @@ using namespace AnyFSE::App;
 
 namespace Ally
 {
+    static Logger log = LogManager::GetLogger("Background");
+
+#ifndef ANYFSE_SETTINGS
     struct ControlModeHotkey
     {
         int id;
@@ -36,7 +39,6 @@ namespace Ally
         const char* combination;
     };
 
-    static Logger log = LogManager::GetLogger("Background");
     static constexpr int HotkeyEnterFSEWithReboot = (int)GamingExperience::ConfirmationMode::Reboot;
     static constexpr int HotkeyEnterFSENow = (int)GamingExperience::ConfirmationMode::Now;
     static constexpr UINT ControlModeModifiers = MOD_WIN | MOD_ALT | MOD_CONTROL | MOD_NOREPEAT;
@@ -98,6 +100,7 @@ namespace Ally
 
         return rebootRegistered || nowRegistered || profileRegistered;
     }
+#endif
 
     bool IsSupported()
     {
@@ -237,6 +240,7 @@ namespace Ally
         return false;
     }
 
+#ifndef ANYFSE_SETTINGS
     void Load()
     {
         Config::Load();
@@ -593,6 +597,7 @@ namespace Ally
         log.Trace("Exit HID and hotkey sink thread");
         return 0;
     }
+#endif
 
     bool SetACSEFilterOptions(DWORD options)
     {
@@ -691,6 +696,7 @@ namespace Ally
             && FindWindow(Constants::BackgroundWindowClass, NULL) == NULL;
     }
 
+#ifndef ANYFSE_SETTINGS
     bool SetupListener()
     {
         DWORD threadId = 0;
@@ -706,4 +712,5 @@ namespace Ally
         }
         return true;
     }
+#endif
 }

@@ -63,10 +63,6 @@ namespace Ally
     HANDLE FindHIDDevice(std::wstring* path = nullptr);
     bool GetRawInputDevice(HANDLE hDevice, HWND hWnd, RAWINPUTDEVICE *pRid);
 
-    inline std::map<Ally::EventCode,  std::function<void()>> ButtonBind;
-    void Load();
-    DWORD WINAPI Background(LPVOID lpParam);
-
     void EnableACSEInjector(bool bEnable);
     bool SetACSEFilterOptions(DWORD options);
     bool IsNativeHandlerEnabled();
@@ -75,14 +71,20 @@ namespace Ally
 
     bool EnsureBackground();
     bool CheckListener();
-    bool SetupListener();
-    bool WaitListener();
 
     RogAllyVersion GetRogAllyVersion();
     bool IsXBoxRogAlly();
 
+#ifndef ANYFSE_SETTINGS
+    inline std::map<Ally::EventCode, std::function<void()>> ButtonBind;
+    void Load();
+    DWORD WINAPI Background(LPVOID lpParam);
+    bool SetupListener();
+    bool WaitListener();
+
     void OnInput(bool hidEnabled, HANDLE hDevice, HRAWINPUT rawInput, bool* pbModePressed, Controller& controller,
                  HWND hwnd, EventCode& pressedKey);
     void OnHotkey(int id);
+#endif
 
 }
