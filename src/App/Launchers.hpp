@@ -30,6 +30,7 @@ namespace AnyFSE::App::Launchers
 {
     void PlayniteOnBoot();
     void PlayniteOnStarted();
+    void GeForceOnStarted();
 
     bool WaitLauncherExit();
 
@@ -40,6 +41,7 @@ namespace AnyFSE::App::Launchers
     bool IsLauncherInTray();
 
     void FocusLauncher();
+    void FitLauncherWindowToMonitor(HWND hWnd = NULL);
     HWND GetLauncherWindow(bool includeMinimized, bool includeTray = false);
     HWND GetLauncherWindow(const Configuration::LauncherConfig &launcher, bool includeMinimized, bool includeTray = false);
     bool HasLauncherProcess();

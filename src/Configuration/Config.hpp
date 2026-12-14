@@ -53,7 +53,8 @@ namespace AnyFSE::Configuration
         Cortex,
         PocketDeck,
         ShiftGameLauncher,
-        Heronite
+        Heronite,
+        GeForceNow
     };
 
     struct LauncherConfig
