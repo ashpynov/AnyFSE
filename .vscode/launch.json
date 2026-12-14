@@ -75,10 +75,10 @@
             "name": "Debug Uninstaller",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "unins000.exe",
-            "args": ["/s", "/u"],
+            "program": "${workspaceFolder}/build/Debug/unins000.exe",
+            "args": [],
             "stopAtEntry": false,
-            "cwd": "${workspaceFolder}/bin/Debug",
+            "cwd": "${workspaceFolder}/build/Debug",
             "environment": [],
             "preLaunchTask": "Build AnyFSE.Uninstaller Debug"
         }

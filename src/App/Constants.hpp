@@ -37,6 +37,7 @@ namespace AnyFSE::App::Constants
 
     inline constexpr wchar_t EventPrefix[] = L"Global\\AnyFSE.Task.";
     inline constexpr wchar_t SystemHelperTaskName[] = L"AnyFSE System Helper";
+    inline constexpr wchar_t SystemCountInstallations[] = L"count-installations";
     inline constexpr wchar_t SystemDevModeEnable[] = L"devmode-enable";
     inline constexpr wchar_t SystemDevModeDisable[] = L"devmode-disable";
     inline constexpr wchar_t TaskSchedulerRoot[] = L"\\";

@@ -28,6 +28,7 @@
 #include "Tools/Localization.hpp"
 #include "FluentDesign/Theme.hpp"
 #include "FluentDesign/Button.hpp"
+#include "FluentDesign/CheckBox.hpp"
 #include "FluentDesign/TextBox.hpp"
 #include "FluentDesign/Static.hpp"
 
@@ -50,7 +51,8 @@ namespace AnyFSE::Installer
     {
         Full,
         Downgrade,
-        Update
+        Update,
+        CurrentUser
     };
 
     class AppUninstaller
@@ -58,7 +60,6 @@ namespace AnyFSE::Installer
         private:
 
         public:
-            INT_PTR Show(HINSTANCE hInstance, UninstallMode mode = UninstallMode::Full);
             void Uninstall(UninstallMode mode = UninstallMode::Full);
 
             enum Pages : int
@@ -71,11 +72,15 @@ namespace AnyFSE::Installer
                 Count
             };
 
+            INT_PTR Show(HINSTANCE hInstance, UninstallMode mode, Pages initialPage);
+
             AppUninstaller()
                 : m_theme()
                 , m_captionStatic(m_theme)
                 , m_textStatic(m_theme)
                 , m_imageStatic(m_theme)
+                , m_currentUserRadio(m_theme)
+                , m_allUsersRadio(m_theme)
                 , m_leftButton(m_theme)
                 , m_rightButton(m_theme)
                 , m_languageButton(m_theme)
@@ -85,11 +90,12 @@ namespace AnyFSE::Installer
         private:
             HINSTANCE m_hInstance = nullptr;
             HWND m_hDialog = nullptr;
+            Pages m_initialPage = Welcome;
             UninstallMode m_mode = UninstallMode::Full;
             std::list<std::wstring> m_progressStatus;
 
             const int Layout_DialogWidth = 540;
-            const int Layout_DialogHeight = 280;
+            const int Layout_DialogHeight = 344;
             const int Layout_Margins = 16;
             const int Layout_ImageWidth = 48;
             const int Layout_ImageTop = 6;
@@ -102,7 +108,6 @@ namespace AnyFSE::Installer
             const wchar_t * Icon_Delete = L"C:\\Windows\\system32\\imageres.dll,-55";
             const wchar_t * Icon_Progress = L"C:\\Windows\\system32\\imageres.dll,-5357";
             const wchar_t * Icon_Error = L"C:\\Windows\\system32\\imageres.dll,-98";
-            const wchar_t * Icon_Permission = L"C:\\Windows\\system32\\imageres.dll,-105";
             const wchar_t * Icon_Done = L"C:\\Windows\\system32\\imageres.dll,-1400";
 
             Theme m_theme;
@@ -112,6 +117,8 @@ namespace AnyFSE::Installer
             Static m_imageStatic;
             Static m_captionStatic;
             Static m_textStatic;
+            CheckBox m_currentUserRadio;
+            CheckBox m_allUsersRadio;
             Button m_leftButton;
             Button m_rightButton;
             Button m_languageButton;
@@ -132,14 +139,16 @@ namespace AnyFSE::Installer
                 const std::wstring &buttonLeft=L"",
                 const std::function<void()> &callbackLeft=[](){}
             );
+            void ShowWelcomeControls(bool show);
             void ShowWelcomePage();
             void ShowProgressPage();
+            void ShowPermissionError();
             void RefreshProgress();
             std::wstring GetProgressText(int lines = 5) const;
             void SetCurrentProgress(const std::wstring &status);
             void CheckSuccess(bool success);
             void ShowCompletePage();
-            void ShowErrorPage(const std::wstring& caption, const std::wstring& text, const std::wstring& icon = L"");
+            void ShowErrorPage(const std::wstring& text);
             void PopulateLanguageMenu();
             void OnSelectLanguage(const std::wstring &localeCode);
             void UpdateDialogTitle();
@@ -151,6 +160,8 @@ namespace AnyFSE::Installer
             void DrawDialog(HDC hdc, RECT clientRect);
 
             void OnCancel();
+            bool CanRemoveCurrentUser() const;
+            void OnConfirmUninstall();
             void OnUninstall();
             std::list<std::wstring> ListDir(const std::wstring &path, const std::wstring &mask);
             bool CanDeleteFile(const std::wstring& name);

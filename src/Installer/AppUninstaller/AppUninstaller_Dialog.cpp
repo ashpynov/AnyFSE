@@ -26,17 +26,24 @@
 #include "Installer/Resource.h"
 #include "Logging/LogManager.hpp"
 #include "Tools/DoubleBufferedPaint.hpp"
+#include "Tools/Process.hpp"
 #include "Tools/Window.hpp"
 #include "Tools/Localization.hpp"
 
 namespace AnyFSE::Installer
 {
+    namespace
+    {
+        constexpr UINT StartUninstallMessage = WM_APP + 1;
+    }
+
     static Logger log = LogManager::GetLogger("Uninstaller");
 
-    INT_PTR AppUninstaller::Show(HINSTANCE hInstance, UninstallMode mode)
+    INT_PTR AppUninstaller::Show(HINSTANCE hInstance, UninstallMode mode, Pages initialPage)
     {
         m_hInstance = hInstance;
         m_mode = mode;
+        m_initialPage = initialPage;
 
         Tools::Localization::InitializeFromLocales();
 
@@ -130,6 +137,17 @@ namespace AnyFSE::Installer
             }
             return TRUE;
 
+        case StartUninstallMessage:
+            if (m_initialPage == Progress)
+            {
+                m_initialPage = None;
+                // The posted message can arrive before the modal loop shows the dialog.
+                Process::BringWindowToForeground(hwnd, SW_SHOWNORMAL);
+                RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+                OnUninstall();
+            }
+            return TRUE;
+
         case WM_COMMAND:
             switch (LOWORD(wParam))
             {
@@ -183,7 +201,15 @@ namespace AnyFSE::Installer
         CreatePage();
         UpdateDialogTitle();
 
-        ShowWelcomePage();
+        if (m_initialPage == Error)
+            ShowPermissionError();
+        else if (m_initialPage == Progress)
+        {
+            ShowProgressPage();
+            PostMessage(hwnd, StartUninstallMessage, 0, 0);
+        }
+        else
+            ShowWelcomePage();
     }
 
     void AppUninstaller::OnPaint(HWND hwnd, HDC targetDC)
@@ -214,10 +240,10 @@ namespace AnyFSE::Installer
             FillRect(hdc, &clientRect, hBrush);
             DeleteObject(hBrush);
 
-            if ( child == GetFocus())
-            {
-                m_theme.DrawChildFocus(hdc, child, child);
-            }
+            // The outer focus frame can cross the description and adjacent controls.
+            HWND focused = GetFocus();
+            if (focused && GetParent(focused) == m_hDialog)
+                m_theme.DrawChildFocus(hdc, child, focused);
         }
         else
         {

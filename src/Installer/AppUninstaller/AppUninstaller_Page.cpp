@@ -61,12 +61,38 @@ namespace AnyFSE::Installer
             m_theme.DpiScale(Layout_CaptionHeight)
         ));
 
-        page.push_back( m_textStatic.Create(m_hDialog,
-            rc.left,
-            rc.top + m_theme.DpiScale(Layout_CaptionHeight),
-            width,
-            rc.bottom - rc.top - m_theme.DpiScale(Layout_CaptionHeight + Layout_ButtonHeight + Layout_ButtonPadding)
-        ));
+        const int radioHeight = m_theme.DpiScale(Layout_ButtonHeight);
+        const int textTop = rc.top + m_theme.DpiScale(Layout_CaptionHeight);
+        const int radioTop = textTop + m_theme.DpiScale(34);
+        const int radioIndent = m_theme.DpiScale(8);
+
+        const auto selectRadio = [](CheckBox& radio, CheckBox& other)
+        {
+            // BM_SETCHECK clears WS_TABSTOP on the unchecked radio, but keyboard navigation needs both.
+            other.SetCheck(false).SetTabStop(true);
+            radio.SetCheck(true).SetTabStop(true);
+        };
+        const auto createRadio = [&](CheckBox& radio, CheckBox& other, int top)
+        {
+            HWND hwnd = radio.Create(m_hDialog, rc.left + radioIndent, top, width - radioIndent, radioHeight).GetHwnd();
+            SendMessage(hwnd, BM_SETSTYLE, BS_RADIOBUTTON, FALSE);
+            radio.OnButtonDown = [selectRadio, &radio, &other]() { selectRadio(radio, other); };
+            page.push_back(hwnd);
+        };
+        createRadio(m_currentUserRadio, m_allUsersRadio, radioTop);
+        createRadio(m_allUsersRadio, m_currentUserRadio, radioTop + radioHeight);
+        const bool canRemoveCurrentUser = m_initialPage == Welcome && m_mode == UninstallMode::Full && CanRemoveCurrentUser();
+        m_currentUserRadio.Enable(canRemoveCurrentUser);
+        if (canRemoveCurrentUser)
+            selectRadio(m_currentUserRadio, m_allUsersRadio);
+        else
+            selectRadio(m_allUsersRadio, m_currentUserRadio);
+
+        // Keep the description behind the radio buttons in the gap between paragraphs.
+        HWND description = m_textStatic.Create(m_hDialog, rc.left, textTop, width,
+            rc.bottom - textTop - m_theme.DpiScale(Layout_ButtonHeight + Layout_ButtonPadding));
+        SetWindowLongPtr(description, GWL_STYLE, GetWindowLongPtr(description, GWL_STYLE) | WS_CLIPSIBLINGS);
+        page.push_back(description);
 
         page.push_back( m_leftButton.Create(m_hDialog,
             rc.right - m_theme.DpiScale(Layout_ButtonWidth * 2 + Layout_ButtonPadding),
@@ -152,20 +178,36 @@ namespace AnyFSE::Installer
         RedrawWindow(m_hDialog, NULL, NULL, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
     }
 
+    void AppUninstaller::ShowWelcomeControls(bool show)
+    {
+        m_languageButton.Show(show);
+        m_currentUserRadio.Show(show);
+        m_allUsersRadio.Show(show);
+    }
+
     void AppUninstaller::ShowWelcomePage()
     {
-        m_languageButton.Show(true);
+        m_currentUserRadio.SetText(Translate(L"uninstallCurrentUser"));
+        m_allUsersRadio.SetText(Translate(L"uninstallAllUsers"));
+        ShowWelcomeControls(true);
         ShowPage(Icon_Delete,
             Translate(L"uninstallerWelcomeCaption"),
             Translate(L"uninstallerWelcomeDescription"),
             Translate(L"cancelBtn"), delegate(OnCancel),
-            Translate(L"uninstallBtn"), delegate(OnUninstall)
+            Translate(L"uninstallBtn"), delegate(OnConfirmUninstall)
         );
+    }
+
+    void AppUninstaller::ShowPermissionError()
+    {
+        ShowErrorPage(Translate(L"insufficientPermissionsCaption") + L"\n\n" + Translate(L"uninstallPermissionsDescription"));
+        Process::BringWindowToForeground(m_hDialog, SW_RESTORE);
+        SendMessage(m_hDialog, WM_NEXTDLGCTL, (WPARAM)m_rightButton.GetHwnd(), TRUE);
     }
 
     void AppUninstaller::ShowProgressPage()
     {
-        m_languageButton.Show(false);
+        ShowWelcomeControls(false);
         ShowPage(Icon_Progress,
             Translate(L"uninstallerProgressCaption"),
             Translate(L"progressPreparation"),
@@ -216,19 +258,19 @@ namespace AnyFSE::Installer
 
     void AppUninstaller::ShowCompletePage()
     {
-        m_languageButton.Show(false);
+        ShowWelcomeControls(false);
         ShowPage(Icon_Done,
             Translate(L"doneBtn"),
-            Translate(L"uninstallerDoneDescription"),
+            Translate(m_mode == UninstallMode::CurrentUser ? L"uninstallerCurrentUserDoneDescription" : L"uninstallerDoneDescription"),
             Translate(L"doneBtn"), delegate(OnDone)
         );
     }
 
-    void AppUninstaller::ShowErrorPage(const std::wstring &caption, const std::wstring &text, const std::wstring &icon)
+    void AppUninstaller::ShowErrorPage(const std::wstring &text)
     {
-        m_languageButton.Show(false);
-        ShowPage(icon.empty() ? Icon_Error : icon,
-                 caption,
+        ShowWelcomeControls(false);
+        ShowPage(Icon_Error,
+                 Translate(L"uninstallationErrorCaption"),
                  text,
                  Translate(L"closeBtn"), delegate(OnCancel));
         std::error_code error;

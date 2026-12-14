@@ -9,6 +9,7 @@ namespace AnyFSE::Tools::Elevated
     bool EnableGamingHandheld();
     bool RestoreGamingPC();
     bool SetDevMode(bool enable);
+    HRESULT CountInstallations();
     HRESULT HasRegistration();
     HRESULT RegisterDialog();
     HRESULT RegisterSilent();

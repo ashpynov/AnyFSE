@@ -43,6 +43,7 @@ namespace AnyFSE::App::Launchers
 {
     void PlayniteOnBoot() {}
     void PlayniteOnStarted() {}
+    void GeForceOnStarted() {}
     bool PlayniteSwapLauncher() { return false; }
     bool SteamSwapLauncher() { return false; }
     void FocusLauncher() {}

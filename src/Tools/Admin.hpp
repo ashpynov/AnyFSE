@@ -29,7 +29,6 @@
 
 namespace AnyFSE::Tools::Admin
 {
-    BOOL IsRunningAsAdministrator();
     bool IsAdminGroupUser();
 }
 

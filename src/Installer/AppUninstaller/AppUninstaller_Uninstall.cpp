@@ -31,6 +31,8 @@
 #include "Tools/Paths.hpp"
 #include "Tools/Packages.hpp"
 #include "Tools/Com.hpp"
+#include "Installer/Admin.hpp"
+#include "Tools/Elevated.hpp"
 #include "App/Constants.hpp"
 #include "App/Task/Task.hpp"
 #include "Installer/ScheduledTask.hpp"
@@ -42,6 +44,42 @@ namespace AnyFSE::Installer
 
     static Logger log = LogManager::GetLogger("Uninstaller");
 
+    bool AppUninstaller::CanRemoveCurrentUser() const
+    {
+        try
+        {
+            if (!Packages::IsPackageInstalled(Paths::PackageFamilyName()))
+                return false;
+
+            const HRESULT count = Elevated::CountInstallations();
+            if (FAILED(count))
+                log.Error("Cannot count installations: 0x%08lX", (unsigned long)count);
+            return count >= 2;
+        }
+        catch (const std::exception &error)
+        {
+            log.Error(error, "Cannot check current user registration");
+            return false;
+        }
+    }
+
+    void AppUninstaller::OnConfirmUninstall()
+    {
+        if (m_mode == UninstallMode::Full && m_currentUserRadio.GetCheck())
+            m_mode = UninstallMode::CurrentUser;
+
+        if (m_mode == UninstallMode::Full && !Admin::IsRunningAsAdministrator())
+        {
+            const DWORD error = Admin::RestartElevated(Constants::RemoveAllArgument, m_hDialog);
+            if (error == ERROR_SUCCESS)
+                OnDone();
+            else
+                ShowPermissionError();
+            return;
+        }
+        OnUninstall();
+    }
+
     void AppUninstaller::Uninstall(UninstallMode mode)
     {
         m_mode = mode;
@@ -52,6 +90,17 @@ namespace AnyFSE::Installer
         log.Info("Starting uninstallation, mode %d", (int)mode);
         if (m_hDialog)
             ShowProgressPage();
+
+        if (mode == UninstallMode::CurrentUser)
+        {
+            SetCurrentProgress(Translate(L"progressRemoveLauncherRegistration"));
+            CheckSuccess(Packages::RemovePackage(Paths::HomeAppPackageFamilyName()));
+            SetCurrentProgress(Translate(L"progressRemoveAnyFSERegistration"));
+            CheckSuccess(Packages::RemovePackage(Paths::PackageFamilyName()));
+            log.Info("Current user uninstallation completed");
+            LogManager::DeleteLog();
+            return;
+        }
 
         SetCurrentProgress(Translate(L"progressDeleteHelperTasks"));
         ScheduledTask::Delete(c::AnyFseTaskName);
@@ -115,7 +164,7 @@ namespace AnyFSE::Installer
         catch(const std::exception& e)
         {
             log.Error(e, "Uninstallation failed");
-            ShowErrorPage(Translate(L"uninstallationErrorCaption"), GetProgressText(4) + Unicode::to_wstring(e.what()));
+            ShowErrorPage(GetProgressText(4) + Unicode::to_wstring(e.what()));
             return;
         }
         ShowCompletePage();

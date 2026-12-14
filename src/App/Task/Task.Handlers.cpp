@@ -23,6 +23,11 @@ namespace AnyFSE::App::Task
         return HRESULT_FROM_WIN32(Process::StartProcess(Paths::InstallPath() / c::AnyFseExe, c::RegisterArgument));
     }
 
+    HRESULT CountInstallations()
+    {
+        return (HRESULT)Packages::CountInstalledUsers(c::PackageNamePrefix, c::HomeAppPackageNamePrefix, c::PackagePublisherId);
+    }
+
     HRESULT HasRegistration()
     {
         return Packages::IsPackageInstalled(Paths::PackageFamilyName()) ? S_OK : S_FALSE;

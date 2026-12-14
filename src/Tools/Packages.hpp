@@ -47,6 +47,7 @@ namespace AnyFSE::Tools::Packages
     std::vector<uint8_t> GetAppDisplayLogoRawBytes(const std::wstring &appUserModelID, int size);
     std::vector<DWORD> GetAppProcessIds(const std::wstring &appUserModelID);
     std::vector<std::wstring> GetNativeLaunchers();
+    size_t CountInstalledUsers(const std::wstring &prefix, const std::wstring &excludedPrefix, const std::wstring &publisherId);
     bool IsPackageInstalled(const std::wstring &packageFamilyName, bool allUsers = false);
     std::string GetPackageVersion(const std::wstring &packageFamilyName);
     void CreateLink(const std::filesystem::path &sourceDirectory, const std::filesystem::path &fileName,

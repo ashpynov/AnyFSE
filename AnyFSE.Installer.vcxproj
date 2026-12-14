@@ -125,7 +125,7 @@
     <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Migrate.cpp" />
     <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Page.cpp" />
     <ClCompile Include="src\Installer\AppInstaller\AppInstaller_Tools.cpp" />
-    <ClCompile Include="src\Tools\Admin.cpp" />
+    <ClCompile Include="src\Installer\Admin.cpp" />
     <ClCompile Include="src\Options\Options.cpp" />
     <ClCompile Include="src\Installer\AppInstaller\Zip.cpp" />
     <ClCompile Include="src\Tools\miniz\miniz.c" />

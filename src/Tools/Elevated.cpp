@@ -165,6 +165,7 @@ namespace AnyFSE::Tools::Elevated
         return SUCCEEDED(Call(enable ? c::SystemDevModeEnable : c::SystemDevModeDisable, true));
     }
 
+    HRESULT CountInstallations() { return Call(c::SystemCountInstallations, true); }
     HRESULT HasRegistration() { return Call(c::ElevatedHasRegistration); }
     HRESULT RegisterDialog() { return Call(c::ElevatedRegisterDialog); }
     HRESULT RegisterSilent() { return Call(c::ElevatedRegisterSilent, false, 120000); }

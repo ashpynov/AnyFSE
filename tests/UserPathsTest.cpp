@@ -93,6 +93,8 @@ TEST_CASE("Paths use the process environment and effective user identity")
     }
     const std::wstring id = p::UserId();
     CHECK(id == (scenario == "normal" || scenario == "impersonated" ? L"a149b39a9a9cfe" : L"4716002751c2afb3"));
+    CHECK(p::HomeAppPackageFamilyName() == L"ArtemShpynov.AnyFSE.HomeApp." + id + L"_by4wjhxmygwn4");
+    CHECK(p::PackageFamilyName() == L"ArtemShpynov.AnyFSE." + id + L"_by4wjhxmygwn4");
     CHECK(p::AppPath().parent_path() == std::filesystem::path(profile) / L"AppData\\Local\\Packages");
 
     typedef const std::filesystem::path &(*PathGetter)();

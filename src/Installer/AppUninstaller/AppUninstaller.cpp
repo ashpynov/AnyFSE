@@ -27,6 +27,8 @@
 #include "AppUninstaller.hpp"
 #include "Logging/LogManager.hpp"
 #include "Options/Options.hpp"
+#include "Installer/Constants.hpp"
+#include "Installer/Admin.hpp"
 
 #pragma comment(lib, "Shell32.lib")
 #pragma comment(lib, "Ole32.lib")
@@ -50,6 +52,19 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
             : opt::Version1() ? AnyFSE::Installer::UninstallMode::Update
             : AnyFSE::Installer::UninstallMode::Downgrade;
 
+        namespace c = AnyFSE::Installer::Constants;
+        const bool removeAll = opt::HasParam(c::RemoveAllArgument + 1);
+        namespace installer = AnyFSE::Installer;
+        installer::AppUninstaller::Pages initialPage = removeAll ? installer::AppUninstaller::Progress : installer::AppUninstaller::Welcome;
+        DWORD elevationError = ERROR_SUCCESS;
+        if ((removeAll || opt::Silent() || opt::Update()) && !installer::Admin::IsRunningAsAdministrator())
+        {
+            elevationError = installer::Admin::RestartElevated(lpCmdLine, nullptr, opt::Silent());
+            if (opt::Silent() || elevationError == ERROR_SUCCESS)
+                return (int)elevationError;
+            initialPage = installer::AppUninstaller::Error;
+        }
+
         if (opt::Silent())
         {
             AnyFSE::Installer::AppUninstaller().Uninstall(mode);
@@ -61,7 +76,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
         icex.dwICC = ICC_STANDARD_CLASSES;
         InitCommonControlsEx(&icex);
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        return (int)AnyFSE::Installer::AppUninstaller().Show(hInstance, mode);
+        const INT_PTR result = installer::AppUninstaller().Show(hInstance, mode, initialPage);
+        return elevationError == ERROR_SUCCESS ? (int)result : (int)elevationError;
     }
     catch (const std::exception &error)
     {

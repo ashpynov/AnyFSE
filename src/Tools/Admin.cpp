@@ -1,52 +1,24 @@
-// MIT License
-//
-// Copyright (c) 2025 Artem Shpynov
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in all
-// copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
-//
-
 #include "Admin.hpp"
+#include <system_error>
 
 namespace AnyFSE::Tools::Admin
 {
-    BOOL IsRunningAsAdministrator()
+    bool IsAdminGroupUser()
     {
-        BOOL fRet = FALSE;
-        HANDLE hToken = NULL;
+        HANDLE tokenHandle = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tokenHandle))
+            throw std::system_error((int)GetLastError(), std::system_category(), "Cannot open the current user token");
 
-        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken))
-        {
-            TOKEN_ELEVATION Elevation;
-            DWORD cbSize = sizeof(TOKEN_ELEVATION);
+        TOKEN_ELEVATION_TYPE elevationType = TokenElevationTypeDefault;
+        TOKEN_ELEVATION elevation{};
+        DWORD size = 0;
+        const BOOL success = GetTokenInformation(tokenHandle, TokenElevationType, &elevationType, sizeof(elevationType), &size)
+            && GetTokenInformation(tokenHandle, TokenElevation, &elevation, sizeof(elevation), &size);
+        const DWORD error = success ? ERROR_SUCCESS : GetLastError();
+        CloseHandle(tokenHandle);
+        if (!success)
+            throw std::system_error((int)error, std::system_category(), "Cannot read user token elevation");
 
-            if (GetTokenInformation(hToken, TokenElevation, &Elevation, sizeof(Elevation), &cbSize))
-            {
-                fRet = Elevation.TokenIsElevated;
-            }
-        }
-
-        if (hToken)
-        {
-            CloseHandle(hToken);
-        }
-
-        return fRet;
+        return elevationType == TokenElevationTypeLimited || elevationType == TokenElevationTypeFull || elevation.TokenIsElevated != 0;
     }
-
 }

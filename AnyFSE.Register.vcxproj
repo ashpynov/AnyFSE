@@ -101,8 +101,7 @@
         <ClCompile Include="src\Installer\AppRegister\AppRegister*.cpp" />
         <ClCompile Include="src\Configuration\Config.cpp" />
         <ClCompile Include="src\Logging\*.cpp" />
-        <ClCompile Include="src\Tools\*.cpp" Exclude="src\Tools\Admin.cpp;src\Tools\Admin.User.cpp" />
-        <ClCompile Include="src\Tools\Admin.User.cpp" />
+        <ClCompile Include="src\Tools\*.cpp" Exclude="src\Tools\Admin.cpp" />
         <ClCompile Include="src\FluentDesign\*.cpp" />
     </ItemGroup>
     <ItemGroup>

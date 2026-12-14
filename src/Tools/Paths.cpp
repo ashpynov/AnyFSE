@@ -81,6 +81,12 @@ namespace AnyFSE::Tools::Paths
         return packageFamilyName;
     }
 
+    const std::wstring &HomeAppPackageFamilyName()
+    {
+        static const std::wstring family = std::wstring(c::HomeAppPackageNamePrefix) + UserId() + L"_" + c::PackagePublisherId;
+        return family;
+    }
+
     const std::wstring &AppUserModelId()
     {
         static const std::wstring appUserModelId = PackageFamilyName() + L"!" + c::PackageApplicationId;

@@ -288,6 +288,28 @@ namespace AnyFSE::Tools::Packages
 
     }
 
+    size_t CountInstalledUsers(const std::wstring &prefix, const std::wstring &excludedPrefix, const std::wstring &publisherId)
+    {
+        init_apartment();
+        PackageManager manager;
+        std::set<std::wstring> users;
+        for (const Package &package : manager.FindPackages())
+        {
+            const PackageId id = package.Id();
+            const std::wstring name(id.Name());
+            if (name.compare(0, prefix.size(), prefix) != 0 || name.compare(0, excludedPrefix.size(), excludedPrefix) == 0
+                || _wcsicmp(id.PublisherId().c_str(), publisherId.c_str()) != 0)
+                continue;
+
+            for (const PackageUserInformation &user : manager.FindUsers(id.FullName()))
+            {
+                if (user.InstallState() == PackageInstallState::Installed)
+                    users.emplace(user.UserSecurityId());
+            }
+        }
+        return users.size();
+    }
+
     bool IsPackageInstalled(const std::wstring &packageFamilyName, bool allUsers)
     {
         init_apartment(); // Initialize WinRT apartment for using WinRT APIs

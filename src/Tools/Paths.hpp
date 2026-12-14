@@ -9,6 +9,7 @@ namespace AnyFSE::Tools::Paths
     const std::wstring &UserId();
     const std::wstring &PackageName();
     const std::wstring &PackageFamilyName();
+    const std::wstring &HomeAppPackageFamilyName();
     const std::wstring &AppUserModelId();
 
     const fs::path &UserTempPath();

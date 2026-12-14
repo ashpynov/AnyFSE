@@ -51,6 +51,7 @@ namespace TestRegistration
 {
     static bool configured = false;
     static bool packageInstalled = false;
+    size_t installedUsers = 0;
     static int packageRemovals = 0;
     static bool removalSucceeds = true;
     static const std::wstring PackageFamily = L"AnyFSE.TestFamily";
@@ -129,6 +130,15 @@ namespace AnyFSE::Tools::Paths
 
 namespace AnyFSE::Tools::Packages
 {
+    size_t CountInstalledUsers(const std::wstring &prefix, const std::wstring &excludedPrefix, const std::wstring &publisherId)
+    {
+        namespace c = AnyFSE::App::Constants;
+        CHECK(prefix == c::PackageNamePrefix);
+        CHECK(excludedPrefix == c::HomeAppPackageNamePrefix);
+        CHECK(publisherId == c::PackagePublisherId);
+        return TestRegistration::installedUsers;
+    }
+
     bool RemovePackage(const std::wstring &family, bool preserveData)
     {
         CHECK(family == TestRegistration::PackageFamily);
@@ -689,6 +699,17 @@ TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion n
         CHECK(arguments.empty());
     }
     CHECK(WaitForSingleObject(completion.event.get(), 0) == (completionExpected ? WAIT_OBJECT_0 : WAIT_TIMEOUT));
+}
+
+TEST_CASE("The system task returns the installation count unchanged and signals completion")
+{
+    for (size_t count : {0, 1, 2, 5})
+    {
+        TestCompletion completion;
+        TestRegistration::installedUsers = count;
+        CHECK(TestOptions::Run(completion.Command(L"/task=count-installations")) == (HRESULT)count);
+        CHECK(WaitForSingleObject(completion.event.get(), 0) == WAIT_OBJECT_0);
+    }
 }
 
 TEST_CASE("HasRegistration checks the user package independently of configuration")

@@ -154,21 +154,40 @@ namespace FluentDesign
 
         Gdiplus::Pen borderPen(m_theme.GetColor(border), m_theme.DpiScaleF(1));
         Gdiplus::SolidBrush backgroundBrush(m_theme.GetColor(background));
-        Gdiplus::RoundRect(graphics, box, m_theme.DpiScaleF(Layout_CornerRadius), &backgroundBrush, borderPen);
+        const LONG_PTR type = GetWindowLongPtr(hWnd, GWL_STYLE) & BS_TYPEMASK;
+        const bool radio = type == BS_RADIOBUTTON || type == BS_AUTORADIOBUTTON;
 
-        if (checked)
+        if (radio)
         {
-            Gdiplus::Pen checkPen(m_theme.GetColor(enabled ? Theme::Colors::ToggleThumbOn : Theme::Colors::ToggleThumbOnDisabled),
-                                  m_theme.DpiScaleF(2));
-            checkPen.SetStartCap(Gdiplus::LineCapRound);
-            checkPen.SetEndCap(Gdiplus::LineCapRound);
-            checkPen.SetLineJoin(Gdiplus::LineJoinRound);
-            const Gdiplus::PointF points[] = {
-                { box.X + boxSize * 0.25f, box.Y + boxSize * 0.50f },
-                { box.X + boxSize * 0.43f, box.Y + boxSize * 0.68f },
-                { box.X + boxSize * 0.76f, box.Y + boxSize * 0.33f }
-            };
-            graphics.DrawLines(&checkPen, points, 3);
+            graphics.FillEllipse(&backgroundBrush, box);
+            graphics.DrawEllipse(&borderPen, box);
+
+            if (checked)
+            {
+                Gdiplus::SolidBrush dotBrush(m_theme.GetColor(enabled ? Theme::Colors::ToggleThumbOn : Theme::Colors::ToggleThumbOnDisabled));
+                Gdiplus::RectF dot = box;
+                dot.Inflate(m_theme.DpiScaleF(-5), m_theme.DpiScaleF(-5));
+                graphics.FillEllipse(&dotBrush, dot);
+            }
+        }
+        else
+        {
+            Gdiplus::RoundRect(graphics, box, m_theme.DpiScaleF(Layout_CornerRadius), &backgroundBrush, borderPen);
+
+            if (checked)
+            {
+                Gdiplus::Pen checkPen(m_theme.GetColor(enabled ? Theme::Colors::ToggleThumbOn : Theme::Colors::ToggleThumbOnDisabled),
+                                      m_theme.DpiScaleF(2));
+                checkPen.SetStartCap(Gdiplus::LineCapRound);
+                checkPen.SetEndCap(Gdiplus::LineCapRound);
+                checkPen.SetLineJoin(Gdiplus::LineJoinRound);
+                const Gdiplus::PointF points[] = {
+                    { box.X + boxSize * 0.25f, box.Y + boxSize * 0.50f },
+                    { box.X + boxSize * 0.43f, box.Y + boxSize * 0.68f },
+                    { box.X + boxSize * 0.76f, box.Y + boxSize * 0.33f }
+                };
+                graphics.DrawLines(&checkPen, points, 3);
+            }
         }
 
         if (!GetText().empty())

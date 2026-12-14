@@ -111,7 +111,7 @@ namespace AnyFSE::Tools::HomeApp
         {
 
             const std::wstring packageName = std::wstring(Constants::HomeAppPackageNamePrefix) + Paths::UserId();
-            const std::wstring packageFamilyName = packageName + L"_" + Constants::PackagePublisherId;
+            const std::wstring &packageFamilyName = Paths::HomeAppPackageFamilyName();
 
             const Tools::DevModeScope developerMode;
             const fs::path homeAppAssetsRoot = Paths::HomeAppPath() / Constants::AssetsDirectory;

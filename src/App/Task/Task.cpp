@@ -24,6 +24,7 @@ namespace AnyFSE::App::Task
         Register(c::ElevatedEnableGamingHandheld, EnableGamingHandheld);
         Register(c::ElevatedRestoreGamingPC, RestoreGamingPC);
         Register(c::ElevatedBackground, StartBackground);
+        Register(c::SystemCountInstallations, CountInstallations);
         Register(c::SystemDevModeEnable, EnableDevMode);
         Register(c::SystemDevModeDisable, DisableDevMode);
         Register(c::ElevatedRegisterDialog, RegisterDialog);

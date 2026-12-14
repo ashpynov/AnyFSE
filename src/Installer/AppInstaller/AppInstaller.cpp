@@ -32,7 +32,7 @@
 #include "Tools/Elevated.hpp"
 #include "Tools/Registry.hpp"
 #include "Options/Options.hpp"
-#include "Tools/Admin.hpp"
+#include "Installer/Admin.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
@@ -133,15 +133,10 @@ namespace AnyFSE::Installer
 
     bool AppInstaller::RestartElevated(const wchar_t *arguments)
     {
-        static constexpr wchar_t ElevationVerb[] = L"runas";
-        SHELLEXECUTEINFO info = {sizeof(info)};
-        info.lpVerb = ElevationVerb;
-        info.lpFile = Paths::ExeFileName().c_str();
-        info.lpParameters = arguments;
-        info.nShow = SW_SHOWNORMAL;
-        if (ShellExecuteEx(&info))
+        const DWORD error = Admin::RestartElevated(arguments);
+        if (error == ERROR_SUCCESS)
             return true;
-        log.Error(log.APIError(), "Cannot restart installer as administrator");
+        log.Error(Logger::APIError(error), "Cannot restart installer as administrator");
         MessageBox(nullptr, Translate(L"insufficientPermissionsDescription").c_str(),
             Translate(L"insufficientPermissionsCaption").c_str(), MB_OK | MB_ICONERROR);
         return false;

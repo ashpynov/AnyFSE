@@ -463,7 +463,6 @@ namespace FluentDesign
                 return This->OnTimer((UINT)wParam);
             case WM_MOUSEMOVE:
             case WM_MOUSELEAVE:
-            case WM_LBUTTONDOWN:
             case WM_LBUTTONUP:
                 This->HandleMouse(hWnd, uMsg);
                 return 0;
