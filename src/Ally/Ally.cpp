@@ -462,11 +462,27 @@ namespace Ally
         }
     }
 
+    namespace
+    {
+        GamingExperience& GetGamingExperience()
+        {
+            static GamingExperience experience;
+            return experience;
+        }
+    }
+
     void OnUser(HWND hwnd, bool& hidEnabled, HANDLE& hDevice, RAWINPUTDEVICE& rid, bool& bModePressed, Controller& controller, EventCode& pressedKey)
     {
         FinishPress(hwnd, pressedKey, false);
         const int previousMouseMode = Config::AllyHidModeMouse;
+        bool hadOnExperienseChanged = Config::Launcher.XboxModeChanged;
         Config::Load();
+        Config::LoadLauncherSettings();
+        if (hadOnExperienseChanged != Config::Launcher.XboxModeChanged)
+        {
+            GetGamingExperience().OnExperienseChanged = Config::Launcher.XboxModeChanged;
+        }
+
         log.Debug("Reloading listener settings: AllyControlModeHotkeys=%d", int(Config::AllyControlModeHotkeys));
         if (previousMouseMode != Config::AllyHidModeMouse || Config::AllyHidModeMouse == Config::MouseDisabled)
             controller.Stop();
@@ -498,7 +514,7 @@ namespace Ally
         if (hidEnabled && bModePressed && previousMouseMode != Config::AllyHidModeMouse && Config::AllyHidModeMouse != Config::MouseDisabled)
             controller.Start(Config::AllyHidModeMouse);
         bool hotkeysRegistered = UpdateHotkeys(hwnd);
-        if (!hidEnabled && !hotkeysRegistered)
+        if (!hidEnabled && !hotkeysRegistered && !Config::Launcher.XboxModeChanged)
         {
             PostQuitMessage(0);
         }
@@ -511,7 +527,7 @@ namespace Ally
             return 0;
 
         bool hidEnabled = (Config::AllyHidEnable || Config::AllyHidModeMouse) && Ally::IsSupported();
-        if (!hidEnabled && !Config::HotkeysEnable && !(Config::AllyControlModeHotkeys && Ally::IsSupported()))
+        if (!hidEnabled && !Config::Launcher.XboxModeChanged && !Config::HotkeysEnable && !(Config::AllyControlModeHotkeys && Ally::IsSupported()))
         {
             return -1;
         }
@@ -550,7 +566,7 @@ namespace Ally
         }
 
         bool hotkeysRegistered = UpdateHotkeys(hwnd);
-        if (!hidEnabled && !hotkeysRegistered)
+        if (!hidEnabled && !hotkeysRegistered && !Config::Launcher.XboxModeChanged)
         {
             DestroyWindow(hwnd);
             return -1;
@@ -563,6 +579,11 @@ namespace Ally
         bool bModePressed = false;
         Controller controller;
         EventCode pressedKey = Unknown;
+
+        if (Config::Launcher.XboxModeChanged)
+        {
+            GetGamingExperience().OnExperienseChanged = Config::Launcher.XboxModeChanged;
+        }
 
         while (GetMessage(&msg, NULL, 0, 0))
         {
@@ -691,7 +712,7 @@ namespace Ally
 
     bool CheckListener()
     {
-        return (Config::HotkeysEnable ||
+        return (Config::Launcher.XboxModeChanged || Config::HotkeysEnable ||
             ((Config::AllyHidEnable || Config::AllyHidModeMouse || Config::AllyControlModeHotkeys) && Ally::IsSupported()))
             && FindWindow(Constants::BackgroundWindowClass, NULL) == NULL;
     }

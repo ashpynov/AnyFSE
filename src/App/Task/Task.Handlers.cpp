@@ -48,6 +48,7 @@ namespace AnyFSE::App::Task
         }
 
         Config::Load();
+        Config::LoadLauncherSettings();
         Ally::SetACSEFilterOptions(Config::AllyHidEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
 
         if (FindWindow(c::BackgroundWindowClass, nullptr) || !Config::IsBackgroundEnabled())

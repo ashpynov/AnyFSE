@@ -310,7 +310,7 @@ namespace FluentDesign
             return 0;
 
         case WM_SETCURSOR:
-            if (m_enabled && OnLink.HasSubscribe())
+            if (m_enabled && OnLink)
             {
                 POINT pt;
                 GetCursorPos(&pt);
@@ -546,7 +546,7 @@ namespace FluentDesign
 
         if ( !m_description.empty())
         {
-            COLORREF descColor = m_enabled && OnLink.HasSubscribe() ? m_theme.GetColorRef(Theme::Colors::TextAccented)
+            COLORREF descColor = m_enabled && OnLink ? m_theme.GetColorRef(Theme::Colors::TextAccented)
                                                        : m_enabled  ? m_theme.GetColorRef(Theme::Colors::TextSecondary)
                                                                     : m_theme.GetColorRef(Theme::Colors::TextDisabled);
             // Draw description
@@ -719,7 +719,7 @@ namespace FluentDesign
 
     void SettingsLine::OnLButtonDown()
     {
-        if (m_enabled && OnLink.HasSubscribe())
+        if (m_enabled && OnLink)
         {
             POINT pt;
             GetCursorPos(&pt);

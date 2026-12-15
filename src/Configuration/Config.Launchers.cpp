@@ -242,7 +242,8 @@ namespace AnyFSE::Configuration
             GeForceNow.ProcessName = L"GeForceNOW.exe";
             GeForceNow.ClassName = L"CEFCLIENT";
             GeForceNow.OnDetect = Detector(Config::ByInstallPath, GeForceNow.Type, L"GeForceNOW", L"GeForceNOW");
-            GeForceNow.OnStarted = App::Launchers::GeForceOnStarted;
+            GeForceNow.OnStarted = App::Launchers::GeForceBorderless;
+            GeForceNow.XboxModeChanged = App::Launchers::GeForceBorderless;
             result.push_back(GeForceNow);
         }
         // {

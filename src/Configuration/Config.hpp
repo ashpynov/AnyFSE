@@ -88,6 +88,7 @@ namespace AnyFSE::Configuration
         Event OnBoot;
         Event OnStarted;
         Event OnRestating;
+        Event XboxModeChanged;
     };
 
     struct StartupApp

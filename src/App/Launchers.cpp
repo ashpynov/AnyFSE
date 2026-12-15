@@ -160,45 +160,19 @@ namespace AnyFSE::App::Launchers
         FocusLauncher();  // Attempt to fix activation of playnite
     }
 
-    void GeForceOnStarted()
+    void GeForceBorderless()
     {
-        HWND hWnd = GetLauncherWindow(true);
-
-        SetWindowLongPtr(hWnd, GWL_STYLE,
-            GetWindowLongPtr(hWnd, GWL_STYLE)& ~(WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME));
-
-        if (!GamingExperience::IsFullscreenMode())
-        {
-            FitLauncherWindowToMonitor(hWnd);
-        }
-        else
-        {
-            SetWindowPos(hWnd, nullptr, 0, 0, 0, 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-        }
-    }
-
-    void FitLauncherWindowToMonitor(HWND hWnd)
-    {
-        hWnd = hWnd ? hWnd : GetLauncherWindow(true);
-
-        if (!IsWindow(hWnd))
-        {
+        HWND hWnd = GetLauncherWindow(true, true);
+        if (!hWnd)
             return;
-        }
 
-        HMONITOR monitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
-        MONITORINFO info = {sizeof(MONITORINFO)};
-        if (!GetMonitorInfo(monitor, &info))
-        {
+        const LONG_PTR oldStyle = GetWindowLongPtr(hWnd, GWL_STYLE);
+        const LONG_PTR newStyle = (oldStyle & ~WS_OVERLAPPEDWINDOW) | (GamingExperience::IsFullscreenMode() ? WS_MAXIMIZE : WS_OVERLAPPEDWINDOW);
+        if (oldStyle == newStyle)
             return;
-        }
 
-        const RECT& rect = info.rcMonitor;
-        SetWindowPos(hWnd, nullptr,
-            rect.left, rect.top,
-            rect.right - rect.left, rect.bottom - rect.top,
-            SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        SetWindowLongPtr(hWnd, GWL_STYLE, newStyle);
+        SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
 
     void StartLauncher(bool elevated)

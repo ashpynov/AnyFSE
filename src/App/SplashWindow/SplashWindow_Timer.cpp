@@ -104,7 +104,7 @@ namespace AnyFSE::App
             }
 
             // Outside that mode, only restart-capable presets may wait for another window.
-            if (Config::Launcher.OnRestating.HasSubscribe())
+            if (Config::Launcher.OnRestating)
             {
                 log.Trace("Launcher window disappeared; waiting for a supported restart");
                 m_bLauncherWasActive = false;

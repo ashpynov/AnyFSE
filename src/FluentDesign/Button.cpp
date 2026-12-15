@@ -537,7 +537,7 @@ namespace FluentDesign
                 tme.hwndTrack = hWnd;
                 TrackMouseEvent(&tme);
             }
-            if (OnHover.HasSubscribe())
+            if (OnHover)
             {
                 TRACKMOUSEEVENT hover {sizeof(hover), TME_HOVER, hWnd, HOVER_DEFAULT};
                 TrackMouseEvent(&hover);
