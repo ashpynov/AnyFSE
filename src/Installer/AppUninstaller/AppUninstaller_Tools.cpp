@@ -23,6 +23,8 @@
 
 #include <windows.h>
 #include <filesystem>
+#include <list>
+#include "App/Constants.hpp"
 #include "AppUninstaller.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Unicode.hpp"
@@ -83,6 +85,11 @@ namespace AnyFSE::Installer
                 {
                     continue;
                 }
+                if (!_wcsicmp(entry.path().filename().c_str(), App::Constants::AnyFseUiDll) && GetModuleHandle(App::Constants::AnyFseUiDll))
+                {
+                    m_uiPending = true;
+                    continue;
+                }
                 to_delete.push_back(entry.path());
             }
         }
@@ -98,6 +105,11 @@ namespace AnyFSE::Installer
             }
         }
         return true;
+    }
+
+    bool AppUninstaller::FinishCleanup()
+    {
+        return !m_uiPending || DeleteFileWithRetry((Paths::InstallPath() / App::Constants::AnyFseUiDll).native(), 10000);
     }
 
     bool AppUninstaller::AutoDeleteSelf(const std::wstring& path, bool deleteFolder)

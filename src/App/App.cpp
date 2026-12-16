@@ -38,7 +38,6 @@
 #include "Tools/Notification.hpp"
 #include "Tools/Registry.hpp"
 #include "Tools/Paths.hpp"
-#include "Tools/Packages.hpp"
 #include "Tools/Localization.hpp"
 #include "Tools/Unicode.hpp"
 
@@ -110,14 +109,7 @@ namespace AnyFSE::App
     int ShowSettings()
     {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        if (!Packages::IsPackageInstalled(Paths::PackageFamilyName()))
-        {
-            const std::filesystem::path library = Paths::ExePath() / Constants::AnyFseRegisterDll;
-            const int registrationResult = CallLibrary(library.c_str(), GetModuleHandle(NULL), nullptr, nullptr, 0);
-            if (registrationResult != IDOK || !Packages::IsPackageInstalled(Paths::PackageFamilyName()))
-                return registrationResult == -1 ? 1 : IDCANCEL;
-        }
-        const std::filesystem::path libraryPath = Paths::ExePath() / Constants::AnyFseSettingsDll;
+        const std::filesystem::path libraryPath = Paths::ExePath() / Constants::AnyFseUiDll;
         return CallLibrary(libraryPath.c_str(), GetModuleHandle(NULL), NULL, NULL, 0);
     }
 

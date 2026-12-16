@@ -18,9 +18,9 @@
         <ConfigurationType>DynamicLibrary</ConfigurationType>
         <TargetExt>.dll</TargetExt>
         <RootNamespace>$(AssemblyProduct)</RootNamespace>
-        <TargetName>$(AssemblyProduct).Settings</TargetName>
+        <TargetName>$(AssemblyProduct).UI</TargetName>
         <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
-        <AssemblyDescription>$(AssemblyProduct) Settings module</AssemblyDescription>
+        <AssemblyDescription>$(AssemblyProduct) UI module</AssemblyDescription>
     </PropertyGroup>
     <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
@@ -107,6 +107,13 @@
         <ClCompile Include="src\Tools\*.cpp" />
         <ClCompile Include="src\FluentDesign\*.cpp" />
         <ClCompile Include="src\Updater\Updater.cpp" />
+        <ClCompile Include="src\Options\Options.cpp" />
+        <ClCompile Include="src\Installer\AppRegister\AppRegister.cpp" />
+        <ClCompile Include="src\Installer\Wizzard.Dialog.cpp" />
+        <ClCompile Include="src\Installer\Wizzard.UI.cpp" />
+        <ClCompile Include="src\Installer\AppInstaller\InstallerWizzard.cpp" />
+        <ClCompile Include="src\Installer\AppRegister\RegisterWizzard.cpp" />
+        <ClCompile Include="src\Installer\AppUninstaller\UninstallerWizzard.cpp" />
     </ItemGroup>
     <ItemGroup>
         <None Include="src\AppSettings\AppSettings.def" />
@@ -122,5 +129,11 @@
         <Image Include="media\AnyFSEIcon.ico" />
     </ItemGroup>
 
+    <Target Name="CopyWizzardLocales" AfterTargets="Build">
+        <ItemGroup>
+            <WizzardLocales Include="$(ProjectDir)localization\*.json" />
+        </ItemGroup>
+        <Copy SourceFiles="@(WizzardLocales)" DestinationFolder="$(OutDir)Localization" SkipUnchangedFiles="true" />
+    </Target>
     <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

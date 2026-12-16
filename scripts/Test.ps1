@@ -97,8 +97,8 @@ if ($Mode -eq 'Build') {
                 'src/Tools/Unicode.cpp', 'src/Tools/Event.cpp'); Extra = @() },
             @{ Name = 'DevMode'; Sources = @('tests/DevModeTest.cpp'); Extra = @() },
             @{ Name = 'Elevated'; Sources = @('tests/SystemTaskTest.cpp', 'src/Options/Options.cpp'); Extra = @() },
-            @{ Name = 'Installer'; Sources = @('tests/InstallerTest.cpp', 'src/Installer/AppRegister/AppRegister_Register.cpp', 'src/Tools/Unicode.cpp'); Extra = @() },
-            @{ Name = 'InstallModule'; Sources = @('tests/InstallModuleTest.cpp', 'src/Installer/AppRegister/AppRegister.cpp', 'src/Options/Options.cpp'); Extra = @() },
+            @{ Name = 'Installer'; Sources = @('tests/InstallerTest.cpp', 'src/Installer/AppRegister/AppRegister.cpp', 'src/Tools/Unicode.cpp'); Extra = @() },
+            @{ Name = 'InstallModule'; Sources = @('tests/InstallModuleTest.cpp', 'src/AppSettings/AppSettings.cpp', 'src/Options/Options.cpp'); Extra = @() },
             @{ Name = 'Localization'; Sources = @('tests/LocalizationTest.cpp'); Extra = @() },
             @{ Name = 'ProcessCleanup'; Sources = @('tests/ProcessCleanupTest.cpp'); Extra = @() },
             @{ Name = 'PriIndexer'; Sources = @('tests/PriIndexerTest.cpp', 'src/Tools/PriIndexer.cpp', 'src/Tools/Unicode.cpp'); Extra = @() }

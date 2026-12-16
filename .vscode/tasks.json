@@ -39,7 +39,7 @@
                 "AnyFSE.sln",
                 "-property:Configuration=Release",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_Register;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
+                "-target:AnyFSE;AnyFSE_UI;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector;Uninstaller"
             ],
             "problemMatcher": [
                 "$msCompile"
@@ -67,7 +67,7 @@
                 "AnyFSE.sln",
                 "-property:Configuration=Debug",
                 "-property:Platform=x64",
-                "-target:AnyFSE;AnyFSE_Settings;AnyFSE_Register;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
+                "-target:AnyFSE;AnyFSE_UI;AnyFSE_ACSEFilterHook;AnyFSE_ACSEFilterInjector"
             ],
             "problemMatcher": [
                 "$msCompile"
@@ -82,7 +82,7 @@
                 "-property:Offline=Offline",
                 "-property:Configuration=Release",
                 "-property:Platform=x64",
-                "-property:SELF_SIGN=true"
+                "-property:SELF_SIGN=false"
             ],
             "problemMatcher": [
                 "$msCompile"
@@ -126,20 +126,6 @@
             "problemMatcher": [
                 "$msCompile"
             ]
-        },
-        {
-            "type": "shell",
-            "label": "Build AnyFSE.Register Debug",
-            "command": "msbuild.exe",
-            "args": ["AnyFSE.Register.vcxproj", "-property:Configuration=Debug", "-property:Platform=x64"],
-            "problemMatcher": ["$msCompile"]
-        },
-        {
-            "type": "shell",
-            "label": "Build AnyFSE.Register Release",
-            "command": "msbuild.exe",
-            "args": ["AnyFSE.Register.vcxproj", "-property:Configuration=Release", "-property:Platform=x64"],
-            "problemMatcher": ["$msCompile"]
         },
         {
             "type": "shell",

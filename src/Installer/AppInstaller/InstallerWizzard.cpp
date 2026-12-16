@@ -21,34 +21,69 @@
 // SOFTWARE.
 //
 
-#include <windows.h>
-#include <commctrl.h>
-#include <shlobj.h>
-#include <objbase.h>
-#include <string>
-#include <filesystem>
-
-#include <filesystem>
-#include <ShlObj.h>
-
-#include "Tools/Process.hpp"
-#include "Tools/Unicode.hpp"
-#include "Tools/Paths.hpp"
-#include "Tools/Localization.hpp"
+#include "InstallerWizzard.hpp"
 #include "App/Constants.hpp"
 #include "App/GamingExperience.hpp"
-#include "App/Task/Task.hpp"
-#include "AppInstaller.hpp"
-#include "Installer/AppInstaller/Zip.hpp"
-#include "Logging/LogManager.hpp"
+#include "Installer/Constants.hpp"
+#include "Tools/Localization.hpp"
+#include "Tools/Paths.hpp"
+#include "Tools/Process.hpp"
+#include "Tools/Unicode.hpp"
 
-#pragma comment(lib, "urlmon.lib")
-
-namespace AnyFSE::Installer
+namespace AnyFSE::Wizzard
 {
-    static Logger log = LogManager::GetLogger("Installer");
+    namespace
+    {
+        constexpr wchar_t Icon_EULA[] = L"C:\\Windows\\system32\\imageres.dll,-81";
+        constexpr wchar_t Icon_Error[] = L"C:\\Windows\\system32\\imageres.dll,-98";
+        constexpr wchar_t Icon_Permission[] = L"C:\\Windows\\system32\\imageres.dll,-105";
+        constexpr wchar_t Icon_Done[] = L"C:\\Windows\\system32\\imageres.dll,-1400";
+        constexpr wchar_t Icon_Progress[] = L"C:\\Windows\\system32\\imageres.dll,-5357";
+    }
 
-    std::list<HWND> AppInstaller::CreatePage()
+    HRESULT InstallerWizzard::Show(WizzardId id)
+    {
+        m_isUpdate = id == WizzardId::Update;
+        const INT_PTR result = ShowModal(GetModuleHandle(nullptr));
+        return result == -1 ? E_FAIL : m_result;
+    }
+
+    void InstallerWizzard::OnCancel()
+    {
+        if (!m_busy)
+            Dialog::OnCancel();
+    }
+
+    void InstallerWizzard::Create()
+    {
+        UpdateDialogTitle();
+
+        CreatePage();
+
+        if (!App::GamingExperience::ApiIsAvailable)
+        {
+            m_result = E_INSTALATION_ERROR;
+            ShowErrorPage(
+                Translate(L"notSupportedCaption"),
+                Translate(L"notSupportedDescription"),
+                Icon_Error
+            );
+        }
+        else
+        {
+            ShowWelcomePage();
+        }
+    }
+
+    void InstallerWizzard::UpdateDialogTitle()
+    {
+        std::wstring title = TranslateF(
+            m_isUpdate ? L"updaterWindowTitle" : L"installerWindowTitle",
+            Unicode::to_wstring(VER_VERSION_STR).c_str());
+        SetWindowText(m_hDialog, title.c_str());
+    }
+
+    std::list<HWND> InstallerWizzard::CreatePage()
     {
         RECT rc;
         GetClientRect(m_hDialog, &rc);
@@ -100,7 +135,6 @@ namespace AnyFSE::Installer
                 rc.bottom - m_theme.DpiScale(Layout_ButtonHeight),
                 m_theme.DpiScale(Layout_ButtonHeight * 2),
                 m_theme.DpiScale(Layout_ButtonHeight))
-            //.SetText(Translate(L"language"))
             .SetIcon(L"\xE164")
             .SetFlat(true)
             .GetHwnd()
@@ -114,27 +148,26 @@ namespace AnyFSE::Installer
             .SetLinkStyle()
             .GetHwnd());
         m_logButton.SetSize(m_theme.DpiScale(Layout_ButtonWidth * 2), m_theme.DpiScale(Layout_ButtonHeight));
-        m_logButton.OnChanged = []() { Process::ShowInFolder(LogManager::Path()); };
+        m_logButton.OnChanged = []() { Process::ShowInFolder((Paths::UserTempPath() / Installer::Constants::InstallerLogFile).native()); };
         m_logButton.Show(false);
 
         PopulateLanguageMenu();
         m_languageButton.Show(false);
 
         m_captionStatic.SetLarge(true);
-        m_captionStatic.SetColor(Theme::Colors::TextAccented);
+        m_captionStatic.SetColor(FluentDesign::Theme::Colors::TextAccented);
 
         return page;
     }
 
-    void AppInstaller::ShowPage(
+    void InstallerWizzard::ShowPage(
         const std::wstring &icon,
         const std::wstring &caption,
         const std::wstring &text,
         const std::wstring &buttonRight,
         const std::function<void()> &callbackRight,
         const std::wstring &buttonLeft,
-        const std::function<void()> &callbackLeft,
-        bool showBrowse)
+        const std::function<void()> &callbackLeft)
     {
         const bool suspendRedraw = (GetWindowLongPtr(m_hDialog, GWL_STYLE) & WS_VISIBLE) != 0;
         if (suspendRedraw)
@@ -173,14 +206,14 @@ namespace AnyFSE::Installer
         RedrawWindow(m_hDialog, NULL, NULL, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
     }
 
-    void AppInstaller::ShowWelcomePage()
+    void InstallerWizzard::ShowWelcomePage()
     {
         m_languageButton.Show(true);
         if (m_isUpdate)
         {
             ShowPage(L"",
                 Translate(L"updaterWelcomeCaption"),
-                TranslateF(L"updaterWelcomeDescription", Unicode::to_wstring(APP_VERSION).c_str()),
+                TranslateF(L"updaterWelcomeDescription", Unicode::to_wstring(VER_VERSION_STR).c_str()),
                 Translate(L"cancelBtn"), delegate(OnCancel),
                 Translate(L"updateBtn"), delegate(ShowXboxModeCheckPage)
             );
@@ -189,14 +222,14 @@ namespace AnyFSE::Installer
         {
             ShowPage(L"",
                 Translate(L"installerWelcomeCaption"),
-                TranslateF(L"installerWelcomeDescription", Unicode::to_wstring(APP_VERSION).c_str()),
+                TranslateF(L"installerWelcomeDescription", Unicode::to_wstring(VER_VERSION_STR).c_str()),
                 Translate(L"cancelBtn"), delegate(OnCancel),
                 Translate(L"nextBtn"), delegate(ShowLicensePage)
             );
         }
     }
 
-    void AppInstaller::ShowLicensePage()
+    void InstallerWizzard::ShowLicensePage()
     {
         m_languageButton.Show(false);
         ShowPage(Icon_EULA,
@@ -209,9 +242,9 @@ namespace AnyFSE::Installer
         );
     }
 
-    void AppInstaller::ShowXboxModeCheckPage()
+    void InstallerWizzard::ShowXboxModeCheckPage()
     {
-        if (GamingExperience::IsGamingHandheld())
+        if (App::GamingExperience::IsGamingHandheld())
         {
             OnInstall();
             return;
@@ -222,18 +255,10 @@ namespace AnyFSE::Installer
             Translate(L"settingsChooseHomeApp"),
             Translate(L"xboxModeCheckDescription"),
             Translate(L"cancelBtn"), delegate(OnCancel),
-            Translate(L"enableBtn"), delegate(OnEnableHomeAppSelection));
+            Translate(L"enableBtn"), delegate(OnInstall));
     }
 
-    void AppInstaller::OnEnableHomeAppSelection()
-    {
-        if (SUCCEEDED(Task::EnableGamingHandheld()))
-        {
-            OnInstall();
-        }
-    }
-
-    void AppInstaller::ShowProgressPage()
+    void InstallerWizzard::ShowProgressPage()
     {
         m_languageButton.Show(false);
         ShowPage(Icon_Progress,
@@ -242,7 +267,7 @@ namespace AnyFSE::Installer
             L"", delegate(OnCancel));
     }
 
-    void AppInstaller::ShowCompletePage()
+    void InstallerWizzard::ShowCompletePage()
     {
         m_languageButton.Show(false);
         if (m_isUpdate)
@@ -250,7 +275,7 @@ namespace AnyFSE::Installer
             ShowPage(Icon_Done,
                 Translate(L"doneBtn"),
                 Translate(L"updaterDoneDescription"),
-                Translate(L"doneBtn"), delegate(OnDone)
+                Translate(L"doneBtn"), delegate(OnOK)
             );
         }
         else
@@ -259,12 +284,12 @@ namespace AnyFSE::Installer
                 Translate(L"doneBtn"),
                 Translate(L"installerDoneDescription"),
                 Translate(L"configureBtn"), delegate(OnSettings),
-                Translate(L"doneBtn"), delegate(OnDone)
+                Translate(L"doneBtn"), delegate(OnOK)
             );
         }
     }
 
-    void AppInstaller::ShowErrorPage(const std::wstring &caption, const std::wstring &text, const std::wstring &icon)
+    void InstallerWizzard::ShowErrorPage(const std::wstring &caption, const std::wstring &text, const std::wstring &icon)
     {
         m_languageButton.Show(false);
         ShowPage(icon.empty() ? Icon_Error : icon,
@@ -273,13 +298,14 @@ namespace AnyFSE::Installer
                  Translate(L"closeBtn"), delegate(OnCancel));
 
         m_logButton.SetText(Translate(L"showLogBtn"));
-        m_logButton.Show(!LogManager::Path().empty());
+        std::error_code error;
+        m_logButton.Show(std::filesystem::is_regular_file(Paths::UserTempPath() / Installer::Constants::InstallerLogFile, error));
     }
 
-    void AppInstaller::PopulateLanguageMenu()
+    void InstallerWizzard::PopulateLanguageMenu()
     {
-        std::vector<Popup::PopupItem> items;
-        for (const auto &locale : Tools::Localization::EnumerateResourceLocales())
+        std::vector<FluentDesign::Popup::PopupItem> items;
+        for (const auto &locale : Tools::Localization::EnumerateWizzardLocales())
         {
             items.emplace_back(
                 Unicode::to_upper(locale.code) == Unicode::to_upper(Tools::Localization::GetCurrentLocale())
@@ -298,9 +324,9 @@ namespace AnyFSE::Installer
         m_languageButton.SetText(Unicode::to_upper(Tools::Localization::GetCurrentLocale()).substr(0, 2));
     }
 
-    void AppInstaller::OnSelectLanguage(const std::wstring &localeCode)
+    void InstallerWizzard::OnSelectLanguage(const std::wstring &localeCode)
     {
-        Tools::Localization::InitializeFromLocales(localeCode);
+        Tools::Localization::InitializeWizzard(localeCode);
 
         PopulateLanguageMenu();
         UpdateDialogTitle();
@@ -308,152 +334,31 @@ namespace AnyFSE::Installer
     }
 
 
-    #define TRY(hr) if (FAILED((hr))) break;
-    #define FREE(f) if (f) f->Release();
-
-    std::wstring AppInstaller::GetProgressText(int lines)
+    void InstallerWizzard::OnInstall()
     {
-        std::wstring progress;
-
-        auto it = m_progressStatus.begin();
-        if (m_progressStatus.size() > lines)
+        m_busy = true;
+        ShowProgressPage();
+        m_result = m_action(WizzardStage::InstallAll, [this](bool success, const std::wstring& key)
         {
-            std::advance(it, m_progressStatus.size() - lines);
-        }
-        for (; it != m_progressStatus.end(); ++it)
+            m_progress.SetStatus(success, key);
+            m_textStatic.SetText(m_progress.GetProgressText());
+            RedrawWindow(m_hDialog, nullptr, nullptr, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
+        });
+        m_busy = false;
+        if (m_result == S_OK)
+            ShowCompletePage();
+        else if (m_result == S_FALSE)
+            OnCancel();
+        else
         {
-            std::wstring prefix = (*it)[0] < L'\x2000' ? L" \x2012  " : L"";
-            progress += prefix + *it + L"\n";
-        }
-        return progress;
-    }
-    void AppInstaller::SetCurrentProgress(const std::wstring& status)
-    {
-        m_progressStatus.push_back(status);
-        if (m_hDialog)
-        {
-            m_textStatic.SetText(GetProgressText(5));
-            RedrawWindow(m_hDialog, NULL, NULL, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
+            m_progress.SetStatus(false, L"");
+            ShowErrorPage(Translate(L"installationErrorCaption"), m_progress.GetProgressText(4));
         }
     }
 
-    void AppInstaller::CheckSuccess(bool bSuccess)
-    {
-        const DWORD error = bSuccess ? ERROR_SUCCESS : GetLastError();
-        log.Info("%ls - %s", m_progressStatus.back().c_str(), bSuccess ? "OK" : "FAIL");
-
-        std::wstring step = (bSuccess ? L"\x2713 ": L"\x2715 ") + m_progressStatus.back();
-        m_progressStatus.pop_back();
-        SetCurrentProgress(step);
-        if (!bSuccess)
-        {
-            throw Logging::Logger::APIError(error);
-        }
-    }
-
-#ifdef OFFLINE_INSTALLER
-    bool AppInstaller::ExtractEmbeddedZip(const std::wstring &path)
-    {
-        try {
-            std::filesystem::create_directories(path);
-        } catch (const std::filesystem::filesystem_error&) {
-            throw std::exception("Cannot create binary folder");
-        }
-
-        HINSTANCE hInstance = GetModuleHandle(NULL);
-
-        // Find the embedded ZIP archive (RCDATA is a numeric resource type).
-        HRSRC hResource = FindResource(hInstance, MAKEINTRESOURCE(IDR_EMBEDDED_ZIP), RT_RCDATA);
-        if (!hResource)
-        {
-            throw std::exception("Instalation file is corrupted. No packed files resource.");
-        }
-
-        // Load the resource
-        HGLOBAL hGlobal = LoadResource(hInstance, hResource);
-        if (!hGlobal)
-        {
-            throw std::exception("Instalation file is corrupted. Cannot load packed files.");
-        }
-
-        // Get resource data
-        LPVOID zipData = LockResource(hGlobal);
-        DWORD zipSize = SizeofResource(hInstance, hResource);
-
-        if (!zipData || zipSize == 0)
-        {
-            throw std::exception("Instalation file is corrupted. No ZIP data.");
-        }
-
-        bool success = Zip::Extract(zipData, zipSize, path);
-        if (!success)
-        {
-            throw std::exception("Instalation file is corrupted. Failed unpacking.");
-        }
-
-        return success;
-    }
-#else
-    namespace
-    {
-        constexpr wchar_t GitHubReleaseRoot[] = L"https://github.com/ashpynov/AnyFSE/releases/download/v";
-        constexpr wchar_t CodebergReleaseRoot[] = L"https://codeberg.org/ashpynov/AnyFSE/releases/download/v";
-    }
-
-    bool AppInstaller::DownloadFiles(const std::wstring &path)
-    {
-        try {
-            std::filesystem::create_directories(path);
-        } catch (const std::filesystem::filesystem_error&) {
-            throw std::exception("Cannot create binary folder");
-        }
-        const std::wstring rootPath = std::wstring(GitHubReleaseRoot) + Unicode::to_wstring(APP_VERSION);
-        const std::wstring rootPathAlt = std::wstring(CodebergReleaseRoot) + Unicode::to_wstring(APP_VERSION);
-        const std::wstring zipName = L"AnyFSE." + Unicode::to_wstring(APP_VERSION) + L".zip";
-        const std::wstring zipArchive = path + L"\\" + zipName;
-
-        HRESULT hr = URLDownloadToFileW(
-            NULL,
-            (rootPath + L"/" + zipName).c_str(),
-            zipArchive.c_str(),
-            0,
-            NULL);
-
-        if (FAILED(hr))
-        {
-            hr = URLDownloadToFileW(
-                NULL,
-                (rootPathAlt + L"/" + zipName).c_str(),
-                zipArchive.c_str(),
-                0,
-                NULL);
-        }
-
-        if (FAILED(hr))
-        {
-            throw std::runtime_error("Download failed");
-        }
-
-        bool success = Zip::Extract(zipArchive, path);
-        DeleteFile(zipArchive.c_str());
-        if (!success)
-        {
-            throw std::runtime_error("Download failed unpacking");
-        }
-
-        return true;
-    }
-#endif
-
-    void AppInstaller::OnSettings()
+    void InstallerWizzard::OnSettings()
     {
         Process::StartProtocol(App::Constants::AnyFseProtocolSettings);
         EndDialog(m_hDialog, IDOK);
     }
-
-    void AppInstaller::OnDone()
-    {
-        EndDialog(m_hDialog, IDOK);
-    }
-
 }

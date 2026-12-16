@@ -25,18 +25,77 @@
 #include <filesystem>
 #include <iterator>
 #include <vector>
-#include "AppUninstaller.hpp"
+#include "UninstallerWizzard.hpp"
+#include "Installer/Constants.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Unicode.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Localization.hpp"
 
-namespace AnyFSE::Installer
+namespace AnyFSE::Wizzard
 {
     namespace fs = std::filesystem;
 
-    std::list<HWND> AppUninstaller::CreatePage()
+    namespace
+    {
+        Logger log = LogManager::GetLogger("Uninstaller");
+        constexpr UINT StartUninstallMessage = WM_APP + 1;
+    }
+
+    HRESULT UninstallerWizzard::Show(WizzardId id, WizzardOption option)
+    {
+        m_startImmediately = id == WizzardId::UninstallProgress;
+        m_onlyAll = m_startImmediately || option == WizzardOption::OnlyAll;
+
+        const INT_PTR result = ShowModal(GetModuleHandle(nullptr));
+        if (result == -1)
+            log.Error(log.APIError(), "Cannot create uninstaller dialog");
+        return result == -1 ? E_FAIL : m_result;
+    }
+
+    INT_PTR UninstallerWizzard::InstanceDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+    {
+        if (msg != StartUninstallMessage)
+            return WizzardDialog::InstanceDialogProc(hwnd, msg, wParam, lParam);
+
+        if (m_startImmediately)
+        {
+            m_startImmediately = false;
+            // The posted message can arrive before the modal loop shows the dialog.
+            Process::BringWindowToForeground(hwnd, SW_SHOWNORMAL);
+            RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            OnUninstall();
+        }
+        return TRUE;
+    }
+
+    void UninstallerWizzard::Create()
+    {
+        CreatePage();
+        UpdateDialogTitle();
+
+        if (m_startImmediately)
+        {
+            ShowProgressPage();
+            PostMessage(m_hDialog, StartUninstallMessage, 0, 0);
+        }
+        else
+            ShowWelcomePage();
+    }
+
+    void UninstallerWizzard::OnCancel()
+    {
+        if (!m_busy && !m_startImmediately)
+            Dialog::OnCancel();
+    }
+
+    void UninstallerWizzard::UpdateDialogTitle()
+    {
+        SetWindowText(m_hDialog, Translate(L"uninstallerWindowTitle").c_str());
+    }
+
+    std::list<HWND> UninstallerWizzard::CreatePage()
     {
         RECT rc;
         GetClientRect(m_hDialog, &rc);
@@ -81,7 +140,7 @@ namespace AnyFSE::Installer
         };
         createRadio(m_currentUserRadio, m_allUsersRadio, radioTop);
         createRadio(m_allUsersRadio, m_currentUserRadio, radioTop + radioHeight);
-        const bool canRemoveCurrentUser = m_initialPage == Welcome && m_mode == UninstallMode::Full && CanRemoveCurrentUser();
+        const bool canRemoveCurrentUser = !m_onlyAll;
         m_currentUserRadio.Enable(canRemoveCurrentUser);
         if (canRemoveCurrentUser)
             selectRadio(m_currentUserRadio, m_allUsersRadio);
@@ -128,7 +187,7 @@ namespace AnyFSE::Installer
             .GetHwnd());
 
         m_logButton.SetSize(m_theme.DpiScale(Layout_ButtonWidth * 2), m_theme.DpiScale(Layout_ButtonHeight));
-        m_logButton.OnChanged = []() { Process::ShowInFolder(LogManager::Path()); };
+        m_logButton.OnChanged = []() { Process::ShowInFolder((Paths::UserTempPath() / Installer::Constants::InstallerLogFile).native()); };
         m_logButton.Show(false);
 
         PopulateLanguageMenu();
@@ -140,7 +199,7 @@ namespace AnyFSE::Installer
         return page;
     }
 
-    void AppUninstaller::ShowPage(
+    void UninstallerWizzard::ShowPage(
         const std::wstring &icon,
         const std::wstring &caption,
         const std::wstring &text,
@@ -178,14 +237,14 @@ namespace AnyFSE::Installer
         RedrawWindow(m_hDialog, NULL, NULL, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
     }
 
-    void AppUninstaller::ShowWelcomeControls(bool show)
+    void UninstallerWizzard::ShowWelcomeControls(bool show)
     {
         m_languageButton.Show(show);
         m_currentUserRadio.Show(show);
         m_allUsersRadio.Show(show);
     }
 
-    void AppUninstaller::ShowWelcomePage()
+    void UninstallerWizzard::ShowWelcomePage()
     {
         m_currentUserRadio.SetText(Translate(L"uninstallCurrentUser"));
         m_allUsersRadio.SetText(Translate(L"uninstallAllUsers"));
@@ -198,14 +257,14 @@ namespace AnyFSE::Installer
         );
     }
 
-    void AppUninstaller::ShowPermissionError()
+    void UninstallerWizzard::ShowPermissionError()
     {
         ShowErrorPage(Translate(L"insufficientPermissionsCaption") + L"\n\n" + Translate(L"uninstallPermissionsDescription"));
         Process::BringWindowToForeground(m_hDialog, SW_RESTORE);
         SendMessage(m_hDialog, WM_NEXTDLGCTL, (WPARAM)m_rightButton.GetHwnd(), TRUE);
     }
 
-    void AppUninstaller::ShowProgressPage()
+    void UninstallerWizzard::ShowProgressPage()
     {
         ShowWelcomeControls(false);
         ShowPage(Icon_Progress,
@@ -214,59 +273,47 @@ namespace AnyFSE::Installer
             L"", delegate(OnCancel));
     }
 
-    std::wstring AppUninstaller::GetProgressText(int lines) const
+    void UninstallerWizzard::OnConfirmUninstall()
     {
-        std::wstring text;
-        std::list<std::wstring>::const_iterator first = m_progressStatus.begin();
-        if (m_progressStatus.size() > (size_t)lines)
-            std::advance(first, m_progressStatus.size() - lines);
-        for (; first != m_progressStatus.end(); ++first)
-        {
-            if (!first->empty() && first->front() != L'\x2713' && first->front() != L'\x2715')
-                text += L" \x2012  ";
-            text += *first + L"\n";
-        }
-        return text;
+        m_stage = !m_onlyAll && m_currentUserRadio.GetCheck() ? WizzardStage::UninstallUser : WizzardStage::UninstallAll;
+        ShowProgressPage();
+        OnUninstall();
     }
 
-    void AppUninstaller::SetCurrentProgress(const std::wstring &status)
+    void UninstallerWizzard::OnUninstall()
     {
-        m_progressStatus.push_back(status);
-        LogManager::GetLogger("Uninstaller").Info("Starting step: %ls", status.c_str());
-        RefreshProgress();
-    }
-
-    void AppUninstaller::RefreshProgress()
-    {
-        if (m_hDialog)
+        m_busy = true;
+        m_result = m_action(m_stage, [this](bool success, const std::wstring& key)
         {
-            m_textStatic.SetText(GetProgressText());
+            m_progress.SetStatus(success, key);
+            m_textStatic.SetText(m_progress.GetProgressText());
             RedrawWindow(m_hDialog, nullptr, nullptr, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
+        });
+        m_busy = false;
+        if (m_result == S_OK)
+            ShowCompletePage();
+        else if (m_result == S_FALSE)
+            OnCancel();
+        else if (m_result == E_ACCESSDENIED)
+            ShowPermissionError();
+        else
+        {
+            m_progress.SetStatus(false, L"");
+            ShowErrorPage(m_progress.GetProgressText(4));
         }
     }
 
-    void AppUninstaller::CheckSuccess(bool success)
-    {
-        const DWORD error = success ? ERROR_SUCCESS : GetLastError();
-        std::wstring &step = m_progressStatus.back();
-        LogManager::GetLogger("Uninstaller").Info("%ls - %s", step.c_str(), success ? "OK" : "FAIL");
-        step.insert(0, success ? L"\x2713 " : L"\x2715 ");
-        RefreshProgress();
-        if (!success)
-            throw Logger::APIError(error ? error : ERROR_INSTALL_FAILURE);
-    }
-
-    void AppUninstaller::ShowCompletePage()
+    void UninstallerWizzard::ShowCompletePage()
     {
         ShowWelcomeControls(false);
         ShowPage(Icon_Done,
             Translate(L"doneBtn"),
-            Translate(m_mode == UninstallMode::CurrentUser ? L"uninstallerCurrentUserDoneDescription" : L"uninstallerDoneDescription"),
-            Translate(L"doneBtn"), delegate(OnDone)
+            Translate(m_stage == WizzardStage::UninstallUser ? L"uninstallerCurrentUserDoneDescription" : L"uninstallerDoneDescription"),
+            Translate(L"doneBtn"), delegate(OnOK)
         );
     }
 
-    void AppUninstaller::ShowErrorPage(const std::wstring &text)
+    void UninstallerWizzard::ShowErrorPage(const std::wstring &text)
     {
         ShowWelcomeControls(false);
         ShowPage(Icon_Error,
@@ -275,13 +322,13 @@ namespace AnyFSE::Installer
                  Translate(L"closeBtn"), delegate(OnCancel));
         std::error_code error;
         m_logButton.SetText(Translate(L"showLogBtn"));
-        m_logButton.Show(!LogManager::Path().empty() && fs::is_regular_file(LogManager::Path(), error));
+        m_logButton.Show(fs::is_regular_file(Paths::UserTempPath() / Installer::Constants::InstallerLogFile, error));
     }
 
-    void AppUninstaller::PopulateLanguageMenu()
+    void UninstallerWizzard::PopulateLanguageMenu()
     {
         std::vector<Popup::PopupItem> items;
-        for (const auto &locale : Tools::Localization::EnumerateResourceLocales())
+        for (const auto &locale : Tools::Localization::EnumerateWizzardLocales())
         {
             items.emplace_back(
                 Unicode::to_upper(locale.code) == Unicode::to_upper(Tools::Localization::GetCurrentLocale())
@@ -300,9 +347,9 @@ namespace AnyFSE::Installer
         m_languageButton.SetText(Unicode::to_upper(Tools::Localization::GetCurrentLocale()).substr(0, 2));
     }
 
-    void AppUninstaller::OnSelectLanguage(const std::wstring &localeCode)
+    void UninstallerWizzard::OnSelectLanguage(const std::wstring &localeCode)
     {
-        Tools::Localization::InitializeFromLocales(localeCode);
+        Tools::Localization::InitializeWizzard(localeCode);
 
         PopulateLanguageMenu();
         UpdateDialogTitle();

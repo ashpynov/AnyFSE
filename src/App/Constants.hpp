@@ -15,8 +15,8 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t ShellDesktopSwitchEvent[] = L"ShellDesktopSwitchEvent";
 
     // Product files
-    inline constexpr wchar_t AnyFseSettingsDll[] = L"AnyFSE.Settings.dll";
-    inline constexpr wchar_t AnyFseRegisterDll[] = L"AnyFSE.Register.dll";
+    inline constexpr wchar_t LocalizationDirectory[] = L"Localization";
+    inline constexpr wchar_t AnyFseUiDll[] = L"AnyFSE.UI.dll";
     inline constexpr wchar_t AnyFseExe[] = L"AnyFSE.exe";
     inline constexpr wchar_t AnyFseConfigFile[] = L"AnyFSE.json";
     inline constexpr wchar_t AppLocalStateDirectory[] = L"LocalState";

@@ -69,6 +69,17 @@ namespace
                 if (readingKey && start && source[start - 1] == 'L')
                     used.emplace(source.substr(start + 1, i - start - 1));
             }
+            else if (source.substr(i, 10) == "setStatus(")
+            {
+                // The second argument is a translation key; an empty key completes the active step.
+                const size_t comma = source.find_first_of(",)", i + 10);
+                if (comma != source.npos && source[comma] == ',')
+                {
+                    i = comma;
+                    const size_t key = source.find_first_not_of(" \t\r\n", comma + 1);
+                    readingKey = key != source.npos && source.substr(key, 3) != "L\"\"";
+                }
+            }
             else if (source[i] == 'T' && source.substr(i, 9) == "Translate")
             {
                 size_t next = i + 9;
@@ -95,7 +106,7 @@ namespace
             std::ostringstream buffer;
             buffer << input.rdbuf();
             const std::string source = buffer.str();
-            if (source.find("Translate") != std::string::npos)
+            if (source.find("Translate") != std::string::npos || source.find("setStatus(") != std::string::npos)
                 CollectKeys(source, keys.used);
         }
         // EnumerateLocales reads this metadata directly from the JSON map.

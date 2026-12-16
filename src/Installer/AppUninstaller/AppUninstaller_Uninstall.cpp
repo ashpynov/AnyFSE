@@ -63,56 +63,40 @@ namespace AnyFSE::Installer
         }
     }
 
-    void AppUninstaller::OnConfirmUninstall()
+    void AppUninstaller::Uninstall(UninstallMode mode, const Wizzard::StatusCallback& setStatus)
     {
-        if (m_mode == UninstallMode::Full && m_currentUserRadio.GetCheck())
-            m_mode = UninstallMode::CurrentUser;
-
-        if (m_mode == UninstallMode::Full && !Admin::IsRunningAsAdministrator())
-        {
-            const DWORD error = Admin::RestartElevated(Constants::RemoveAllArgument, m_hDialog);
-            if (error == ERROR_SUCCESS)
-                OnDone();
-            else
-                ShowPermissionError();
-            return;
-        }
-        OnUninstall();
-    }
-
-    void AppUninstaller::Uninstall(UninstallMode mode)
-    {
-        m_mode = mode;
-        m_progressStatus.clear();
-        if (!m_hDialog)
-            Tools::Localization::InitializeFromLocales();
         LogManager::Initialize("AnyFSE.Installer", LogLevels::Trace, Paths::UserTempPath());
         log.Info("Starting uninstallation, mode %d", (int)mode);
-        if (m_hDialog)
-            ShowProgressPage();
+        const auto CheckSuccess = [&setStatus](bool success)
+        {
+            const DWORD error = success ? ERROR_SUCCESS : GetLastError();
+            setStatus(success, L"");
+            if (!success)
+                throw Logger::APIError(error ? error : ERROR_INSTALL_FAILURE);
+        };
 
         if (mode == UninstallMode::CurrentUser)
         {
-            SetCurrentProgress(Translate(L"progressRemoveLauncherRegistration"));
+            setStatus(true, L"progressRemoveLauncherRegistration");
             CheckSuccess(Packages::RemovePackage(Paths::HomeAppPackageFamilyName()));
-            SetCurrentProgress(Translate(L"progressRemoveAnyFSERegistration"));
+            setStatus(true, L"progressRemoveAnyFSERegistration");
             CheckSuccess(Packages::RemovePackage(Paths::PackageFamilyName()));
             log.Info("Current user uninstallation completed");
             LogManager::DeleteLog();
             return;
         }
 
-        SetCurrentProgress(Translate(L"progressDeleteHelperTasks"));
+        setStatus(true, L"progressDeleteHelperTasks");
         ScheduledTask::Delete(c::AnyFseTaskName);
         ScheduledTask::Delete(c::SystemHelperTaskName);
         CheckSuccess(true);
 
-        SetCurrentProgress(Translate(L"installerStopExistingApp"));
+        setStatus(true, L"installerStopExistingApp");
         CheckSuccess(UninstallCleanup::StopApplications());
 
         if (mode == UninstallMode::Downgrade)
         {
-            SetCurrentProgress(Translate(L"progressRemoveLauncherRegistration"));
+            setStatus(true, L"progressRemoveLauncherRegistration");
             if (!Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId()))
                 CheckSuccess(false);
             Packages::RemovePackagesByNamePrefix(c::HomeAppPackageNamePrefix, c::PackagePublisherId);
@@ -122,52 +106,37 @@ namespace AnyFSE::Installer
         // Remove HomeApp registrations before their files in each base package's LocalState.
         if (mode == UninstallMode::Full)
         {
-            SetCurrentProgress(Translate(L"progressRestorePCMode"));
+            setStatus(true, L"progressRestorePCMode");
             TRY(Task::RestoreGamingPC());
             CheckSuccess(true);
 
-            SetCurrentProgress(Translate(L"progressRemoveLauncherRegistration"));
+            setStatus(true, L"progressRemoveLauncherRegistration");
             Packages::RemovePackagesByNamePrefix(c::HomeAppPackageNamePrefix, c::PackagePublisherId);
             CheckSuccess(true);
 
-            SetCurrentProgress(Translate(L"progressRemoveAnyFSERegistration"));
+            setStatus(true, L"progressRemoveAnyFSERegistration");
             Packages::RemovePackagesByNamePrefix(c::PackageNamePrefix, c::PackagePublisherId);
             CheckSuccess(true);
         }
 
-        SetCurrentProgress(Translate(L"progressRemoveAnyFSEFiles"));
+        setStatus(true, L"progressRemoveAnyFSEFiles");
         const bool removeDir = DeleteFiles(Paths::InstallPath());
         CheckSuccess(removeDir);
 
-        SetCurrentProgress(Translate(L"progressRemoveUninstallRegistration"));
+        setStatus(true, L"progressRemoveUninstallRegistration");
         CheckSuccess(Registry::DeleteKey(Constants::UninstallAnyFseRegKey));
 
         // When replacing this version, the installer owns cleanup after this process exits.
         // Never queue deletion of a path that will contain the new version.
         if (mode == UninstallMode::Full)
         {
-            SetCurrentProgress(Translate(L"progressRegisterUninstallCleanup"));
+            setStatus(true, L"progressRegisterUninstallCleanup");
             CheckSuccess(AutoDeleteSelf(Paths::InstallPath(), removeDir));
         }
 
         log.Info("Uninstallation completed");
         if (mode == UninstallMode::Full)
             LogManager::DeleteLog();
-    }
-
-    void AppUninstaller::OnUninstall()
-    {
-        try
-        {
-            Uninstall(m_mode);
-        }
-        catch(const std::exception& e)
-        {
-            log.Error(e, "Uninstallation failed");
-            ShowErrorPage(GetProgressText(4) + Unicode::to_wstring(e.what()));
-            return;
-        }
-        ShowCompletePage();
     }
 
 }

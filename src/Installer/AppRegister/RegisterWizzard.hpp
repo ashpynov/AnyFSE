@@ -1,30 +1,23 @@
 #pragma once
 
 #include <thread>
-#include "FluentDesign/Dialog.hpp"
+#include <mutex>
+#include "Installer/Wizzard.hpp"
+#include "Installer/Wizzard.Dialog.hpp"
 #include "FluentDesign/Static.hpp"
 #include "FluentDesign/Button.hpp"
 
-namespace AnyFSE::Installer
+namespace AnyFSE::Wizzard
 {
-    class RegisterDialog : private FluentDesign::Dialog
+    class RegisterWizzard : private WizzardDialog
     {
     public:
-        RegisterDialog();
-        ~RegisterDialog();
-        INT_PTR Show(HWND parent);
+        explicit RegisterWizzard(const ActionCallback& action);
+        ~RegisterWizzard();
+        HRESULT Show();
 
     private:
-        static constexpr int Layout_DialogWidth = 540;
-        static constexpr int Layout_DialogHeight = 280;
-        static constexpr int Layout_Margins = 16;
-        static constexpr int Layout_ImageWidth = 48;
-        static constexpr int Layout_ImageTop = 6;
         static constexpr int Layout_IconSize = 128;
-        static constexpr int Layout_CaptionHeight = 48;
-        static constexpr int Layout_ButtonWidth = 100;
-        static constexpr int Layout_ButtonHeight = 32;
-        static constexpr int Layout_ButtonPadding = 16;
         static constexpr int Layout_LanguageMenuWidth = 170;
 
         enum class Page { Welcome, License, Progress, Done, Error };
@@ -38,12 +31,12 @@ namespace AnyFSE::Installer
         std::thread m_worker;
         std::wstring m_error;
         std::wstring m_progressText;
-        bool m_success = false;
-        DWORD m_errorCode = ERROR_SUCCESS;
+        const ActionCallback& m_action;
+        HRESULT m_result = S_FALSE;
+        std::mutex m_lock;
+        std::wstring m_status;
 
         void Create() override;
-        SIZE GetDialogDesignSize() override { return {Layout_DialogWidth, Layout_DialogHeight}; }
-        float GetFooterDesignHeight() const override { return Layout_ButtonHeight + Layout_Margins * 2; }
         void OnCancel() override;
         void OnOK() override;
         INT_PTR InstanceDialogProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) override;
@@ -52,7 +45,7 @@ namespace AnyFSE::Installer
         void OnSelectLanguage(const std::wstring &localeCode);
         void StartRegistration();
         void SetCurrentProgress(const std::wstring &status);
-        void CheckSuccess(bool success);
+        void OnRegister(bool success, const std::wstring& key);
     };
 
 }

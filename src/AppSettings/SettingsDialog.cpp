@@ -935,4 +935,35 @@ namespace AnyFSE::App::AppSettings::Settings
         AnyFSE::App::JumpList::RegisterJumpList();
         EndDialog(m_hDialog, IDRETRY);
     }
+
+    int ShowSettings(HINSTANCE hInstance)
+    {
+        HWND hDialogWnd = FindWindow(SettingsDialog::DialogClassName, NULL);
+        if (hDialogWnd)
+        {
+            ShowWindow(hDialogWnd, SW_SHOWNORMAL);
+            Process::BringWindowToForeground(hDialogWnd);
+            return 0;
+        }
+
+        Config::Load();
+        Config::LoadLauncherSettings();
+        Config::GetStartupConfigured();
+        AnyFSE::Tools::Localization::Initialize(Config::Locale);
+
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+        AnyFSE::Logging::LogManager::Initialize("AnyFSE.UI", Config::LogLevel, Config::LogPath);
+
+        bool registerHomeApp = false;
+        int result = 0;
+        do
+        {
+            SettingsDialog dialog;
+            result = (int)dialog.Show(hInstance, registerHomeApp);
+            registerHomeApp = dialog.LauncherRegistrationPending();
+        } while (result == IDRETRY);
+
+        return result;
+    }
 }

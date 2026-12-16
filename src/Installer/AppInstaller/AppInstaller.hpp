@@ -23,20 +23,9 @@
 // SOFTWARE.
 //
 
-#include <list>
-#include <map>
-#include <set>
-#include <vector>
-#include <string>
-#include <string_view>
 #include <filesystem>
-#include "App/Constants.hpp"
-#include "Tools/Localization.hpp"
-#include "FluentDesign/Theme.hpp"
-#include "FluentDesign/Button.hpp"
-#include "FluentDesign/TextBox.hpp"
-#include "FluentDesign/Static.hpp"
-
+#include <string_view>
+#include "Installer/Wizzard.hpp"
 
 namespace AnyFSE::Installer
 {
@@ -62,8 +51,6 @@ namespace AnyFSE::Installer
 #define APP_VERSION VER_VERSION_STR
 #endif
 
-    using namespace FluentDesign;
-
     enum class InstallMode { Install, Update, RegisterOnly };
 
     bool HasMatchingInstallation(bool installed, std::wstring_view installedVersion, std::wstring_view installerVersion);
@@ -71,133 +58,26 @@ namespace AnyFSE::Installer
 
     class AppInstaller
     {
-        public:
-            int Main(HINSTANCE hInstance, const wchar_t *arguments);
-            int Show(HINSTANCE hInstance);
-            int SilentInstall();
+    public:
+        int Main(const wchar_t* arguments);
 
-            enum Pages : int
-            {
-                None = -1,
-                Welcome = 0,
-                Path,
-                Progress,
-                Complete,
-                Error,
-                Count
-            };
-
-            AppInstaller()
-                : m_theme()
-                , m_captionStatic(m_theme)
-                , m_textStatic(m_theme)
-                , m_imageStatic(m_theme)
-                , m_leftButton(m_theme)
-                , m_rightButton(m_theme)
-                , m_languageButton(m_theme)
-                , m_logButton(m_theme)
-            {}
-
-        private:
-            HINSTANCE m_hInstance = nullptr;
-            HWND m_hDialog = nullptr;
-
-            const int Layout_DialogWidth = 540;
-            const int Layout_DialogHeight = 280;
-            const int Layout_Margins = 16;
-            const int Layout_ImageWidth = 48;
-            const int Layout_ImageTop = 6;
-            const int Layout_CaptionHeight = 48;
-            const int Layout_TextHeight = 48;
-            const int Layout_ButtonWidth = 100;
-            const int Layout_BrowseButtonWidth = 80;
-            const int Layout_ButtonHeight = 32;
-            const int Layout_EditHeight = 36;
-            const int Layout_ButtonPadding = 16;
-
-            const wchar_t * Icon_EULA = L"C:\\Windows\\system32\\imageres.dll,-81";
-            const wchar_t * Icon_Browse = L"C:\\Windows\\system32\\imageres.dll,-1025";
-            const wchar_t * Icon_Error = L"C:\\Windows\\system32\\imageres.dll,-98";
-            const wchar_t * Icon_Permission = L"C:\\Windows\\system32\\imageres.dll,-105";
-            const wchar_t * Icon_Done = L"C:\\Windows\\system32\\imageres.dll,-1400";
-            const wchar_t * Icon_Progress = L"C:\\Windows\\system32\\imageres.dll,-5357";
-
-            Theme m_theme;
-
-            std::map<HWND, Gdiplus::RectF> m_designedPositions;
-
-            Static m_imageStatic;
-            Static m_captionStatic;
-            Static m_textStatic;
-            Button m_leftButton;
-            Button m_rightButton;
-            Button m_languageButton;
-            Button m_logButton;
-
-        private:
-            bool m_isUpdate = false;
-            bool m_isDevModeEnabled = false;
-
-            std::list<std::wstring> m_progressStatus;
-
-            void CenterDialog(HWND hwnd);
-            static INT_PTR CALLBACK DialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
-            INT_PTR InstanceDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
-
-            std::list<HWND> CreatePage();
-            void ShowPage(
-                const std::wstring &icon,
-                const std::wstring &caption,
-                const std::wstring &text,
-                const std::wstring &buttonRight,
-                const std::function<void()> &callbackRight,
-                const std::wstring &buttonLeft=L"",
-                const std::function<void()> &callbackLeft=[](){},
-                bool showBrowse=false
-            );
-            void ShowWelcomePage();
-            void ShowLicensePage();
-            void ShowXboxModeCheckPage();
-            void ShowProgressPage();
-            void ShowCompletePage();
-            void PopulateLanguageMenu();
-            void OnSelectLanguage(const std::wstring &localeCode);
-            void UpdateDialogTitle();
-
-            void ShowErrorPage(const std::wstring &caption, const std::wstring &text, const std::wstring &icon = L"");
-
-            void OnInitDialog(HWND hwnd);
-            void OnPaint(HWND hwnd, HDC targetDC = nullptr);
-            void OnErase(HDC hdc, HWND child);
-
-            void DrawDialog(HDC hdc, RECT clientRect);
-            std::wstring GetProgressText(int lines);
-            void SetCurrentProgress(const std::wstring &status);
-
-            void CheckSuccess(bool bSuccess);
-
-            void OnCancel();
-            void OnEnableHomeAppSelection();
-            bool OnInstall();
-            bool RestartElevated(const wchar_t *arguments);
-            void OnSettings();
-            void OnDone();
-            bool DeleteOldVersion();
+    private:
+        bool OnInstall(const std::filesystem::path& path, const Wizzard::StatusCallback& setStatus);
+        bool RestartElevated(const wchar_t* arguments);
+        bool DeleteOldVersion();
 
 #ifdef OFFLINE_INSTALLER
-            bool ExtractEmbeddedZip(const std::wstring &path);
+        void ExtractEmbeddedZip(const std::wstring &path);
 #else
-            bool DownloadFiles(const std::wstring &path);
+        void DownloadFiles(const std::wstring &path);
 #endif
 
-            // Tools
-
-            bool CopyFiles(const std::wstring &sourcePath, const std::wstring &destPath);
-            bool RegisterUninstall();
-            bool IsInjectorServiceRun();
-            bool EnableInjectorService();
-            bool EnsureGamingHandheldMode();
-            bool IsNeedEnableAsusOptimization();
-            bool EnableAsusOptimization();
+        bool CopyFiles(const std::wstring &sourcePath, const std::wstring &destPath);
+        bool RegisterUninstall();
+        bool IsInjectorServiceRun();
+        bool EnableInjectorService();
+        bool EnsureGamingHandheldMode();
+        bool IsNeedEnableAsusOptimization();
+        bool EnableAsusOptimization();
     };
 }

@@ -33,7 +33,6 @@
 #include "Tools/Com.hpp"
 #include "Logging/LogManager.hpp"
 #include "Tools/Paths.hpp"
-#include "Tools/Unicode.hpp"
 #include "Installer/ScheduledTask.hpp"
 #include "Installer/UninstallCleanup.hpp"
 
@@ -57,11 +56,18 @@ namespace AnyFSE::Installer
         return enabled;
     }
 
-    bool AppInstaller::OnInstall()
+    bool AppInstaller::OnInstall(const fs::path& path, const Wizzard::StatusCallback& setStatus)
     {
         bool acseServiceWasRunning = false;
-        fs::path path;
-        m_progressStatus.clear();
+        const auto CheckSuccess = [&setStatus](bool success)
+        {
+            if (!success)
+            {
+                const DWORD error = GetLastError();
+                throw Logger::APIError(error ? error : ERROR_INSTALL_FAILURE);
+            }
+            setStatus(true, L"");
+        };
 
         try
         {
@@ -74,79 +80,54 @@ namespace AnyFSE::Installer
                 return false;
             }
 
-            if (m_hDialog)
-                ShowProgressPage();
-            Sleep(1);
-
-            path = Paths::UserTempPath() / L"AnyFSE_install";
-            log.Info("Preparing installation temporary directory: %ls", path.c_str());
-            if (fs::exists(path))
-                fs::remove_all(path);
-
-            log.Info("Starting Installation AnyFSE v%s to %s", APP_VERSION, path.string().c_str());
+            log.Info("Starting installation of AnyFSE v%s from %ls", APP_VERSION, path.c_str());
             acseServiceWasRunning = IsInjectorServiceRun();
 
-#ifdef OFFLINE_INSTALLER
-            log.Info("Unpacking installation files");
-            SetCurrentProgress(Translate(L"progressUnpackFiles"));
-            CheckSuccess(ExtractEmbeddedZip(path));
-#else
-            log.Info("Downloading installation files");
-            SetCurrentProgress(Translate(L"progressDownloadFiles"));
-            CheckSuccess(DownloadFiles(path));
-#endif
             log.Info("Stopping existing applications");
-            SetCurrentProgress(Translate(L"installerStopExistingApp"));
+            setStatus(true, L"installerStopExistingApp");
             CheckSuccess(UninstallCleanup::StopApplications());
 
             log.Info("Removing the previous installation");
-            SetCurrentProgress(Translate(L"progressRemoveOldVersion"));
+            setStatus(true, L"progressRemoveOldVersion");
             CheckSuccess(DeleteOldVersion());
 
             log.Info("Enabling Gaming Handheld mode");
-            SetCurrentProgress(Translate(L"progressEnableGamingHandheld"));
+            setStatus(true, L"progressEnableGamingHandheld");
             CheckSuccess(EnsureGamingHandheldMode());
 
             if (IsNeedEnableAsusOptimization())
             {
                 log.Info("Restoring the ASUS Optimization service");
-                SetCurrentProgress(Translate(L"progressRestoreAsusOptimizationService"));
+                setStatus(true, L"progressRestoreAsusOptimizationService");
                 CheckSuccess(EnableAsusOptimization());
             }
             log.Info("Copying installation files to %ls", Paths::InstallPath().c_str());
-            SetCurrentProgress(Translate(L"progressCopyFiles"));
+            setStatus(true, L"progressCopyFiles");
             CheckSuccess(CopyFiles(path, Paths::InstallPath()));
 
             log.Info("Registering uninstall information");
-            SetCurrentProgress(Translate(L"progressRegisterUninstall"));
+            setStatus(true, L"progressRegisterUninstall");
             CheckSuccess(RegisterUninstall());
 
             log.Info("Registering user and SYSTEM helper tasks");
-            SetCurrentProgress(Translate(L"progressRegisterHelperTasks"));
-            CheckSuccess( ScheduledTask::Register(Constants::AnyFseTaskName, Paths::InstallPath())
-                && ScheduledTask::Register(Constants::SystemHelperTaskName, Paths::InstallPath(), true));
+            setStatus(true, L"progressRegisterHelperTasks");
+            CheckSuccess(ScheduledTask::Register(App::Constants::AnyFseTaskName, Paths::InstallPath())
+                && ScheduledTask::Register(App::Constants::SystemHelperTaskName, Paths::InstallPath(), true));
 
             log.Info("Starting silent registration through the scheduled task");
-            SetCurrentProgress(Translate(L"progressRegisterPackage"));
+            setStatus(true, L"progressRegisterPackage");
             CheckSuccess(SUCCEEDED(Elevated::RegisterSilent()));
 
             if (acseServiceWasRunning)
             {
                 log.Info("Starting the ACSE injector service");
-                SetCurrentProgress(Translate(L"progressStartAcseInjectorService"));
+                setStatus(true, L"progressStartAcseInjectorService");
                 CheckSuccess(EnableInjectorService());
             }
 
             log.Info("Starting the background task");
-            SetCurrentProgress(Translate(L"progressStartBackgroundService"));
+            setStatus(true, L"progressStartBackgroundService");
             CheckSuccess(Elevated::StartBackground());
-
-            if (m_hDialog)
-                ShowCompletePage();
-
-            log.Info("Cleaning up installation temporary files");
-            if (fs::exists(path))
-                fs::remove_all(path);
 
             log.Info("Installation completed successfully");
             LogManager::DeleteLog();
@@ -155,8 +136,7 @@ namespace AnyFSE::Installer
         catch (const std::exception &e)
         {
             log.Error(e, "Installation fail:");
-            if (m_hDialog)
-                ShowErrorPage(Translate(L"installationErrorCaption"), GetProgressText(4) + Unicode::to_wstring(e.what()));
+            setStatus(false, L"");
 
             // Best-effort service recovery after failed update.
             if (acseServiceWasRunning)

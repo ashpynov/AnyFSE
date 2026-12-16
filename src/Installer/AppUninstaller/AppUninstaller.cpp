@@ -55,29 +55,57 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
         namespace c = AnyFSE::Installer::Constants;
         const bool removeAll = opt::HasParam(c::RemoveAllArgument + 1);
         namespace installer = AnyFSE::Installer;
-        installer::AppUninstaller::Pages initialPage = removeAll ? installer::AppUninstaller::Progress : installer::AppUninstaller::Welcome;
+        namespace w = AnyFSE::Wizzard;
+        installer::AppUninstaller uninstaller;
+        const bool elevated = installer::Admin::IsRunningAsAdministrator();
         DWORD elevationError = ERROR_SUCCESS;
-        if ((removeAll || opt::Silent() || opt::Update()) && !installer::Admin::IsRunningAsAdministrator())
+        bool restarted = false;
+        if ((removeAll || opt::Silent() || opt::Update()) && !elevated)
         {
             elevationError = installer::Admin::RestartElevated(lpCmdLine, nullptr, opt::Silent());
             if (opt::Silent() || elevationError == ERROR_SUCCESS)
                 return (int)elevationError;
-            initialPage = installer::AppUninstaller::Error;
         }
 
         if (opt::Silent())
         {
-            AnyFSE::Installer::AppUninstaller().Uninstall(mode);
-            return 0;
+            uninstaller.Uninstall(mode, [](bool, const std::wstring&) {});
+            return ERROR_SUCCESS;
         }
 
-        // Initialize common controls
-        INITCOMMONCONTROLSEX icex = {sizeof(icex)};
-        icex.dwICC = ICC_STANDARD_CLASSES;
-        InitCommonControlsEx(&icex);
-        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        const INT_PTR result = installer::AppUninstaller().Show(hInstance, mode, initialPage);
-        return elevationError == ERROR_SUCCESS ? (int)result : (int)elevationError;
+        const bool immediate = removeAll || elevationError != ERROR_SUCCESS;
+        const bool onlyAll = immediate || mode != installer::UninstallMode::Full || !uninstaller.CanRemoveCurrentUser();
+        const w::ActionCallback action = [&](w::WizzardStage stage, const w::StatusCallback& setStatus) -> HRESULT
+        {
+            if (elevationError != ERROR_SUCCESS)
+                return E_ACCESSDENIED;
+            const bool currentUser = stage == w::WizzardStage::UninstallUser;
+            if ((currentUser && onlyAll) || (!currentUser && stage != w::WizzardStage::UninstallAll))
+                return E_INVALIDARG;
+            if (!currentUser && !elevated)
+            {
+                elevationError = installer::Admin::RestartElevated(c::RemoveAllArgument, GetActiveWindow());
+                restarted = elevationError == ERROR_SUCCESS;
+                return restarted ? S_FALSE : E_ACCESSDENIED;
+            }
+            try
+            {
+                uninstaller.Uninstall(currentUser ? installer::UninstallMode::CurrentUser : mode, setStatus);
+                return S_OK;
+            }
+            catch (const std::exception& error)
+            {
+                LogManager::GetLogger("Uninstaller").Error(error, "Uninstallation failed");
+                return w::E_INSTALATION_ERROR;
+            }
+        };
+        const HRESULT result = w::ShowWizzard(immediate ? w::WizzardId::UninstallProgress : w::WizzardId::Uninstall, action,
+            onlyAll ? w::WizzardOption::OnlyAll : w::WizzardOption::None);
+        if (!uninstaller.FinishCleanup())
+            return ERROR_INSTALL_FAILURE;
+        if (elevationError != ERROR_SUCCESS)
+            return (int)elevationError;
+        return result == S_OK || restarted ? IDOK : result == S_FALSE ? IDCANCEL : ERROR_INSTALL_FAILURE;
     }
     catch (const std::exception &error)
     {

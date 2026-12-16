@@ -105,35 +105,24 @@
   <ItemGroup>
     <ClCompile Include="src\App\GamingExperience.cpp" />
     <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller.cpp" />
-    <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller_Dialog.cpp" />
     <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller_Uninstall.cpp" />
-    <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller_Page.cpp" />
     <ClCompile Include="src\Installer\AppUninstaller\AppUninstaller_Tools.cpp" />
     <ClCompile Include="src\Installer\UninstallCleanup.cpp" />
     <ClCompile Include="src\Ally\Services.cpp" />
-    <ClCompile Include="src\FluentDesign\Theme.cpp" />
-    <ClCompile Include="src\FluentDesign\Theme_Colors.cpp" />
-    <ClCompile Include="src\FluentDesign\FluentControl.cpp" />
-    <ClCompile Include="src\FluentDesign\Align.cpp" />
-    <ClCompile Include="src\FluentDesign\Button.cpp" />
-    <ClCompile Include="src\FluentDesign\CheckBox.cpp" />
-    <ClCompile Include="src\FluentDesign\Static.cpp" />
-    <ClCompile Include="src\FluentDesign\Popup.cpp" />
     <ClCompile Include="src\Installer\Admin.cpp" />
     <ClCompile Include="src\Tools\Packages.cpp" />
     <ClCompile Include="src\Tools\Elevated.cpp" />
     <ClCompile Include="src\Options\Options.cpp" />
     <ClCompile Include="src\App\Task\Task.Handlers.DeviceForm.cpp" />
     <ClCompile Include="src\Tools\Event.cpp" />
+    <ClCompile Include="src\Installer\Wizzard.cpp" />
     <ClCompile Include="src\Tools\Registry.cpp" />
     <ClCompile Include="src\Tools\Unicode.cpp" />
     <ClCompile Include="src\Tools\Process.cpp" />
     <ClCompile Include="src\Installer\ScheduledTask.cpp" />
     <ClCompile Include="src\Tools\Window.cpp" />
-    <ClCompile Include="src\Tools\Icon.cpp" />
     <ClCompile Include="src\Tools\Paths.cpp" />
     <ClCompile Include="src\Logging\*.cpp" />
-    <ClCompile Include="src\Tools\Localization.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="src\Installer\Installer.rc">

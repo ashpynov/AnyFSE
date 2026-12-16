@@ -1,3 +1,0 @@
-LIBRARY "AnyFSE.Register.dll"
-EXPORTS
-    Main @1

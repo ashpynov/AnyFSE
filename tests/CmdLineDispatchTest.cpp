@@ -145,7 +145,7 @@ TEST_CASE("FSE variants preserve mode selection and reject names with additional
     CHECK_FALSE(cmd::FSE(result));
 }
 
-TEST_CASE("Registration uses the Install DLL and preserves its exit code")
+TEST_CASE("Registration uses the UI DLL and preserves its exit code")
 {
     namespace cmd = AnyFSE::App::CmdLine;
     std::wstring command = L"anyfse:/// SILENT & register = ";
@@ -154,7 +154,7 @@ TEST_CASE("Registration uses the Install DLL and preserves its exit code")
     CHECK(cmd::Register(result));
     CHECK(result == ERROR_INSTALL_FAILURE);
     CHECK(TestCmdLine::libraryArguments == AnyFSE::App::Constants::RegisterSilentArguments);
-    CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.Register.dll");
+    CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.UI.dll");
     opt::Parse(L"/register");
     CHECK(cmd::Register(result));
     CHECK(TestCmdLine::libraryArguments == AnyFSE::App::Constants::RegisterArgument);
@@ -177,7 +177,7 @@ TEST_CASE("Empty startup command checks user package registration independently 
     CHECK(cmd::Register(result));
     CHECK(result == ERROR_INSTALL_FAILURE);
     CHECK(TestCmdLine::libraryArguments == AnyFSE::App::Constants::RegisterArgument);
-    CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.Register.dll");
+    CHECK(TestCmdLine::libraryPath == L"C:\\AnyFSE\\AnyFSE.UI.dll");
 
     TestCmdLine::configured = false;
     TestCmdLine::packageInstalled = true;
