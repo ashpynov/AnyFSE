@@ -677,6 +677,9 @@ namespace FluentDesign
 
     void SettingsLine::OnMouseLeave()
     {
+        if (!m_hovered)
+            return;
+
         if ((m_childControlsList.size() || HasChevron()) &&
             m_state != State::Normal && m_state != State::Menu && m_state != State::Info)
         {

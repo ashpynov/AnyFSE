@@ -285,46 +285,49 @@ namespace FluentDesign
 
     SIZE Button::GetMinSize()
     {
-        RECT clientRect;
-        GetClientRect(m_hWnd, &clientRect);
-
         HDC hdc = GetWindowDC(m_hWnd);
-        Graphics graphics(hdc);
+        if (!hdc)
+            return {};
 
-        StringFormat format;
-        long align = GetWindowLong(m_hWnd, GWL_STYLE) & BS_CENTER;
-        format.SetAlignment(align == BS_LEFT ? StringAlignmentNear : align == BS_RIGHT ? StringAlignmentFar : StringAlignmentCenter);
-        format.SetLineAlignment(StringAlignmentCenter);
-        format.SetTrimming(StringTrimmingNone);
-        format.SetFormatFlags(StringFormatFlagsNoWrap);
-
-        Font textFont(hdc, m_theme.GetFont_Text());
-        Font iconFont(hdc, m_isSmallIcon ? m_theme.GetFont_Glyph() : m_theme.GetFont_GlyphNormal());
-
-        RectF bounds;
-        bounds.Width = 100000;
-        bounds.Height = 100000;
-
-        RectF textRect{};
-        RectF iconRect{};
-        if (!m_text.empty())
+        SIZE size;
         {
-            graphics.MeasureString(m_text.c_str(), -1, &textFont, bounds, &format, &textRect);
-        }
-        if (!m_icon.empty())
-        {
-            iconRect = MeasureIconLayers(graphics, m_icon, iconFont, format);
-        }
+            Graphics graphics(hdc);
 
-        float spacing = (!m_text.empty() && (!m_icon.empty() || m_showProgress)) ? m_theme.DpiScaleF(6.0f) : 0.0f;
-        const float progressDiameter = m_progressDiameter > 0 ? m_theme.DpiScale(m_progressDiameter)
-            : (m_icon.empty() ? iconFont.GetHeight(&graphics) : iconRect.Height) + m_theme.DpiScaleF(6.0f);
-        float iconWidth = m_showProgress ? (std::max)(iconRect.Width, progressDiameter) : iconRect.Width;
-        float width = textRect.Width + iconWidth + spacing;
-        float height = (std::max)(textRect.Height, m_showProgress ? progressDiameter : iconRect.Height);
+            StringFormat format;
+            long align = GetWindowLong(m_hWnd, GWL_STYLE) & BS_CENTER;
+            format.SetAlignment(align == BS_LEFT ? StringAlignmentNear : align == BS_RIGHT ? StringAlignmentFar : StringAlignmentCenter);
+            format.SetLineAlignment(StringAlignmentCenter);
+            format.SetTrimming(StringTrimmingNone);
+            format.SetFormatFlags(StringFormatFlagsNoWrap);
+
+            Font textFont(hdc, m_theme.GetFont_Text());
+            Font iconFont(hdc, m_isSmallIcon ? m_theme.GetFont_Glyph() : m_theme.GetFont_GlyphNormal());
+
+            RectF bounds;
+            bounds.Width = 100000;
+            bounds.Height = 100000;
+
+            RectF textRect{};
+            RectF iconRect{};
+            if (!m_text.empty())
+            {
+                graphics.MeasureString(m_text.c_str(), -1, &textFont, bounds, &format, &textRect);
+            }
+            if (!m_icon.empty())
+            {
+                iconRect = MeasureIconLayers(graphics, m_icon, iconFont, format);
+            }
+
+            float spacing = (!m_text.empty() && (!m_icon.empty() || m_showProgress)) ? m_theme.DpiScaleF(6.0f) : 0.0f;
+            const float progressDiameter = m_progressDiameter > 0 ? m_theme.DpiScale(m_progressDiameter)
+                : (m_icon.empty() ? iconFont.GetHeight(&graphics) : iconRect.Height) + m_theme.DpiScaleF(6.0f);
+            float iconWidth = m_showProgress ? (std::max)(iconRect.Width, progressDiameter) : iconRect.Width;
+            float width = textRect.Width + iconWidth + spacing;
+            float height = (std::max)(textRect.Height, m_showProgress ? progressDiameter : iconRect.Height);
+            size = {(long)width, (long)height};
+        }
         ReleaseDC(m_hWnd, hdc);
-
-        return SIZE{(long)width, (long)height};
+        return size;
     }
 
     Button::~Button()

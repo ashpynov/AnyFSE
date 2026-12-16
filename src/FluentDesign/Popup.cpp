@@ -129,8 +129,7 @@ namespace FluentDesign
     {
         using namespace Gdiplus;
 
-        HBRUSH hNilBrush = CreateSolidBrush(RGB(0,0,0));
-        FillRect(hdc, &rect, hNilBrush);
+        FillRect(hdc, &rect, (HBRUSH)GetStockObject(BLACK_BRUSH));
 
         RectF rectF = ToRectF(rect);
         rectF.Inflate(-m_theme.DpiScaleF(1), -m_theme.DpiScaleF(1));
@@ -244,8 +243,12 @@ namespace FluentDesign
 
         DrawPopupBackground(hWnd, paint.MemDC(), paint.ClientRect());
 
-        int size = (int)SendMessage(hWnd, LB_GETCOUNT, 0, 0);
-        for (int i = 0; i < size; i++)
+        const RECT& dirty = paint.PaintRect();
+        const int itemHeight = m_theme.DpiScale(Layout_ItemHeight);
+        const int first = (m_nPopupScrollPos + dirty.top) / itemHeight;
+        const int count = (int)SendMessage(hWnd, LB_GETCOUNT, 0, 0);
+        const int end = min(count, (m_nPopupScrollPos + dirty.bottom + itemHeight - 1) / itemHeight);
+        for (int i = first; i < end; ++i)
         {
             RECT itemRect;
             SendMessage(hWnd, LB_GETITEMRECT, i, (LPARAM)&itemRect);
@@ -276,17 +279,26 @@ namespace FluentDesign
         SetCursor(LoadCursor(NULL, IDC_ARROW));
 
         POINT pt = {(short)LOWORD(lParam), (short)HIWORD(lParam)};
-        int hoverIndex = HitTestItem(hWnd, pt);
-
-        if (m_itemPressed >= 0 && m_itemPressed != HitTestItem(hWnd, pt))
-        {
+        const int hoverIndex = HitTestItem(hWnd, pt);
+        if (m_itemPressed != hoverIndex)
             m_itemPressed = -1;
-            InvalidateRect(hWnd, NULL, TRUE);
-            return;
-        }
 
+        if (m_hoveredIndex == hoverIndex)
+            return;
+
+        InvalidateItem(hWnd, m_hoveredIndex);
         m_hoveredIndex = hoverIndex;
-        InvalidateRect(hWnd, NULL, TRUE);
+        InvalidateItem(hWnd, m_hoveredIndex);
+    }
+
+    void Popup::InvalidateItem(HWND hWnd, int index) const
+    {
+        RECT rect;
+        if (index >= 0 && SendMessage(hWnd, LB_GETITEMRECT, index, (LPARAM)&rect) != LB_ERR)
+        {
+            OffsetRect(&rect, 0, -m_nPopupScrollPos);
+            InvalidateRect(hWnd, &rect, FALSE);
+        }
     }
 
     void Popup::OnLButtonDown(HWND hWnd, LPARAM lParam)
@@ -302,7 +314,6 @@ namespace FluentDesign
         }
 
         m_itemPressed = HitTestItem(hWnd, pt);
-        InvalidateRect(hWnd, NULL, TRUE);
     }
 
     void Popup::OnLButtonUp(HWND hWnd, LPARAM lParam)
@@ -319,10 +330,7 @@ namespace FluentDesign
         if (releaseIndex >= 0)
         {
             HandleListClick(releaseIndex);
-            return;
         }
-
-        InvalidateRect(hWnd, NULL, TRUE);
     }
 
     void Popup::OnCaptureChanged(HWND hWnd, LPARAM lParam)
@@ -458,11 +466,11 @@ namespace FluentDesign
 
         if (newPos != m_nPopupScrollPos)
         {
-            int delta = m_nPopupScrollPos - newPos;
             m_nPopupScrollPos = newPos;
-            // Scroll the window content
-            ScrollWindowEx(m_hWnd, 0, delta, NULL, NULL, NULL, NULL, SW_INVALIDATE );
-            RedrawWindow(m_hWnd, NULL, NULL, RDW_INVALIDATE);
+            POINT cursor;
+            if (GetCursorPos(&cursor) && ScreenToClient(m_hWnd, &cursor))
+                m_hoveredIndex = HitTestItem(m_hWnd, cursor);
+            InvalidateRect(m_hWnd, NULL, FALSE);
         }
     }
 
