@@ -70,9 +70,11 @@ The settings interface supports the following languages:
 
 - English
 - French (Français)
+- German (Deutsch)
 - Italian (Italiano)
 - Portuguese (Português Brazil)
 - Russian (Русский)
+- Spanish (Español)
 - Turkish (Türkçe)
 
 Use the language button in Settings to select your preferred language.
