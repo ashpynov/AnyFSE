@@ -100,11 +100,15 @@ namespace AnyFSE::App::Launchers
 
             CloseHandle(hProcess);
 
-            return Config::Launcher.IsTrayAggressive
-                ? HasLauncherStartingProcess()
-                : HasLauncherProcess();
+            if (Config::Launcher.IsTrayAggressive)
+                return HasLauncherStartingProcess();
 
-        };
+            if (Config::Launcher.OnRestating)
+                return HasLauncherProcess();
+
+            // Give the replacement process time to create its window.
+            Sleep(1000);
+        }
         return false;
     }
 
