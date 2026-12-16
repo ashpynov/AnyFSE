@@ -7,6 +7,16 @@
 namespace p = AnyFSE::Tools::PriIndexer;
 namespace fs = std::filesystem;
 
+TEST_CASE("PRI preserves unrelated filename segments around qualifiers")
+{
+    const p::PngResource logo = p::Parse(L"Assets/My..Logo_version-2.tHeMe-Dark_more.AltForm-Hi-Res.png");
+    CHECK(logo.Name == L"Assets/My..Logo_version-2_more.png");
+    CHECK(logo.Theme == L"DARK");
+    CHECK(logo.AltForm == L"HI-RES");
+    CHECK(p::Parse(L"Logo.targetsizeExtra-20_scale.png").Name == L"Logo.targetsizeExtra-20_scale.png");
+    CHECK_THROWS_AS(p::Parse(L"Logo.scale-100_THeMe-.png"), std::invalid_argument);
+}
+
 TEST_CASE("PRI qualifiers and generated resources match MakePri")
 {
     const fs::path root = fs::path(__FILE__).parent_path().parent_path() / L"build/tests/pri";

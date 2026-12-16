@@ -10,7 +10,7 @@
 #include <fstream>
 #include <limits>
 #include <map>
-#include <regex>
+#include <string_view>
 #include <stdexcept>
 #include "Unicode.hpp"
 #include "App/Constants.hpp"
@@ -32,7 +32,7 @@ static constexpr std::uint16_t AlternateFormPriority = 100;
 static constexpr std::uint16_t TargetSizePriority = 300;
 static constexpr std::uint16_t ThemePriority = 350;
 static constexpr std::uint16_t ScalePriority = 200;
-static constexpr wchar_t FilenameQualifierPattern[] = L"[._](targetsize|scale|theme|altform)-([^._]*)";
+static constexpr wchar_t QualifierSeparators[] = L"._";
 static constexpr wchar_t TargetSizeTag[] = L"targetsize";
 static constexpr wchar_t ScaleTag[] = L"scale";
 static constexpr wchar_t ThemeTag[] = L"theme";
@@ -126,15 +126,24 @@ namespace AnyFSE::Tools::PriIndexer
         PngResource resource;
         resource.Path = relativePath.generic_wstring();
         const std::wstring stem = relativePath.stem();
-        static const std::wregex pattern(FilenameQualifierPattern, std::regex_constants::icase);
         std::wstring name;
         std::size_t offset = 0;
-        for (std::wsregex_iterator match(stem.begin(), stem.end(), pattern), end; match != end; ++match)
+        for (std::size_t pos = stem.find_first_of(QualifierSeparators); pos != std::wstring::npos; )
         {
-            name.append(stem, offset, match->position() - offset);
-            offset = match->position() + match->length();
-            const std::wstring tag = Unicode::to_lower((*match)[1].str());
-            const std::wstring value = Unicode::to_upper((*match)[2].str());
+            const std::size_t start = pos;
+            pos = stem.find_first_of(QualifierSeparators, start + 1);
+            const std::wstring_view part = std::wstring_view(stem).substr(start + 1, pos - start - 1);
+            const std::size_t dash = part.find(L'-');
+            if (dash == std::wstring_view::npos)
+                continue;
+
+            const std::wstring tag = Unicode::to_lower(std::wstring(part.substr(0, dash)));
+            if (tag != TargetSizeTag && tag != ScaleTag && tag != ThemeTag && tag != AlternateFormTag)
+                continue;
+
+            name.append(stem, offset, start - offset);
+            offset = start + 1 + part.size();
+            const std::wstring value = Unicode::to_upper(std::wstring(part.substr(dash + 1)));
             if (tag == TargetSizeTag || tag == ScaleTag)
             {
                 if (value.empty() || value.find_first_not_of(L"0123456789") != std::wstring::npos)

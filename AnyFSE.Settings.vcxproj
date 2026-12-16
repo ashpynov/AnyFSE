@@ -66,7 +66,7 @@
         <ClCompile>
             <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
             <PreprocessorDefinitions>
-                _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;_WINDOWS;ANYFSE_SETTINGS;
+                _STATIC_CPPLIB;_DISABLE_DEPRECATE_STATIC_CPPLIB;WIN32;WIN64;_WIN64;_AMD64_;NDEBUG;_WINDOWS;ANYFSE_SETTINGS;
                 VER_VERSION_STR="$(AssemblyVersion)";
                 VER_DISPLAY_VERSION_STR="$(AssemblyVersion)";
                 VER_PRODUCT_NAME="$(AssemblyProduct)";

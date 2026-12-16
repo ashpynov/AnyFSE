@@ -101,7 +101,7 @@ namespace AnyFSE::Configuration
 
     class Config
     {
-            //static const wstring Root;
+            static json Parse(const std::string& content);
             static std::list<LauncherConfig> LauncherConfigs;
 
             Config() {};

@@ -23,7 +23,7 @@
 
 #include <filesystem>
 #include <fstream>
-#include <sstream>
+#include <iterator>
 #include "Config.hpp"
 #include "App/Constants.hpp"
 #include "Tools/Unicode.hpp"
@@ -113,19 +113,33 @@ namespace AnyFSE::Configuration
         return Unicode::to_string(Paths::ConfigPath() / c::AnyFseConfigFile);
     }
 
+    json Config::Parse(const std::string& content)
+    {
+        if (!content.empty())
+        {
+            json config = json::parse(content, nullptr, false);
+            if (!config.is_discarded())
+                return config;
+        }
+        return json::object();
+    }
+
     json Config::GetConfig()
     {
-        json config = json::parse("{}");
-        if (fs::exists(GetConfigFileA()))
+        std::ifstream file(GetConfigFileA(), std::ios::binary);
+        std::string content;
+        if (file)
         {
             try
             {
-                std::ifstream j(GetConfigFileA());
-                config = json::parse(j);
+                content.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
             }
-            catch(...) {}
+            catch (const std::ios_base::failure&)
+            {
+                content.clear();
+            }
         }
-        return config;
+        return Parse(content);
     }
 
     bool Config::IsBackgroundEnabled()

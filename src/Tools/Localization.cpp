@@ -6,6 +6,7 @@
 #include <cwctype>
 #include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <string>
@@ -13,6 +14,7 @@
 #include <vector>
 #include <set>
 
+#include "App/Constants.hpp"
 #include "Tools/Unicode.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/nlohmann/adl_serializer_wstring.hpp"
@@ -93,21 +95,28 @@ namespace AnyFSE::Tools::Localization
             return localeCode;
         }
 
+        bool ReadFileUtf8(const std::wstring &filePath, std::string &content)
+        {
+            std::ifstream file(filePath, std::ios::binary);
+            if (!file.is_open())
+            {
+                return false;
+            }
+            content.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+            return true;
+        }
+
         std::wstring GetPreferedLocale()
         {
             namespace fs = std::filesystem;
 
-            const fs::path configPath = Paths::ConfigPath() / L"AnyFSE.json";
-            std::error_code ec;
-            if (!fs::exists(configPath, ec))
-            {
-                return L"";
-            }
-
+            const fs::path configPath = Paths::ConfigPath() / App::Constants::AnyFseConfigFile;
             try
             {
-                std::ifstream file(configPath);
-                const auto config = nlohmann::json::parse(file);
+                std::string content;
+                if (!ReadFileUtf8(configPath.native(), content))
+                    return L"";
+                const nlohmann::json config = nlohmann::json::parse(content);
                 return config.value(nlohmann::json::json_pointer("/Locale"), std::wstring());
             }
             catch (...)
@@ -121,17 +130,6 @@ namespace AnyFSE::Tools::Localization
             std::lock_guard<std::mutex> guard(g_lock);
             g_forcedLocale = localeCode;
             return g_forcedLocale;
-        }
-
-        bool ReadFileUtf8(const std::wstring &filePath, std::string &content)
-        {
-            std::ifstream file(filePath, std::ios::binary);
-            if (!file.is_open())
-            {
-                return false;
-            }
-            content.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-            return true;
         }
 
         bool LoadLanguageJsonToMap(const nlohmann::json &parsed, std::map<std::wstring, std::wstring> &out)
@@ -154,30 +152,6 @@ namespace AnyFSE::Tools::Localization
             return true;
         }
 
-        bool LoadLanguageFileToMap(const std::wstring &filePath, std::map<std::wstring, std::wstring> &out)
-        {
-            std::string content;
-            if (!ReadFileUtf8(filePath, content))
-            {
-                return false;
-            }
-
-            try
-            {
-                const auto parsed = nlohmann::json::parse(content);
-                if (!LoadLanguageJsonToMap(parsed, out))
-                {
-                    return false;
-                }
-            }
-            catch (...)
-            {
-                return false;
-            }
-
-            return true;
-        }
-
         bool LoadLanguageContentToMap(const std::string &content, std::map<std::wstring, std::wstring> &out)
         {
             try
@@ -194,6 +168,12 @@ namespace AnyFSE::Tools::Localization
             }
 
             return true;
+        }
+
+        bool LoadLanguageFileToMap(const std::wstring &filePath, std::map<std::wstring, std::wstring> &out)
+        {
+            std::string content;
+            return ReadFileUtf8(filePath, content) && LoadLanguageContentToMap(content, out);
         }
 
         bool LoadLanguageFile(const std::wstring &filePath)

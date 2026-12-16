@@ -55,6 +55,17 @@ namespace AnyFSE::Logging
     Logger LogManager::GetLogger(const std::string &name) { return Logger(name); }
 }
 
+TEST_CASE_FIXTURE(Test::ConfigFixture, "Missing, empty and malformed configuration default to an empty object")
+{
+    namespace cfg = AnyFSE::Configuration;
+    CHECK(cfg::Config::GetConfig() == json::object());
+    for (const char* content : { "", "{", "[] trailing data" })
+    {
+        std::ofstream(cfg::Config::GetConfigFileA(false)) << content;
+        CHECK(cfg::Config::GetConfig() == json::object());
+    }
+}
+
 TEST_CASE_FIXTURE(Test::ConfigFixture, "GeForce NOW tracks Xbox mode without hotkeys or HID")
 {
     namespace cfg = AnyFSE::Configuration;

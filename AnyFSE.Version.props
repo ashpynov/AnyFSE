@@ -22,6 +22,7 @@
                 ORIGINAL_FILENAME=\"$(TargetName)$(TargetExt)\";
                 %(PreprocessorDefinitions)
             </PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(ConfigurationType)' == 'DynamicLibrary'">ANYFSE_NO_ICON;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
   </ItemDefinitionGroup>
 </Project>
