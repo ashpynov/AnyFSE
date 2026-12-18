@@ -53,7 +53,7 @@ Branch pushes, pull requests, and manual dispatch do not start this workflow.
    referenced projects.
 4. `sign-installer`: sign the resulting offline installer with SignPath.
 5. `scan-installer`: upload the release installer to VirusTotal and wait for a passing analysis.
-6. `publish-release`: publish the scanned installer as a pre-release with notes from `RELEASE.md` and badges.
+6. `publish-release` (temporarily disabled): publish the scanned installer as a pre-release with notes from `RELEASE.md` and badges.
 
 **Certificate signing is mandatory in CI.** Configure SignPath before pushing a version tag.
 A failed signing job stops the pipeline; unsigned outputs are never used as a fallback.
@@ -66,11 +66,14 @@ The workflow uses these temporary Actions artifacts:
 - `installer-archives`: payload ZIP containing signed binaries, plus compressed symbols.
 - `signed-binaries` and `signed-installer`: produced by the required signing jobs.
 
-Pushing a tag `v<version>` creates build artifacts and publishes a GitHub
-pre-release after signing and VirusTotal scanning succeed. CI replaces the checkout's `AssemblyVersion` with the version from the pushed tag;
+Pushing a tag `v<version>` builds, signs, and scans the installer. Publication is temporarily disabled;
+download the outputs from Actions artifacts within their 1-day retention period.
+CI replaces the checkout's `AssemblyVersion` with the version from the pushed tag;
 it does not commit that change back to the repository.
 
 ### Release notes and publication
+
+The publication job is currently disabled with `if: ${{ false }}`. The behavior below applies when it is re-enabled.
 
 Keep the current release description in the root `RELEASE.md`. The entire file is used as the release notes, without searching
 for version sections or comparing its contents with the Git tag.

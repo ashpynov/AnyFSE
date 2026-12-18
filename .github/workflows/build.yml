@@ -205,6 +205,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub pre-release
+    if: ${{ false }} # Publication is temporarily disabled.
     needs: [build-installer, scan-installer]
     runs-on: windows-2022
     timeout-minutes: 10
