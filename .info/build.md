@@ -122,10 +122,9 @@ Both requests use `signpath/github-action-submit-signing-request@v3` with the ID
 in the same workflow. The artifact is a ZIP containing the five runtime files or a single installer EXE.
 The action downloads and extracts signed files into the usual output directory. Signing failures stop the release.
 
-`scripts/Test-SignedFiles.ps1` checks the returned file set and requires a valid Authenticode signature
-trusted by the runner on every file. A self-signed test policy requires its certificate chain to be trusted
-on the test runner. Each signing job allows 65 minutes, including up to 60 minutes waiting for SignPath,
-to accommodate approval. Request links appear in the run summary after verification succeeds.
+Artifact uploads require files to be present with `if-no-files-found: error`.
+Each signing job allows 65 minutes, including up to 60 minutes waiting for SignPath,
+to accommodate approval. Request links appear in the run summary after SignPath completes.
 
 All workflow artifacts have 1-day retention, including on failure.
 VirusTotal scanning and publication use the final signed installer.
