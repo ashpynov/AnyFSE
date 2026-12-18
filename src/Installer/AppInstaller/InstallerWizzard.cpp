@@ -283,8 +283,8 @@ namespace AnyFSE::Wizzard
             ShowPage(Icon_Done,
                 Translate(L"doneBtn"),
                 Translate(L"installerDoneDescription"),
-                Translate(L"configureBtn"), delegate(OnSettings),
-                Translate(L"doneBtn"), delegate(OnOK)
+                Translate(L"doneBtn"), delegate(OnOK),
+                Translate(L"configureBtn"), delegate(OnSettings)
             );
         }
     }
