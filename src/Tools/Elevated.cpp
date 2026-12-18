@@ -169,5 +169,5 @@ namespace AnyFSE::Tools::Elevated
     bool SetInjectorEnabled(bool enable) { return SUCCEEDED(Call(enable ? c::SystemInjectorEnable : c::SystemInjectorDisable, true)); }
     HRESULT HasRegistration() { return Call(c::ElevatedHasRegistration); }
     HRESULT RegisterDialog() { return Call(c::ElevatedRegisterDialog); }
-    HRESULT RegisterSilent() { return Call(c::ElevatedRegisterSilent, false, 120000); }
+    HRESULT RegisterSilent() { return Call(c::ElevatedRegisterSilent, false, 10000); }
 }

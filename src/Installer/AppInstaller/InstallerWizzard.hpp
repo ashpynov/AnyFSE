@@ -1,6 +1,7 @@
 #pragma once
 
 #include <list>
+#include <thread>
 #include "Installer/Wizzard.hpp"
 #include "Installer/Wizzard.Dialog.hpp"
 #include "FluentDesign/Button.hpp"
@@ -19,11 +20,9 @@ namespace AnyFSE::Wizzard
         bool m_isUpdate = false;
         bool m_busy = false;
         HRESULT m_result = S_FALSE;
-        WizzardProgress m_progress;
 
         FluentDesign::Static m_imageStatic{m_theme};
         FluentDesign::Static m_captionStatic{m_theme};
-        FluentDesign::Static m_textStatic{m_theme};
         FluentDesign::Button m_leftButton{m_theme};
         FluentDesign::Button m_rightButton{m_theme};
         FluentDesign::Button m_languageButton{m_theme};
@@ -32,6 +31,7 @@ namespace AnyFSE::Wizzard
         void Create() override;
         void OnCancel() override;
         void OnInstall();
+        void WaitForThread(std::thread &worker);
         void OnSettings();
         std::list<HWND> CreatePage();
         void ShowPage(

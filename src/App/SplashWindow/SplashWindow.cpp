@@ -424,15 +424,9 @@ namespace AnyFSE::App
 
             if (!m_empty && Config::SplashShowVideo && Config::SplashTillEnd && !m_currentVideo.empty() && GamingExperience::IsFullscreenMode())
             {
-                // Hand the active shell view back after the video so the launcher resumes presentation.
                 SetWindowPos(m_hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                HWND launcher = Launchers::GetLauncherWindow(true);
-                if (launcher)
-                {
-                    const HRESULT result = ShellWindow::SwitchTo(launcher);
-                    if (FAILED(result))
-                        log.Warn("Cannot switch to launcher shell view: HRESULT=%#lx", (unsigned long)result);
-                }
+                if (Launchers::IsLauncherActiveOrMinimized())
+                    Launchers::FocusLauncher();
             }
         }
     }

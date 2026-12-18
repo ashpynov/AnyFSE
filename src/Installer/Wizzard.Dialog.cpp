@@ -82,6 +82,12 @@ namespace AnyFSE::Wizzard
     {
         switch (msg)
         {
+        case ProgressMessage:
+            // SendMessage keeps the worker's string alive until this handler returns.
+            m_progress.SetStatus(wParam != FALSE, (const wchar_t*)lParam);
+            m_textStatic.SetText(m_progress.GetProgressText());
+            RedrawWindow(hwnd, nullptr, nullptr, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
+            return TRUE;
         case WM_NCCALCSIZE:
         case WM_NCHITTEST:
             // Use the system caption and client area instead of the frameless dialog.

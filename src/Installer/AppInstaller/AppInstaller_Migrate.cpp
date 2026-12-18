@@ -33,6 +33,7 @@
 #include "Tools/Packages.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Registry.hpp"
+#include "Tools/Com.hpp"
 
 namespace AnyFSE::Installer
 {
@@ -112,17 +113,20 @@ namespace AnyFSE::Installer
             return true;
 
         log.Info("Running uninstaller for %ls", oldPath.c_str());
-        // Execute uninstaller
-        SHELLEXECUTEINFO sei = { sizeof(sei) };
-        sei.lpFile = uninstaller.c_str();
-        sei.lpParameters = L"/s /u /v1";
-        sei.nShow = SW_HIDE;
-        sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-
-        if (ShellExecuteEx(&sei) && sei.hProcess)
         {
-            WaitForSingleObject(sei.hProcess, INFINITE);
-            CloseHandle(sei.hProcess);
+            Com::Scope com;
+            SHELLEXECUTEINFO sei = { sizeof(sei) };
+
+            sei.lpFile = uninstaller.c_str();
+            sei.lpParameters = L"/s /u /v1";
+            sei.nShow = SW_HIDE;
+            sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+
+            if (ShellExecuteEx(&sei) && sei.hProcess)
+            {
+                WaitForSingleObject(sei.hProcess, INFINITE);
+                CloseHandle(sei.hProcess);
+            }
         }
 
         if (oldVersion == L"0.90.27")

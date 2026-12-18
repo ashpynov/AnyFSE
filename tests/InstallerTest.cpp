@@ -1,5 +1,7 @@
 #include "doctest.h"
 
+#pragma comment(lib, "ole32.lib")
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>

@@ -334,16 +334,49 @@ namespace AnyFSE::Wizzard
     }
 
 
+    void InstallerWizzard::WaitForThread(std::thread &worker)
+    {
+        const HANDLE workerHandle = worker.native_handle();
+        MSG message = {};
+        bool quit = false;
+        int quitCode = 0;
+        while (MsgWaitForMultipleObjectsEx(1, &workerHandle, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE) != WAIT_OBJECT_0)
+        {
+            while (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE))
+            {
+                if (message.message == WM_QUIT)
+                {
+                    quit = true;
+                    quitCode = (int)message.wParam;
+                }
+                else if (!IsDialogMessage(m_hDialog, &message))
+                {
+                    TranslateMessage(&message);
+                    DispatchMessage(&message);
+                }
+            }
+        }
+        worker.join();
+        if (quit)
+            PostQuitMessage(quitCode);
+    }
+
     void InstallerWizzard::OnInstall()
     {
         m_busy = true;
         ShowProgressPage();
-        m_result = m_action(WizzardStage::InstallAll, [this](bool success, const std::wstring& key)
+        HRESULT result = E_INSTALATION_ERROR;
+
+        std::thread worker([this, &result]()
         {
-            m_progress.SetStatus(success, key);
-            m_textStatic.SetText(m_progress.GetProgressText());
-            RedrawWindow(m_hDialog, nullptr, nullptr, RDW_ALLCHILDREN | RDW_INVALIDATE | RDW_UPDATENOW);
+            result = m_action(WizzardStage::InstallAll, [window = m_hDialog](bool success, const std::wstring& key)
+            {
+                SendMessage(window, ProgressMessage, (WPARAM)success, (LPARAM)key.c_str());
+            });
         });
+        WaitForThread(worker);
+
+        m_result = result;
         m_busy = false;
         if (m_result == S_OK)
             ShowCompletePage();

@@ -2,6 +2,7 @@
 
 #include <list>
 #include "FluentDesign/Dialog.hpp"
+#include "FluentDesign/Static.hpp"
 
 namespace AnyFSE::Wizzard
 {
@@ -18,6 +19,10 @@ namespace AnyFSE::Wizzard
     class WizzardDialog : protected FluentDesign::Dialog
     {
     protected:
+        static constexpr UINT ProgressMessage = WM_APP + 73;
+        WizzardProgress m_progress;
+        FluentDesign::Static m_textStatic{m_theme};
+
         static constexpr int Layout_DialogWidth = 540;
         static constexpr int Layout_DialogHeight = 280;
         static constexpr int Layout_Margins = 16;

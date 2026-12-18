@@ -34,7 +34,9 @@
 #include "Tools/Unicode.hpp"
 #include "Tools/Packages.hpp"
 #include "Tools/WindowClosedEvent.hpp"
+#include "Tools/Com.hpp"
 #include "App/GamingExperience.hpp"
+#include "App/ShellWindow.hpp"
 
 
 namespace AnyFSE::App::Launchers
@@ -240,6 +242,18 @@ namespace AnyFSE::App::Launchers
         HWND launcherHwnd = GetLauncherWindow(true, true);
         if (launcherHwnd)
         {
+            if (GamingExperience::IsFullscreenMode())
+            {
+                try
+                {
+                    Com::Scope com;
+                    TRY(ShellWindow::SwitchTo(launcherHwnd));
+                }
+                catch (const std::exception &error)
+                {
+                    log.Warn(error, "Cannot switch to launcher shell view");
+                }
+            }
             Process::BringWindowToForeground(launcherHwnd, SW_SHOWMAXIMIZED);
         }
     }

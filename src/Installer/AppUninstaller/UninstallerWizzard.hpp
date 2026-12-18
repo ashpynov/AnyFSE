@@ -46,7 +46,6 @@ namespace AnyFSE::Wizzard
             explicit UninstallerWizzard(const ActionCallback& action)
                 : m_action(action)
                 , m_captionStatic(m_theme)
-                , m_textStatic(m_theme)
                 , m_imageStatic(m_theme)
                 , m_currentUserRadio(m_theme)
                 , m_allUsersRadio(m_theme)
@@ -63,7 +62,6 @@ namespace AnyFSE::Wizzard
             bool m_busy = false;
             WizzardStage m_stage = WizzardStage::UninstallAll;
             HRESULT m_result = S_FALSE;
-            WizzardProgress m_progress;
 
             const wchar_t * Icon_Delete = L"C:\\Windows\\system32\\imageres.dll,-55";
             const wchar_t * Icon_Progress = L"C:\\Windows\\system32\\imageres.dll,-5357";
@@ -72,7 +70,6 @@ namespace AnyFSE::Wizzard
 
             Static m_imageStatic;
             Static m_captionStatic;
-            Static m_textStatic;
             CheckBox m_currentUserRadio;
             CheckBox m_allUsersRadio;
             Button m_leftButton;
