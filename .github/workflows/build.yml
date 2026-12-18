@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
+      unsigned-artifact-id: ${{ steps.upload-unsigned-binaries.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
       - name: Set build version from tag
@@ -29,9 +30,11 @@ jobs:
         shell: pwsh
         run: ./scripts/Invoke-BuildTask.ps1 -Label 'Build AnyFSE Release'
       - name: Upload unsigned binaries
+        id: upload-unsigned-binaries
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-binaries
+          retention-days: 1
           if-no-files-found: error
           path: |
             build/Release/AnyFSE.exe
@@ -43,29 +46,44 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: binary-symbols
+          retention-days: 1
           if-no-files-found: error
           path: build/Release/*.pdb
 
   sign-binaries:
-    name: Sign binaries (PFX)
+    name: Sign binaries (SignPath)
     needs: build-binaries
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - name: Sign binaries with SignPath
+        id: signpath
+        uses: signpath/github-action-submit-signing-request@v3
         with:
-          name: unsigned-binaries
-          path: signed-binaries
-      - name: Sign binaries
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: runtime-binaries
+          github-artifact-id: ${{ needs.build-binaries.outputs.unsigned-artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-binaries
+      - name: Verify SignPath binaries
         shell: pwsh
         env:
-          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
-          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
-        run: ./scripts/Sign-Files.ps1 -Directory signed-binaries
+          SIGNING_REQUEST_URL: ${{ steps.signpath.outputs.signing-request-web-url }}
+        run: |
+          ./scripts/Test-SignedFiles.ps1 -Directory signed-binaries
+          "SignPath binaries request: $env:SIGNING_REQUEST_URL" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v7
         with:
           name: signed-binaries
+          retention-days: 1
           if-no-files-found: error
           path: signed-binaries/*
 
@@ -76,6 +94,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       version: ${{ needs.build-binaries.outputs.version }}
+      unsigned-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
       - name: Set installer version from tag
@@ -99,38 +118,55 @@ jobs:
           BuildProjectReferences: 'false'
         run: ./scripts/Invoke-BuildTask.ps1 -Label 'Build AnyFSE.Installer'
       - name: Upload unsigned installer
+        id: upload-unsigned-installer
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-installer
+          retention-days: 1
           if-no-files-found: error
           path: build/Release/AnyFSE.Installer.*.exe
       - name: Upload payload and symbols
         uses: actions/upload-artifact@v7
         with:
           name: installer-archives
+          retention-days: 1
           if-no-files-found: error
           path: build/Release/*.zip
 
   sign-installer:
-    name: Sign installer (PFX)
+    name: Sign installer (SignPath)
     needs: build-installer
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - name: Sign installer with SignPath
+        id: signpath
+        uses: signpath/github-action-submit-signing-request@v3
         with:
-          name: unsigned-installer
-          path: signed-installer
-      - name: Sign installer
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ needs.build-installer.outputs.unsigned-artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-installer
+      - name: Verify SignPath installer
         shell: pwsh
         env:
-          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
-          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
-        run: ./scripts/Sign-Files.ps1 -Directory signed-installer -Installer
+          SIGNING_REQUEST_URL: ${{ steps.signpath.outputs.signing-request-web-url }}
+        run: |
+          ./scripts/Test-SignedFiles.ps1 -Directory signed-installer -Installer
+          "SignPath installer request: $env:SIGNING_REQUEST_URL" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v7
         with:
           name: signed-installer
+          retention-days: 1
           if-no-files-found: error
           path: signed-installer/*.exe
 
@@ -163,6 +199,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: virustotal-result
+          retention-days: 1
           if-no-files-found: error
           path: build/virustotal-result.json
 
@@ -215,33 +252,3 @@ jobs:
           if ($installerHash -ine $env:SCANNED_SHA256) { throw 'Release installer differs from the file scanned by VirusTotal.' }
           gh release create $env:RELEASE_TAG @assets --verify-tag --prerelease --latest=false --title "AnyFSE $version" --notes-file build/release-notes.md
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed with exit code $LASTEXITCODE." }
-
-  cleanup-artifacts:
-    name: Delete workflow artifacts
-    needs: [build-binaries, sign-binaries, build-installer, sign-installer, scan-installer, publish-release]
-    if: always()
-    runs-on: windows-2022
-    timeout-minutes: 10
-    permissions:
-      actions: write
-    steps:
-      - name: Delete all artifacts from this run
-        if: always()
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          $artifactIds = @(gh api --paginate "repos/$env:GH_REPO/actions/runs/$env:RUN_ID/artifacts?per_page=100" --jq '.artifacts[].id')
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to list workflow artifacts.' }
-          $failedIds = @()
-          foreach ($artifactId in $artifactIds) {
-            gh api --method DELETE "repos/$env:GH_REPO/actions/artifacts/$artifactId"
-            if ($LASTEXITCODE -ne 0) {
-              $failedIds += $artifactId
-            } else {
-              Write-Host "Deleted workflow artifact $artifactId"
-            }
-          }
-          if ($failedIds.Count -gt 0) { throw "Failed to delete workflow artifacts: $($failedIds -join ', ')" }

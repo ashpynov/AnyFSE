@@ -7,8 +7,8 @@
 
 ## Local builds and signing
 
-Local application and Debug installer build tasks produce unsigned binaries. Local Release installer build tasks sign
-the components and installer using the existing certificate described below.
+Local application and installer tasks currently produce unsigned binaries. The Release installer project also supports
+optional local signing with the existing certificate described below.
 Build commands and the Visual Studio environment are defined in `.vscode/tasks.json`. The environment wrapper uses
 Visual Studio Installer's `vswhere.exe` to locate Visual Studio 2022 with the C++ toolset, supporting both Community
 on developer machines and Enterprise on GitHub-hosted runners.
@@ -24,23 +24,23 @@ The runner reads the current tasks file, executes dependencies in order, and use
 The installer task builds its runtime dependencies automatically for local builds. CI runs the same task after building
 and signing the components, with `BuildProjectReferences=false` in that step's environment.
 
-The existing VS Code task `Build AnyFSE.Installer` enables local signing. `Build AnyFSE.Installer and check with VirusTotal`
-depends on this task, so it scans the signed installer. The Debug installer task does not enable signing.
+The existing VS Code task `Build AnyFSE.Installer` sets `SELF_SIGN=false`.
+`Build AnyFSE.Installer and check with VirusTotal` depends on this task and scans its output.
 
 ```powershell
 .\scripts\Invoke-BuildTask.ps1 -Label 'Build AnyFSE.Installer'
 ```
 
-The Release installer task selects an existing certificate whose Subject exactly matches `CN=$(AssemblyCompany)`,
+When `SELF_SIGN=true` is enabled in the task configuration, the Release installer selects an existing certificate whose Subject exactly matches `CN=$(AssemblyCompany)`,
 using the value of `AssemblyCompany` from `AnyFSE.Version.props` (currently `CN=Artem Shpynov`).
-It passes `-property:SELF_SIGN=true` to the Installer project. Without `SELF_SIGN=true`, local signing is disabled.
-`scripts/Sign-Files.ps1` searches CurrentUser and LocalMachine stores (including `TrustedPeople`). It requires a valid
+Without `SELF_SIGN=true`, local signing is disabled.
+`scripts/Sign-Files.ps1` requires the `-Subject` parameter and searches CurrentUser and LocalMachine stores (including `TrustedPeople`). It requires a valid
 end-entity certificate (not a CA), a private key, and the Code Signing EKU (`1.3.6.1.5.5.7.3.3`). If several certificates
 match, it selects the latest expiration date, then the latest start date. Ties prefer CurrentUser and sort by store and thumbprint.
 No certificate is generated, imported, or deleted. The task builds the runtime components, signs them before creating the
 payload ZIP, then builds and signs the installer itself. Other installer versions in the output directory are not signed.
 SHA-256 signing and the configured RFC 3161 timestamp service are used. A missing certificate or failed signature stops the build.
-The local signing steps are skipped when `GITHUB_ACTIONS=true`; CI continues to use its separate PFX signing jobs.
+The local signing steps are skipped when `GITHUB_ACTIONS=true`; CI uses its separate signing jobs.
 
 ## GitHub Actions
 
@@ -48,19 +48,17 @@ The local signing steps are skipped when `GITHUB_ACTIONS=true`; CI continues to 
 Branch pushes, pull requests, and manual dispatch do not start this workflow.
 
 1. `build-binaries`: build all five Release payload binaries, including `unins000.exe`, and upload binaries and symbols.
-2. `sign-binaries`: sign the five binaries with the private PFX certificate.
+2. `sign-binaries`: sign the five binaries with SignPath.
 3. `build-installer`: download the prepared binaries and symbols, then create the payload and offline installer without rebuilding
    referenced projects.
-4. `sign-installer`: sign the resulting offline installer with the same PFX certificate.
+4. `sign-installer`: sign the resulting offline installer with SignPath.
 5. `scan-installer`: upload the release installer to VirusTotal and wait for a passing analysis.
 6. `publish-release`: publish the scanned installer as a pre-release with notes from `RELEASE.md` and badges.
-7. `cleanup-artifacts`: delete all Actions artifacts from the current run after all preceding jobs finish, whether they succeed,
-   fail, or are skipped. Published release assets are preserved.
 
-**Certificate signing is mandatory in CI.** Configure both signing secrets before pushing a version tag.
+**Certificate signing is mandatory in CI.** Configure SignPath before pushing a version tag.
 A failed signing job stops the pipeline; unsigned outputs are never used as a fallback.
 
-The workflow uses these temporary Actions artifacts, which are deleted at the end of the run:
+The workflow uses these temporary Actions artifacts:
 
 - `unsigned-binaries`: the five binaries before any signing.
 - `binary-symbols`: runtime PDB files.
@@ -96,48 +94,42 @@ analysis and rejects malicious or suspicious detections, empty engine results, A
 saved as the `virustotal-result` artifact. Publication verifies that the installer SHA-256 matches that result. `Passed` describes
 the completed analysis at publication time; follow the report link to see any later changes.
 
-The final cleanup removes temporary Actions artifacts even when the build, scan, or publication fails. Download published
-installers and symbols from the pre-release's Assets section; cleanup does not delete release attachments or workflow logs.
+### Configure SignPath signing
 
-### Configure private certificate signing
+GitHub Actions always uses SignPath for both signing stages.
 
-Signing uses `scripts/Sign-Files.ps1` and Windows SDK SignTool. Both binaries and the installer are signed using SHA-256,
-with an RFC 3161 timestamp from `http://timestamp.digicert.com`. The certificate is restored into a temporary PFX file outside
-artifact directories and deleted in `finally`, including when signing fails. The certificate is not imported into a persistent
-Windows certificate store. The password is passed to SignTool within the signing step and is never written to workflow files.
-
-You need a PFX/PKCS#12 file containing your code-signing certificate and its private key. A `.cer` file alone cannot sign.
-If the certificate is in Windows, open `certmgr.msc`, locate it under Personal -> Certificates, choose All Tasks -> Export,
-select **Yes, export the private key**, choose PFX, and protect it with a strong password. If the private key cannot be exported,
-this PFX-based workflow cannot use that certificate.
-
-To copy the PFX as Base64, run locally with your actual path:
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\Private\AnyFSE-signing.pfx')) | Set-Clipboard
-```
-
-In the GitHub repository, open **Settings -> Secrets and variables -> Actions**. Add:
+Configure these values in **Settings -> Secrets and variables -> Actions**.
 
 | Kind | Name | Value |
 | --- | --- | --- |
-| Secret | `SIGNING_PFX_BASE64` | The Base64 contents of your PFX, copied by the command above |
-| Secret | `SIGNING_PFX_PASSWORD` | The password used to export the PFX |
+| Secret | `SIGNPATH_API_TOKEN` | Token for a SignPath CI user with Submitter permission |
 | Secret | `VIRUSTOTAL_API_KEY` | VirusTotal API v3 key for the mandatory installer scan |
+| Variable | `SIGNPATH_ORGANIZATION_ID` | SignPath organization ID |
+| Variable | `SIGNPATH_PROJECT_SLUG` | SignPath project slug |
+| Variable | `SIGNPATH_SIGNING_POLICY_SLUG` | Signing policy used for both requests |
 
-Create secrets with **New repository secret**.
-Do not commit the PFX, its Base64 contents, or its password. PFX and P12 files are ignored by Git. Base64 is an encoding,
-not encryption. Keep the PFX backup outside the repository. Old `SIGNPATH_*` secrets and variables are no longer used and can
-be removed from GitHub settings.
+In the existing SignPath project, configure the repository URL and link GitHub.com as a Trusted Build System.
+Register the two XML files in `signing/signpath/` as artifact configurations with slugs `runtime-binaries` and
+`installer`. The action selects these server-side configurations by slug. Committing the XML files does not
+upload them to SignPath. Configure the certificate, allowed origins and any approvals in the selected signing policy.
+See the [SignPath GitHub integration](https://docs.signpath.io/trusted-build-systems/github) and
+[artifact configuration documentation](https://docs.signpath.io/artifact-configuration/).
 
-After configuring the secrets, push a new version tag. The pipeline signs all five binaries before
-embedding them in the installer, signs the outer installer, scans it with VirusTotal, and publishes the pre-release.
-A failed signing command stops publication. Local installer build tasks use the certificate store instead of PFX secrets.
+Both requests use `signpath/github-action-submit-signing-request@v3` with the ID of an artifact uploaded earlier
+in the same workflow. The artifact is a ZIP containing the five runtime files or a single installer EXE.
+The action downloads and extracts signed files into the usual output directory. Signing failures stop the release.
 
-A self-signed or privately issued certificate does not automatically become trusted on other users' Windows installations;
-those machines need to trust its issuing certificate. The workflow does not install your certificate on users' computers.
-There is no APPX/MSIX archive to build or sign. The manifest Publisher defines the application identity independently of
-Authenticode signing; do not change that identity when switching the signing certificate.
+`scripts/Test-SignedFiles.ps1` checks the returned file set and requires a valid Authenticode signature
+trusted by the runner on every file. A self-signed test policy requires its certificate chain to be trusted
+on the test runner. Each signing job allows 65 minutes, including up to 60 minutes waiting for SignPath,
+to accommodate approval. Request links appear in the run summary after verification succeeds.
+
+All workflow artifacts have 1-day retention, including on failure.
+VirusTotal scanning and publication use the final signed installer.
+Keep `BuildProjectReferences=false` when assembling the installer so signed runtime
+files are not rebuilt.
+
+The [integration design](signpath-integration.md) records the rationale and checks for the first live run.
 
 ## Application identity
 

@@ -6,16 +6,14 @@ param(
     [switch] $Installer,
     [ValidateNotNullOrEmpty()]
     [string] $InstallerName = 'AnyFSE.Installer.*.exe',
+    [Parameter(Mandatory)]
+    [ValidateNotNullOrEmpty()]
     [string] $Subject,
     [AllowEmptyString()]
     [string] $TimestampUrl = 'http://timestamp.digicert.com'
 )
 
 $ErrorActionPreference = 'Stop'
-if (-not $Subject) {
-    if ([string]::IsNullOrWhiteSpace($env:SIGNING_PFX_BASE64)) { throw 'Specify -Subject or configure SIGNING_PFX_BASE64.' }
-    if ([string]::IsNullOrEmpty($env:SIGNING_PFX_PASSWORD)) { throw 'SIGNING_PFX_PASSWORD is not configured.' }
-}
 
 function Find-CodeSigningCertificate([string] $CertificateSubject) {
     $now = Get-Date
@@ -58,25 +56,13 @@ $sdkRoot = if ($env:WindowsSdkDir) { $env:WindowsSdkDir } else { Join-Path ${env
 $signTool = Join-Path $sdkRoot "bin/$sdkVersion/x64/signtool.exe"
 if (-not (Test-Path -LiteralPath $signTool -PathType Leaf)) { throw "Windows SDK SignTool was not found: $signTool" }
 
-$temporaryDirectory = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-$pfxPath = Join-Path $temporaryDirectory ("AnyFSE-signing-{0}.pfx" -f [Guid]::NewGuid())
-try {
-    if ($Subject) {
-        $selected = Find-CodeSigningCertificate $Subject
-        $arguments = @('sign', '/s', $selected.Store, '/sha1', $selected.Certificate.Thumbprint, '/fd', 'SHA256')
-        if ($selected.Location -eq 'LocalMachine') { $arguments += '/sm' }
-        Write-Host "Using certificate '$Subject' ($($selected.Certificate.Thumbprint)) from $($selected.Location)/$($selected.Store)."
-    } else {
-        [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_PFX_BASE64))
-        $arguments = @('sign', '/f', $pfxPath, '/p', $env:SIGNING_PFX_PASSWORD, '/fd', 'SHA256')
-    }
-    if ($TimestampUrl) { $arguments += @('/tr', $TimestampUrl, '/td', 'SHA256') }
-    foreach ($file in $files) {
-        Write-Host "Signing $($file.Name)"
-        & $signTool @arguments $file.FullName
-        if ($LASTEXITCODE -ne 0) { throw "SignTool failed for $($file.Name) with exit code $LASTEXITCODE." }
-    }
-} finally {
-    if (Test-Path -LiteralPath $pfxPath) { Remove-Item -LiteralPath $pfxPath -Force }
-    $arguments = $null
+$selected = Find-CodeSigningCertificate $Subject
+$arguments = @('sign', '/s', $selected.Store, '/sha1', $selected.Certificate.Thumbprint, '/fd', 'SHA256')
+if ($selected.Location -eq 'LocalMachine') { $arguments += '/sm' }
+Write-Host "Using certificate '$Subject' ($($selected.Certificate.Thumbprint)) from $($selected.Location)/$($selected.Store)."
+if ($TimestampUrl) { $arguments += @('/tr', $TimestampUrl, '/td', 'SHA256') }
+foreach ($file in $files) {
+    Write-Host "Signing $($file.Name)"
+    & $signTool @arguments $file.FullName
+    if ($LASTEXITCODE -ne 0) { throw "SignTool failed for $($file.Name) with exit code $LASTEXITCODE." }
 }

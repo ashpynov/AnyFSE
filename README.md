@@ -39,6 +39,10 @@ AnyFSE is a tiny, lightweight app that runs only at launch, keeping memory usage
 - Discord users 'Marecki' and 'TwoTracks' who helped me to design and test such features like Xbox Ally support and Steam buttons mapping.
 - All users submitted me Localization files.
 
+## 🔏 Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
 ## 🚀 Supported Launchers
 
 - [Playnite Fullscreen & Desktop](https://playnite.link)
