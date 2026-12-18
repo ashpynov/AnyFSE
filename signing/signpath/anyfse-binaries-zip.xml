@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file-set>
+      <include path="AnyFSE.ACSEFilterHook.dll" />
+      <include path="AnyFSE.ACSEFilterInjector.exe" />
+      <include path="AnyFSE.exe" />
+      <include path="AnyFSE.UI.dll" />
+      <include path="unins000.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>
