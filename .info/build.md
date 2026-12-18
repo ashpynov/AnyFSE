@@ -112,8 +112,8 @@ Configure these values in **Settings -> Secrets and variables -> Actions**.
 | Variable | `SIGNPATH_SIGNING_POLICY_SLUG` | Signing policy used for both requests |
 
 In the existing SignPath project, configure the repository URL and link GitHub.com as a Trusted Build System.
-Register the two XML files in `signing/signpath/` as artifact configurations with slugs `runtime-binaries` and
-`installer`. The action selects these server-side configurations by slug. Committing the XML files does not
+Register the two XML files in `signing/signpath/` as artifact configurations with slugs `anyfse-binaries-zip` and
+`anyfse-installer`. The action selects these server-side configurations by slug. Committing the XML files does not
 upload them to SignPath. Configure the certificate, allowed origins and any approvals in the selected signing policy.
 See the [SignPath GitHub integration](https://docs.signpath.io/trusted-build-systems/github) and
 [artifact configuration documentation](https://docs.signpath.io/artifact-configuration/).

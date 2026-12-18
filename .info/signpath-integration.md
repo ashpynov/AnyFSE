@@ -46,8 +46,8 @@ SignPath описывает `pe-file` как несоставной формат
 выполняться на GitHub-hosted runners. Текущий `windows-2022` подходит.
 [Интеграция с GitHub](https://docs.signpath.io/trusted-build-systems/github).
 
-Создать две artifact configurations, например `runtime-binaries` и
-`installer`. Создать или выбрать signing policy с нужным сертификатом
+Создать две artifact configurations, например `anyfse-binaries-zip` и
+`anyfse-installer`. Создать или выбрать signing policy с нужным сертификатом
 и выдать CI-пользователю право Submitter. Возможные названия политик
 `test-signing` и `release-signing` приведены как примеры, фактические
 slug нужно взять из аккаунта.
@@ -198,7 +198,7 @@ GitHub connector получает уже загруженный Actions artifact
     organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
     project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
     signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-    artifact-configuration-slug: runtime-binaries
+    artifact-configuration-slug: anyfse-binaries-zip
     github-artifact-id: ${{ needs.build-binaries.outputs.unsigned-artifact-id }}
     wait-for-completion: true
     output-artifact-directory: signed-binaries
@@ -206,7 +206,7 @@ GitHub connector получает уже загруженный Actions artifact
 
 В `sign-installer` источник ID заменяется на
 `needs.build-installer.outputs.unsigned-artifact-id`, конфигурация на
-`installer`, выходной каталог на `signed-installer`.
+`anyfse-installer`, выходной каталог на `signed-installer`.
 Каталоги перед SignPath-step должны быть пустыми, без копий неподписанного
 входа. Это позволит проверке результата обнаружить отсутствующие файлы.
 
