@@ -136,6 +136,7 @@ namespace AnyFSE::Tools::Registry
 
 namespace AnyFSE::Tools::Elevated
 {
+    bool SetInjectorEnabled(bool) { FAIL("Unexpected injector request in the installer test"); return false; }
     bool StartBackground() { return Test::Step("listener"); }
 
     bool SetDevMode(bool enable)
@@ -174,6 +175,7 @@ namespace AnyFSE::Tools::Process
 
 namespace Ally::Services
 {
+    bool QueryState(const wchar_t *, DWORD &) { FAIL("Unexpected service lookup in the installer test"); return false; }
     bool EnableInjectorService() { FAIL("Unexpected injector service change in the installer test"); return false; }
     bool EnableAsusOptimizationService() { FAIL("Unexpected ASUS service change in the installer test"); return false; }
 }

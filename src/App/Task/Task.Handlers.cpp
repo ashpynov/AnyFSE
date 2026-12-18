@@ -8,14 +8,18 @@
 #include "Tools/Registry.hpp"
 #include "Ally/Ally.hpp"
 #include "Ally/ACSEfilter/Config.h"
+#include "Tools/Elevated.hpp"
 
 namespace AnyFSE::App::Task
 {
     namespace c = App::Constants;
 
-    static HRESULT HRESULT_FROM_LAST_ERROR(bool result)
+    namespace
     {
-        return result ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+        HRESULT HRESULT_FROM_LAST_ERROR(bool result)
+        {
+            return result ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+        }
     }
 
     HRESULT RegisterDialog()
@@ -43,12 +47,14 @@ namespace AnyFSE::App::Task
     {
         if (!Config::IsConfigured())
         {
+            Elevated::SetInjectorEnabled(false);
             Ally::SetACSEFilterOptions(0);
             return S_OK;
         }
 
         Config::Load();
         Config::LoadLauncherSettings();
+        Elevated::SetInjectorEnabled(Config::AllyHidEnable);
         Ally::SetACSEFilterOptions(Config::AllyHidEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
 
         if (FindWindow(c::BackgroundWindowClass, nullptr) || !Config::IsBackgroundEnabled())

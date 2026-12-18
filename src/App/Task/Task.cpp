@@ -27,6 +27,8 @@ namespace AnyFSE::App::Task
         Register(c::SystemCountInstallations, CountInstallations);
         Register(c::SystemDevModeEnable, EnableDevMode);
         Register(c::SystemDevModeDisable, DisableDevMode);
+        Register(c::SystemInjectorEnable, EnableInjector);
+        Register(c::SystemInjectorDisable, DisableInjector);
         Register(c::ElevatedRegisterDialog, RegisterDialog);
         Register(c::ElevatedRegisterSilent, RegisterSilent);
         Register(c::ElevatedHasRegistration, HasRegistration);

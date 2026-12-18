@@ -875,6 +875,7 @@ namespace AnyFSE::App::AppSettings::Settings
 
         m_registerHomeApp = m_registerHomeApp || launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand;
         Config::Save();
+        Ally::EnableACSEInjector(Config::AllyHidEnable);
 
         if (!Ally::UpdateBackground())
             Ally::EnsureBackground();

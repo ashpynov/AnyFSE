@@ -40,6 +40,8 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t SystemCountInstallations[] = L"count-installations";
     inline constexpr wchar_t SystemDevModeEnable[] = L"devmode-enable";
     inline constexpr wchar_t SystemDevModeDisable[] = L"devmode-disable";
+    inline constexpr wchar_t SystemInjectorEnable[] = L"injector-enable";
+    inline constexpr wchar_t SystemInjectorDisable[] = L"injector-disable";
     inline constexpr wchar_t TaskSchedulerRoot[] = L"\\";
     inline constexpr wchar_t InjectorExe[] = L"AnyFSE.ACSEFilterInjector.exe";
 

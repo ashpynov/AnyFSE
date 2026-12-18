@@ -24,6 +24,8 @@ namespace AnyFSE::App::Task
     HRESULT StartStartupApps();
     HRESULT EnableDevMode();
     HRESULT DisableDevMode();
+    HRESULT EnableInjector();
+    HRESULT DisableInjector();
 
     HRESULT EnableGamingHandheld();
     HRESULT RestoreGamingPC();

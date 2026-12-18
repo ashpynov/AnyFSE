@@ -26,9 +26,11 @@
 
 #include <windows.h>
 #include <string>
+#include <vector>
 
 namespace AnyFSE::Tools::Registry
 {
+    std::vector<std::wstring> SubKeys(const std::wstring &subKey);
     std::wstring ReadString(const std::wstring &subKey, const std::wstring &valueName, const std::wstring &defaultValue = L"");
     DWORD ReadDWORD(const std::wstring &subKey, const std::wstring &valueName, DWORD defaultValue = 0);
     bool ReadBool(const std::wstring &subKey, const std::wstring &valueName, bool defaultValue = false);

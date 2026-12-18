@@ -29,6 +29,26 @@
 
 namespace AnyFSE::Tools::Registry
 {
+    std::vector<std::wstring> SubKeys(const std::wstring &subKey)
+    {
+        std::vector<std::wstring> result;
+        std::wstring actualPath;
+        HKEY root = GetRootKey(subKey, actualPath);
+        HKEY key = nullptr;
+        if (RegOpenKeyEx(root, actualPath.c_str(), 0, KEY_ENUMERATE_SUB_KEYS, &key) != ERROR_SUCCESS) return result;
+        for (DWORD index = 0;; ++index)
+        {
+            wchar_t name[256]{};
+            DWORD length = (DWORD)std::size(name);
+            const LSTATUS error = RegEnumKeyEx(key, index, name, &length, nullptr, nullptr, nullptr, nullptr);
+            if (error == ERROR_NO_MORE_ITEMS) break;
+            if (error == ERROR_SUCCESS) result.emplace_back(name, length);
+            else break;
+        }
+        RegCloseKey(key);
+        return result;
+    }
+
     HKEY GetRootKey(const std::wstring &subKey, std::wstring &actualPath)
     {
         // Extract root key from subKey (e.g., "HKEY_CURRENT_USER\\Software\\MyApp" -> HKEY_CURRENT_USER)

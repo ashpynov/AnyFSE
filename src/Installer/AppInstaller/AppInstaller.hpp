@@ -74,7 +74,7 @@ namespace AnyFSE::Installer
 
         bool CopyFiles(const std::wstring &sourcePath, const std::wstring &destPath);
         bool RegisterUninstall();
-        bool IsInjectorServiceRun();
+        bool IsInjectorServiceInstalled();
         bool EnableInjectorService();
         bool EnsureGamingHandheldMode();
         bool IsNeedEnableAsusOptimization();

@@ -12,6 +12,7 @@
 #include "Tools/Process.hpp"
 #include "Ally/Services.hpp"
 #include "Tools/Semver.hpp"
+#include "Tools/Elevated.hpp"
 
 
 namespace AnyFSE::Installer
@@ -119,14 +120,15 @@ namespace AnyFSE::Installer
             Registry::WriteDWORD(Constants::UninstallAnyFseRegKey, L"NoRepair", 1);
     }
 
-    bool AppInstaller::IsInjectorServiceRun()
+    bool AppInstaller::IsInjectorServiceInstalled()
     {
-        return Process::FindFirstByExe(App::Constants::InjectorExe) != 0;
+        DWORD state = 0;
+        return Ally::Services::QueryState(c::InjectorServiceName, state);
     }
 
     bool AppInstaller::EnableInjectorService()
     {
-        return Ally::Services::EnableInjectorService();
+        return Elevated::SetInjectorEnabled(true);
     }
 
     bool AppInstaller::IsNeedEnableAsusOptimization()

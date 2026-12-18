@@ -10,13 +10,16 @@
 #include <stdexcept>
 #include <utility>
 #include <iostream>
+#include <fstream>
 #include "Tools/Elevated.hpp"
 #include "Tools/Packages.hpp"
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
 
+#define SetInjectorEnabled SetInjectorEnabledViaScheduler
 #include "../src/Tools/Elevated.cpp"
+#undef SetInjectorEnabled
 #include "../src/App/Task/Task.cpp"
 
 namespace TestScheduledTask
@@ -80,7 +83,66 @@ namespace TestRegistration
     };
 }
 
+namespace TestInjector
+{
+    DWORD asusState = SERVICE_RUNNING;
+    DWORD injectorState = SERVICE_RUNNING;
+    bool asusPresent = true;
+    bool installed = true;
+    bool succeeds = true;
+    int creates = 0;
+    int removes = 0;
+    int stops = 0;
+    bool startRequested = false;
+    std::vector<std::wstring> profiles;
+    std::wstring profilePath;
+    std::vector<bool> requests;
+    struct Scope
+    {
+        Scope()
+        {
+            asusState = injectorState = SERVICE_RUNNING;
+            asusPresent = installed = succeeds = true;
+            creates = removes = stops = 0;
+            startRequested = false;
+            profiles.clear(); profilePath.clear(); requests.clear();
+        }
+        ~Scope() { profiles.clear(); profilePath.clear(); requests.clear(); }
+    };
+}
+
+namespace AnyFSE::Tools::Elevated
+{
+    bool SetInjectorEnabled(bool enabled)
+    {
+        TestInjector::requests.push_back(enabled);
+        return true;
+    }
+}
+
+namespace Ally::Services
+{
+    bool QueryState(const wchar_t *name, DWORD &state)
+    {
+        const bool asus = std::wstring(name) == AnyFSE::App::Constants::AsusOptimizationService;
+        state = asus ? TestInjector::asusState : TestInjector::injectorState;
+        const bool exists = asus ? TestInjector::asusPresent : TestInjector::installed;
+        SetLastError(asus ? ERROR_ACCESS_DENIED : ERROR_SERVICE_DOES_NOT_EXIST);
+        return exists;
+    }
+    bool CreateInjector(bool start)
+    {
+        ++TestInjector::creates;
+        TestInjector::startRequested = start;
+        SetLastError(ERROR_ACCESS_DENIED);
+        return TestInjector::succeeds;
+    }
+    bool RemoveInjector() { ++TestInjector::removes; SetLastError(ERROR_ACCESS_DENIED); return TestInjector::succeeds; }
+    bool StopInjector() { ++TestInjector::stops; SetLastError(ERROR_ACCESS_DENIED); return TestInjector::succeeds; }
+}
+
 #include "../src/App/Task/Task.Handlers.cpp"
+#include "../src/App/Task/Task.ACSEInjector.cpp"
 #include "../src/App/Task/Task.Handlers.DeviceForm.cpp"
 
 namespace AnyFSE::Configuration
@@ -176,6 +238,8 @@ namespace TestDevModeWrite
 
 namespace AnyFSE::Tools::Registry
 {
+    std::vector<std::wstring> SubKeys(const std::wstring &) { return TestInjector::profiles; }
+    std::wstring ReadString(const std::wstring &, const std::wstring &, const std::wstring &) { return TestInjector::profilePath; }
     DWORD ReadDWORD(const std::wstring &, const std::wstring &, DWORD)
     {
         throw std::runtime_error("Unexpected registry read in the task test");
@@ -579,6 +643,7 @@ TEST_CASE("Task dispatcher parses task parameters and automatic startup")
 TEST_CASE("Background handler loads configuration itself and task dispatch does not load it twice")
 {
     const TestRegistration::Scope scope;
+    const TestInjector::Scope injector;
     TestRegistration::allowConfigLoad = true;
     TestRegistration::configured = true;
     SUBCASE("Direct handler")
@@ -606,11 +671,14 @@ TEST_CASE("Background handler loads configuration itself and task dispatch does 
     }
     CHECK(TestRegistration::filterUpdates == 1);
     CHECK(TestRegistration::filterOptions == 0);
+    REQUIRE(TestInjector::requests.size() == 1);
+    CHECK_FALSE(TestInjector::requests.front());
 }
 
 TEST_CASE("Background activation applies the user's suppression mask even without a listener")
 {
     const TestRegistration::Scope scope;
+    const TestInjector::Scope injector;
     TestRegistration::allowConfigLoad = true;
     TestRegistration::configured = true;
     AnyFSE::Configuration::Config::AllyHidEnable = true;
@@ -620,6 +688,105 @@ TEST_CASE("Background activation applies the user's suppression mask even withou
     CHECK(task::StartBackground() == S_OK);
     CHECK(TestRegistration::filterOptions == 0);
     CHECK(TestRegistration::filterUpdates == 2);
+    CHECK(TestInjector::requests == std::vector<bool>{true, false});
+}
+
+TEST_CASE("Injector requests reconcile installed and running service states")
+{
+    const TestInjector::Scope scope;
+    SUBCASE("Already running") { CHECK(task::EnableInjector() == S_OK); }
+    SUBCASE("Missing ASUS or access failure removes injector")
+    {
+        TestInjector::asusPresent = false;
+        CHECK(task::EnableInjector() == S_OK);
+        CHECK(TestInjector::removes == 1);
+    }
+    SUBCASE("Install and start")
+    {
+        TestInjector::installed = false;
+        CHECK(task::EnableInjector() == S_OK);
+        CHECK(TestInjector::creates == 1);
+        CHECK(TestInjector::startRequested);
+    }
+    SUBCASE("Start installed service")
+    {
+        TestInjector::injectorState = SERVICE_STOPPED;
+        CHECK(task::EnableInjector() == S_OK);
+        CHECK(TestInjector::creates == 1);
+        CHECK(TestInjector::startRequested);
+    }
+    SUBCASE("Install without starting when ASUS is stopped")
+    {
+        TestInjector::installed = false;
+        TestInjector::asusState = SERVICE_STOPPED;
+        CHECK(task::EnableInjector() == S_OK);
+        CHECK(TestInjector::creates == 1);
+        CHECK_FALSE(TestInjector::startRequested);
+    }
+    SUBCASE("Stop without deleting when ASUS is stopping")
+    {
+        TestInjector::asusState = SERVICE_STOP_PENDING;
+        CHECK(task::EnableInjector() == S_OK);
+        CHECK(TestInjector::stops == 1);
+        CHECK(TestInjector::removes == 0);
+    }
+    SUBCASE("Disable absent injector")
+    {
+        TestInjector::installed = false;
+        CHECK(task::DisableInjector() == S_OK);
+        CHECK(TestInjector::removes == 0);
+    }
+    SUBCASE("Disable without demand")
+    {
+        CHECK(task::DisableInjector() == S_OK);
+        CHECK(TestInjector::removes == 1);
+    }
+    SUBCASE("Service operation failures propagate")
+    {
+        TestInjector::succeeds = false;
+        CHECK(task::DisableInjector() == HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED));
+    }
+}
+
+TEST_CASE("Injector search accepts only exact package names and a boolean true")
+{
+    namespace fs = std::filesystem;
+    namespace c = AnyFSE::App::Constants;
+    const TestInjector::Scope scope;
+    const fs::path root = fs::path(__FILE__).parent_path().parent_path() / L"build/tests/injector-profiles";
+    fs::remove_all(root);
+    fs::create_directories(root);
+    const fs::path packages = root / task::ProfilePackagesPath;
+    const std::wstring prefix(c::PackageNamePrefix);
+    const std::wstring suffix = std::wstring(L"_") + c::PackagePublisherId;
+    const std::wstring valid = prefix + L"0000000000000001" + suffix;
+    const auto write = [&](const std::wstring &name, const std::string &content)
+    {
+        const fs::path directory = packages / name / c::AppLocalStateDirectory;
+        fs::create_directories(directory);
+        std::ofstream(directory / c::AnyFseConfigFile) << content;
+    };
+    CHECK_FALSE(task::HasInjectorConfig(packages));
+    for (const std::wstring &name : {prefix + L"1" + suffix, prefix + L"000000000000000g" + suffix,
+        prefix + L"0000000000000001" + suffix + L"x", std::wstring(c::HomeAppPackageNamePrefix) + L"0000000000000001" + suffix})
+        write(name, R"({"AllyHid":{"Enable":true}})");
+    CHECK_FALSE(task::HasInjectorConfig(packages));
+    for (const std::string &content : {std::string("{"), std::string("{}"), std::string(R"({"AllyHid":{"Enable":false}})"),
+        std::string(R"({"AllyHid":{"Enable":1}})"), std::string(R"({"AllyHid":{"Enable":"true"}})")})
+    {
+        write(valid, content);
+        CHECK_FALSE(task::HasInjectorConfig(packages));
+    }
+    write(valid, R"({"AllyHid":{"Enable":true}})");
+    CHECK(task::HasInjectorConfig(packages));
+    TestInjector::profiles = {L"other-user"};
+    TestInjector::profilePath = root.wstring();
+    TestInjector::injectorState = SERVICE_STOPPED;
+    CHECK(task::DisableInjector() == S_OK);
+    CHECK(TestInjector::creates == 1);
+    CHECK(TestInjector::startRequested);
+    CHECK(TestInjector::removes == 0);
+    fs::remove_all(root);
 }
 
 TEST_CASE("Silent registration waits for AnyFSE and uses dispatcher completion notification")

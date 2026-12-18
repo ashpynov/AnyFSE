@@ -224,7 +224,6 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             Config::AllyHidModeLibraryPress = m_modeLibraryPressCombo.GetCurentValue();
         }
 
-        Ally::EnableACSEInjector(Config::AllyHidEnable);
     }
 
     void AllyHidPage::OpenAllyHidPage()

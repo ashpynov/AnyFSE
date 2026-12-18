@@ -643,39 +643,9 @@ namespace Ally
 
     void EnableACSEInjector(bool bEnable)
     {
-        bEnable &= IsNativeHandlerEnabled();
-
-        if (!bEnable || IsInjectorEnabled())
-        {
-            SetACSEFilterOptions(bEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
-            return;
-        }
-
-        const std::wstring injectorExe = (Paths::InstallPath() / Constants::InjectorExe);
-        SHELLEXECUTEINFOW execute = {};
-        execute.cbSize = sizeof(execute);
-        execute.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-        execute.lpFile = injectorExe.c_str();
-        execute.lpParameters = Constants::CreateServiceArgument;
-        execute.nShow = SW_HIDE;
-        if (!ShellExecuteExW(&execute))
-        {
-            log.Error(log.APIError(), "Could not launch injector service operation");
-            return;
-        }
-        if (!execute.hProcess)
-        {
-            log.Error("Injector service operation returned no process handle");
-            return;
-        }
-        DWORD exitCode = ERROR_GEN_FAILURE;
-        if (WaitForSingleObject(execute.hProcess, INFINITE) != WAIT_OBJECT_0 || !GetExitCodeProcess(execute.hProcess, &exitCode))
-            log.Error(log.APIError(), "Could not obtain injector service operation result");
-        else if (exitCode != ERROR_SUCCESS)
-            log.Error("Injector service operation failed: %lu", exitCode);
-        else
-            SetACSEFilterOptions(ACSEFilter::Config::AllSuppressionOptions);
-        CloseHandle(execute.hProcess);
+        if (!Elevated::SetInjectorEnabled(bEnable))
+            log.Error("Could not apply injector service settings");
+        SetACSEFilterOptions(bEnable ? ACSEFilter::Config::AllSuppressionOptions : 0);
     }
 
     bool IsNativeHandlerEnabled()

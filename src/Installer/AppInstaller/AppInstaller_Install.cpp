@@ -58,7 +58,7 @@ namespace AnyFSE::Installer
 
     bool AppInstaller::OnInstall(const fs::path& path, const Wizzard::StatusCallback& setStatus)
     {
-        bool acseServiceWasRunning = false;
+        bool acseServiceWasInstalled = false;
         const auto CheckSuccess = [&setStatus](bool success)
         {
             if (!success)
@@ -81,7 +81,7 @@ namespace AnyFSE::Installer
             }
 
             log.Info("Starting installation of AnyFSE v%s from %ls", APP_VERSION, path.c_str());
-            acseServiceWasRunning = IsInjectorServiceRun();
+            acseServiceWasInstalled = IsInjectorServiceInstalled();
 
             log.Info("Stopping existing applications");
             setStatus(true, L"installerStopExistingApp");
@@ -118,7 +118,7 @@ namespace AnyFSE::Installer
             setStatus(true, L"progressRegisterPackage");
             CheckSuccess(SUCCEEDED(Elevated::RegisterSilent()));
 
-            if (acseServiceWasRunning)
+            if (acseServiceWasInstalled)
             {
                 log.Info("Starting the ACSE injector service");
                 setStatus(true, L"progressStartAcseInjectorService");
@@ -139,7 +139,7 @@ namespace AnyFSE::Installer
             setStatus(false, L"");
 
             // Best-effort service recovery after failed update.
-            if (acseServiceWasRunning)
+            if (acseServiceWasInstalled)
             {
                 log.Info("Recovering the ACSE injector service after installation failure");
                 EnableInjectorService();
