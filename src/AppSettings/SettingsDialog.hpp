@@ -74,6 +74,7 @@ namespace AnyFSE::App::AppSettings::Settings
 
         HWND GetHwnd() { return m_hDialog; }
         bool LauncherRegistrationPending() const { return m_registerHomeApp; }
+        void UpdateApproval();
 
         template <class T>
         SettingsLine& AddSettingsLine(
@@ -122,6 +123,7 @@ namespace AnyFSE::App::AppSettings::Settings
             , m_updateCurrentText(m_theme, Align::BottomLeft(), GetDialogCenteredRect)
             , m_updateButton(m_theme, Align::BottomLeft(), GetDialogCenteredRect)
             , m_languageButton(m_theme, Align::BottomRight(), GetDialogCenteredRect)
+            , m_approvalButton(m_theme)
 
         {
             m_pages.push_back(new Page::LauncherPage(m_theme, *this));
@@ -140,13 +142,27 @@ namespace AnyFSE::App::AppSettings::Settings
         }
 
     private:
+        class ApprovalButton : public Button
+        {
+        public:
+            explicit ApprovalButton(Theme &theme) : Button(theme) {}
+            ~ApprovalButton();
+
+        protected:
+            void DrawButton(HWND hwnd, HDC hdc, RECT rect) override;
+
+        private:
+            HICON m_shield = nullptr;
+            int m_iconSize = 0;
+        };
+
         static INT_PTR CALLBACK DialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
         INT_PTR InstanceDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
         static BOOL GetDialogClientRect(Theme& theme, HWND hDialog, RECT *prc);
         static BOOL GetDialogCenteredRect(Theme& theme, HWND hDialog, RECT *prc);
 
-        void SaveSettings();
+        bool SaveSettings();
 
         void OnInitDialog(HWND hwnd);
 
@@ -199,6 +215,9 @@ namespace AnyFSE::App::AppSettings::Settings
         Static m_updateCurrentText;
         Button m_updateButton;
         Button m_languageButton;
+        ApprovalButton m_approvalButton;
+        bool ResolveApproval();
+        void OnApproval();
         static constexpr UINT_PTR UpdateStatusTimerId = 1;
 
         void RefreshLocalizedCaption();

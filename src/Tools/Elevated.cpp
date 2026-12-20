@@ -141,6 +141,11 @@ namespace AnyFSE::Tools::Elevated
         return SUCCEEDED(Call(c::ElevatedStartLauncher));
     }
 
+    bool RevokeEscalated()
+    {
+        return SUCCEEDED(Call(c::ElevatedRevokeEscalated));
+    }
+
     bool LaunchStartupApps()
     {
         return SUCCEEDED(Call(c::ElevatedStartupApps));

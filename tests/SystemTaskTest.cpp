@@ -16,6 +16,13 @@
 #include "App/Constants.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
+#include "Configuration/EscalationProtection.hpp"
+#include "Options/Options.hpp"
+
+namespace AnyFSE::Configuration::EscalationProtection
+{
+    HRESULT Revoke() { return S_OK; }
+}
 
 #define SetInjectorEnabled SetInjectorEnabledViaScheduler
 #include "../src/Tools/Elevated.cpp"
@@ -38,6 +45,8 @@ namespace TestScheduledTask
 #define CoCreateInstance TestScheduledTask::CreateInstance
 #include "../src/Installer/ScheduledTask.cpp"
 #undef CoCreateInstance
+
+#include "../src/Tools/RegistryEx.cpp"
 
 namespace task = AnyFSE::App::Task;
 namespace scheduledTask = AnyFSE::Installer::ScheduledTask;
@@ -154,6 +163,7 @@ namespace Ally::Services
 
 namespace AnyFSE::Configuration
 {
+    LauncherConfig Config::Launcher;
     bool Config::AllyHidEnable = false;
     LogLevels Config::LogLevel = LogLevels::Disabled;
     std::wstring Config::LogPath;
@@ -166,6 +176,16 @@ namespace AnyFSE::Configuration
         ++TestRegistration::configLoads;
         if (TestRegistration::allowConfigLoad) return;
         throw std::runtime_error("Unexpected configuration load in the task test");
+    }
+}
+
+namespace AnyFSE::Configuration::EscalationProtection
+{
+    DWORD Start(const std::wstring &, const std::wstring &, bool launcher)
+    {
+        CHECK(launcher);
+        TestRegistration::launch(false);
+        return ERROR_SUCCESS;
     }
 }
 
@@ -288,6 +308,40 @@ namespace AnyFSE::Logging
     void Logger::Error(const std::exception &, const char *, ...) {}
 }
 
+TEST_CASE("Protected registry root grants users and owners inheritable read access")
+{
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    REQUIRE(ConvertStringSecurityDescriptorToSecurityDescriptor(
+        L"O:BAG:BAD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)(A;CI;KR;;;OW)", SDDL_REVISION_1, &descriptor, nullptr));
+    const std::unique_ptr<void, decltype(&LocalFree)> security(descriptor, LocalFree);
+    PACL acl = nullptr;
+    BOOL present = FALSE;
+    BOOL defaulted = FALSE;
+    REQUIRE(GetSecurityDescriptorDacl(descriptor, &present, &acl, &defaulted));
+    REQUIRE(present);
+    REQUIRE(acl != nullptr);
+    bool ownerRead = false;
+    bool usersRead = false;
+    for (DWORD index = 0; index < acl->AceCount; ++index)
+    {
+        void *entry = nullptr;
+        REQUIRE(GetAce(acl, index, &entry));
+        const ACCESS_ALLOWED_ACE *ace = (const ACCESS_ALLOWED_ACE *)entry;
+        REQUIRE(ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE);
+        const bool owner = IsWellKnownSid((PSID)&ace->SidStart, WinCreatorOwnerRightsSid) != FALSE;
+        const bool users = IsWellKnownSid((PSID)&ace->SidStart, WinBuiltinUsersSid) != FALSE;
+        if (owner || users)
+        {
+            CHECK(ace->Mask == KEY_READ);
+            CHECK((ace->Header.AceFlags & CONTAINER_INHERIT_ACE) != 0);
+            ownerRead = ownerRead || owner;
+            usersRead = usersRead || users;
+        }
+    }
+    CHECK(ownerRead);
+    CHECK(usersRead);
+}
+
 TEST_CASE("SYSTEM Developer Mode handler writes the requested state and reports write failures")
 {
     namespace c = AnyFSE::App::Constants;
@@ -326,7 +380,7 @@ struct TestCompletion
 
     std::wstring Command(const wchar_t *command) const
     {
-        return std::wstring(std::wstring(command) + L" /event=" + id);
+        return std::wstring(command) + L" /event=" + id;
     }
 };
 

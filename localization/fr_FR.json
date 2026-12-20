@@ -1,6 +1,11 @@
 {
   "installBtn": "Installer",
   "installerScopeCaption": "Qui utilisera AnyFSE ?",
+  "escalatedRequireApproval": "Approbation requise",
+  "escalatedRevert": "Rétablir",
+  "escalatedCaption": "Lancement avec des droits d’administrateur",
+  "approveBtn": "Approuver",
+  "escalatedConfirm": "Le lancement d’applications avec des droits d’administrateur est activé. Modifier la liste de ces applications nécessite une confirmation administrateur.",
   "settingsConfiguringLauncher": "Configuration du lanceur",
   "showLogBtn": "Afficher le journal",
   "registerWelcomeDescription": "Installation d'AnyFSE %ls pour votre compte utilisateur.\n\n\nCliquez sur Suivant, ou Annuler pour quitter.",

@@ -30,7 +30,9 @@
 #include <utility>
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
+#include "Configuration/EscalationProtection.hpp"
 #include "FluentDesign/Theme.hpp"
+#include "FluentDesign/MessageDialog.hpp"
 #include "FluentDesign/Popup.hpp"
 #include "FluentDesign/Align.hpp"
 #include "Tools/List.hpp"
@@ -40,6 +42,7 @@
 #include "Tools/Window.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Localization.hpp"
+#include "Tools/Icon.hpp"
 #include "Ally/Ally.hpp"
 #include "App/JumpList.hpp"
 
@@ -51,6 +54,42 @@
 namespace AnyFSE::App::AppSettings::Settings
 {
     static Logger log = LogManager::GetLogger("Settings");
+
+    namespace
+    {
+        constexpr int ApprovalButtonWidth = 190;
+    }
+
+    SettingsDialog::ApprovalButton::~ApprovalButton()
+    {
+        if (m_shield) DestroyIcon(m_shield);
+    }
+
+    void SettingsDialog::ApprovalButton::DrawButton(HWND hwnd, HDC hdc, RECT rect)
+    {
+        Button::DrawButton(hwnd, hdc, rect);
+        const int size = m_theme.DpiScale(20);
+        if (size != m_iconSize)
+        {
+            if (m_shield) DestroyIcon(m_shield);
+            m_shield = Icon::LoadIcon(App::Constants::ShieldIconPath, size);
+            m_iconSize = size;
+        }
+        HGDIOBJ previousFont = SelectObject(hdc, m_theme.GetFont_Text());
+        const std::wstring text = Translate(L"escalatedRequireApproval");
+        SIZE textSize{};
+        GetTextExtentPoint32(hdc, text.c_str(), (int)text.size(), &textSize);
+        const int gap = m_theme.DpiScale(6);
+        const int left = rect.left + (rect.right - rect.left - size - gap - textSize.cx) / 2;
+        if (m_shield)
+            DrawIconEx(hdc, left, (rect.bottom - size) / 2, m_shield, size, size, 0, nullptr, DI_NORMAL);
+        RECT textRect = rect;
+        textRect.left = left + size + gap;
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, m_theme.GetColorRef(IsWindowEnabled(hwnd) ? Theme::Text : Theme::TextDisabled));
+        DrawText(hdc, text.c_str(), -1, &textRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        SelectObject(hdc, previousFont);
+    }
 
     INT_PTR SettingsDialog::Show(HINSTANCE hInstance, bool registerHomeApp)
     {
@@ -771,6 +810,23 @@ namespace AnyFSE::App::AppSettings::Settings
     {
         AddUpdateControls();
         AddLanguageButton();
+        const std::wstring approvalText = Translate(L"escalatedRequireApproval");
+        HDC hdc = GetDC(m_hDialog);
+        HGDIOBJ previousFont = SelectObject(hdc, m_theme.GetFont_Text());
+        SIZE textSize{};
+        GetTextExtentPoint32(hdc, approvalText.c_str(), (int)approvalText.size(), &textSize);
+        SelectObject(hdc, previousFont);
+        ReleaseDC(m_hDialog, hdc);
+        const int approvalWidth = (std::max)(ApprovalButtonWidth, m_theme.DpiUnscale((int)textSize.cx) + 50);
+        m_approvalButton.SetAnchor(Align::BottomRight(), GetDialogCenteredRect)
+            .Create(m_hDialog,
+                -Layout::MarginRight - Layout::UpdateHeight * 2 - Layout::ButtonPadding - approvalWidth,
+                -Layout::MarginBottom - Layout::UpdateHeight,
+                approvalWidth, Layout::UpdateHeight)
+            .SetFlat(true)
+            .Show(false)
+            .OnChanged += delegate(OnApproval);
+        SetWindowText(m_approvalButton.GetHwnd(), approvalText.c_str());
 #if 0
         m_okButton
             .SetAnchor(Align::BottomRight(), GetDialogCenteredRect)
@@ -818,7 +874,7 @@ namespace AnyFSE::App::AppSettings::Settings
 
     void SettingsDialog::OnOk()
     {
-        SaveSettings();
+        if (!SaveSettings()) return;
         if (m_registerHomeApp && !Config::Launcher.Name.empty() && !Config::Launcher.IconFile.empty())
         {
             LauncherProgressDialog().Show(m_hDialog, Config::Launcher);
@@ -862,8 +918,9 @@ namespace AnyFSE::App::AppSettings::Settings
         OnOk();
     }
 
-    void SettingsDialog::SaveSettings()
+    bool SettingsDialog::SaveSettings()
     {
+        if (!ResolveApproval()) return false;
         const std::wstring launcherName = Config::Launcher.Name;
         const std::wstring launcherPath = Config::Launcher.StartCommand;
         for (Page::SettingsPage* page : m_pages)
@@ -872,11 +929,81 @@ namespace AnyFSE::App::AppSettings::Settings
         }
 
         m_registerHomeApp = m_registerHomeApp || launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand;
-        Config::Save();
+
+        const EscalationProtection::Action action = EscalationProtection::GetRequiredAction();
+
+        if (action == EscalationProtection::Action::Approve
+            && FluentDesign::MessageDialog().Show(
+                m_hDialog,
+                App::Constants::ShieldIconPath,
+                Translate(L"escalatedCaption"),
+                Translate(L"escalatedConfirm"),
+                Translate(L"approveBtn"),
+                Translate(L"cancelBtn")
+            ) != IDOK)
+        {
+            return false;
+        }
+
+        if (!EscalationProtection::Save(m_hDialog, action))
+            return false;
         Ally::EnableACSEInjector(Config::AllyHidEnable);
 
         if (!Ally::UpdateBackground())
             Ally::EnsureBackground();
+        return true;
+    }
+
+    void SettingsDialog::UpdateApproval()
+    {
+        if (m_approvalButton.GetHwnd())
+        {
+            const bool required = std::any_of(m_pages.begin(), m_pages.end(),
+                [](Page::SettingsPage *page) { return page->ApprovalRequired(); });
+            m_approvalButton.Show(required);
+        }
+    }
+
+    void SettingsDialog::OnApproval()
+    {
+        ResolveApproval();
+    }
+
+    bool SettingsDialog::ResolveApproval()
+    {
+        std::vector<Page::SettingsPage *> pending;
+        for (Page::SettingsPage *page : m_pages)
+            if (page->ApprovalRequired()) pending.push_back(page);
+        if (pending.empty()) return true;
+        const INT_PTR result = MessageDialog().Show(m_hDialog, App::Constants::ShieldIconPath,
+            Translate(L"escalatedCaption"), Translate(L"escalatedConfirm"),
+            Translate(L"approveBtn"), Translate(L"escalatedRevert"));
+        if (result == IDNO)
+        {
+            for (Page::SettingsPage *page : pending) page->RevertApproval();
+            RedrawWindow(m_hDialog, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            return false;
+        }
+        if (result != IDOK) return false;
+
+        const bool previousAsAdmin = Config::AsAdmin;
+        const bool previousCustomSettings = Config::CustomSettings;
+        const LauncherConfig previousLauncher = Config::Launcher;
+        const std::list<StartupApp> previousStartupApps = Config::StartupApps;
+        for (Page::SettingsPage *page : pending) page->SaveApprovalControls();
+        if (!EscalationProtection::Save(m_hDialog, EscalationProtection::GetRequiredAction()))
+        {
+            Config::AsAdmin = previousAsAdmin;
+            Config::CustomSettings = previousCustomSettings;
+            Config::Launcher = previousLauncher;
+            Config::StartupApps = previousStartupApps;
+            Config::Save();
+            return false;
+        }
+        m_registerHomeApp = m_registerHomeApp || previousLauncher.Name != Config::Launcher.Name
+            || previousLauncher.StartCommand != Config::Launcher.StartCommand;
+        for (Page::SettingsPage *page : pending) page->AcceptApproval();
+        return true;
     }
 
     void SettingsDialog::OpenSettingsPage()
@@ -930,7 +1057,7 @@ namespace AnyFSE::App::AppSettings::Settings
     {
         Config::Locale = localeCode;
         Tools::Localization::Initialize(localeCode);
-        SaveSettings();
+        if (!SaveSettings()) return;
         AnyFSE::App::JumpList::RegisterJumpList();
         EndDialog(m_hDialog, IDRETRY);
     }

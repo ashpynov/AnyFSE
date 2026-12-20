@@ -3,6 +3,7 @@
 #include <list>
 #include <vector>
 #include "Configuration/Config.hpp"
+#include "AppSettings/LauncherApproval.hpp"
 #include "FluentDesign/Theme.hpp"
 #include "FluentDesign/ComboBox.hpp"
 #include "FluentDesign/TextBox.hpp"
@@ -51,6 +52,10 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         void AddPage(std::list<SettingsLine>& settingPageList, ULONG &top);
         void LoadControls();
         void SaveControls();
+        bool ApprovalRequired() override;
+        void SaveApprovalControls() override;
+        void AcceptApproval() override;
+        void RevertApproval() override;
 
     private:
         std::list<SettingsLine> m_pageLinesList;
@@ -79,6 +84,9 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         Toggle m_fseOnStartupToggle;
         Toggle m_fseExitOnHomeExitToggle;
         Toggle m_asAdminToggle;
+        LauncherApproval m_approval;
+        bool m_asAdminApprovalShown = false;
+        bool m_launcherApprovalShown = false;
         Toggle m_gameBarToggle;
         Toggle m_customSettingsToggle;
         Button m_customResetButton;
@@ -114,6 +122,8 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         void UpdateHomeAppSelection();
         void UpdateRestoreGamingPC();
         void OnGameBarChanged();
+        void UpdateAsAdminIcon();
+        LauncherConfig GetApprovalLauncher();
         void OnCustomChanged();
         void OnCustomReset();
         void UpdateCustomResetEnabled();

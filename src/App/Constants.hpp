@@ -2,6 +2,8 @@
 
 namespace AnyFSE::App::Constants
 {
+    inline constexpr wchar_t ShieldIconPath[] = L"C:\\Windows\\system32\\imageres.dll,-78";
+
     // Package / identity
     inline constexpr wchar_t LegacyAppUserModelId[] = L"ArtemShpynov.AnyFSE_by4wjhxmygwn4!App";
     inline constexpr wchar_t PackageNamePrefix[] = L"ArtemShpynov.AnyFSE.";
@@ -36,6 +38,7 @@ namespace AnyFSE::App::Constants
     inline constexpr wchar_t AnyFseMachineRegKey[] = L"HKLM\\Software\\AnyFSE";
     inline constexpr wchar_t AnyFseUsersRegKey[] = L"HKLM\\Software\\AnyFSE\\Users";
     inline constexpr wchar_t UninstallAnyFseRegKey[] = L"HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyFSE";
+    inline constexpr wchar_t SaveEscalatedParameter[] = L"SaveEscalated";
     inline constexpr wchar_t RegisterArgument[] = L"/register";
     inline constexpr wchar_t RegisterSilentArguments[] = L"/register /silent";
 

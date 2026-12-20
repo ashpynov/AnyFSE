@@ -5,7 +5,7 @@
 #include <utility>
 #include "App/Constants.hpp"
 #include "Options/Options.hpp"
-#include "Tools/Paths.hpp"
+#include "Configuration/EscalationProtection.hpp"
 
 #pragma comment(lib, "advapi32.lib")
 
@@ -13,7 +13,10 @@ namespace AnyFSE::App::Task
 {
     namespace c = App::Constants;
 
-    static std::map<std::wstring, std::function<HRESULT()>> s_handlers;
+    namespace
+    {
+        std::map<std::wstring, std::function<HRESULT()>> s_handlers;
+    }
 
     static void RegisterHandlers()
     {
@@ -30,6 +33,7 @@ namespace AnyFSE::App::Task
         Register(c::ElevatedRegisterDialog, RegisterDialog);
         Register(c::ElevatedRegisterSilent, RegisterSilent);
         Register(c::ElevatedHasRegistration, HasRegistration);
+        Register(c::ElevatedRevokeEscalated, EscalationProtection::Revoke);
     }
 
     void Register(const std::wstring &name, std::function<HRESULT()> handler)

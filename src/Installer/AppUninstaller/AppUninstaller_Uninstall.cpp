@@ -98,6 +98,7 @@ namespace AnyFSE::Installer
         // Remove HomeApp registrations before their files in each base package's LocalState.
         if (mode == UninstallMode::Full)
         {
+            Registry::DeleteKey(c::AnyFseMachineRegKey);
             setStatus(true, L"progressRestorePCMode");
             TRY(Task::RestoreGamingPC());
             CheckSuccess(true);

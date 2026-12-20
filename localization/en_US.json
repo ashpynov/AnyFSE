@@ -1,6 +1,11 @@
 {
   "installBtn": "Install",
   "installerScopeCaption": "Who should use AnyFSE?",
+  "escalatedRequireApproval": "Require Approval",
+  "escalatedRevert": "Revert changes",
+  "escalatedCaption": "Administrator privileges",
+  "approveBtn": "Approve",
+  "escalatedConfirm": "Running applications with administrator privileges is enabled. Changing the list of these applications requires administrator approval.",
   "settingsConfiguringLauncher": "Configuring launcher",
   "showLogBtn": "Show log",
   "registerWelcomeDescription": "This will install AnyFSE version %ls for your user account.\n\n\nClick Next to proceed or Cancel to exit.",

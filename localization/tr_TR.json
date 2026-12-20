@@ -1,6 +1,11 @@
 {
   "installBtn": "Yükle",
   "installerScopeCaption": "AnyFSE'yi kimler kullanacak?",
+  "escalatedRequireApproval": "Onay gerekli",
+  "escalatedRevert": "Değişiklikleri geri al",
+  "escalatedCaption": "Yönetici ayrıcalıklarıyla çalıştırma",
+  "approveBtn": "Onayla",
+  "escalatedConfirm": "Uygulamaları yönetici ayrıcalıklarıyla çalıştırma etkin. Bu uygulamaların listesini değiştirmek yönetici onayı gerektirir.",
   "settingsConfiguringLauncher": "Başlatıcı yapılandırılıyor",
   "showLogBtn": "Günlüğü göster",
   "registerWelcomeDescription": "Bu kullanıcı hesabınız için %ls sürümlü AnyFSE’yi kuracaktır. \n\n\nDevam etmek için ileri’ye yada çıkmak için iptal’e basın. ",

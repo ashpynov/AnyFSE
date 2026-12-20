@@ -4,6 +4,7 @@
 namespace AnyFSE::Tools::Elevated
 {
     bool StartLauncher();
+    bool RevokeEscalated();
     bool LaunchStartupApps();
     bool StartBackground();
     bool EnableGamingHandheld();

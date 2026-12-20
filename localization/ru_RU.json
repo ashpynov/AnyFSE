@@ -1,6 +1,11 @@
 {
   "installBtn": "Установить",
   "installerScopeCaption": "Для кого установить AnyFSE?",
+  "escalatedRequireApproval": "Требуется подтверждение",
+  "escalatedRevert": "Вернуть изменения",
+  "escalatedCaption": "Запуск с правами администратора",
+  "approveBtn": "Подтвердить",
+  "escalatedConfirm": "Включён запуск приложений с повышенными правами. Изменение списка таких приложений требует подтверждения прав администратора.",
   "settingsConfiguringLauncher": "Настройка лаунчера",
   "showLogBtn": "Показать журнал",
   "registerWelcomeDescription": "Программа установит AnyFSE версии %ls для вашей учётной записи.\n\n\nНажмите \"Далее\", чтобы продолжить, или \"Отмена\" для выхода.",

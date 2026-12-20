@@ -99,6 +99,7 @@
         <ClCompile Include="src\Ally\*.cpp" />
         <ClCompile Include="src\App\*.cpp" />
         <ClCompile Include="src\Options\Options.cpp" />
+        <ClCompile Include="src\Installer\Admin.cpp" />
         <ClCompile Include="src\App\Task\*.cpp" />
         <ClCompile Include="src\App\SplashWindow\*.cpp" />
         <ClCompile Include="src\FluentDesign\Theme.cpp" />

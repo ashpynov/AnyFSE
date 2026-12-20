@@ -1,5 +1,6 @@
 #include "Task.hpp"
 #include "Configuration/Config.hpp"
+#include "Configuration/EscalationProtection.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Packages.hpp"
 #include "Tools/Process.hpp"
@@ -73,8 +74,7 @@ namespace AnyFSE::App::Task
     {
         Config::Load();
         Config::LoadLauncherSettings();
-        App::Launchers::StartLauncher(false);
-        return S_OK;
+        return HRESULT_FROM_WIN32(EscalationProtection::Start(Config::Launcher.StartCommand, Config::Launcher.StartArg, true));
     }
 
     HRESULT StartStartupApps()

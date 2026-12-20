@@ -32,6 +32,7 @@
 
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
+#include "Configuration/EscalationProtection.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Paths.hpp"
 #include "Tools/Notification.hpp"
@@ -62,6 +63,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
     opt::Parse(lpCmdLine);
     if (Task::IsTask())
         return (int)Task::Run();
+
+    if (opt::HasParam(Constants::SaveEscalatedParameter))
+        return (int)EscalationProtection::SaveRequest();
+    if (opt::HasParam(Constants::ElevatedRevokeEscalated))
+        return (int)EscalationProtection::Revoke();
 
     int exitCode = 0;
     if (CmdLine::Register(exitCode))

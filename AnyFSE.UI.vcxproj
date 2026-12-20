@@ -105,10 +105,13 @@
         <ClCompile Include="src\AppSettings\**\*.cpp" />
         <ClCompile Include="src\Configuration\*.cpp" />
         <ClCompile Include="src\Logging\*.cpp" />
-        <ClCompile Include="src\Tools\*.cpp" />
+        <ClCompile Include="src\Tools\*.cpp" Exclude="src\Tools\RegistryEx.cpp" />
         <ClCompile Include="src\FluentDesign\*.cpp" />
         <ClCompile Include="src\Updater\Updater.cpp" />
         <ClCompile Include="src\Options\Options.cpp" />
+        <ClCompile Include="src\Installer\Admin.cpp">
+            <ObjectFileName>$(IntDir)InstallerAdmin.obj</ObjectFileName>
+        </ClCompile>
         <ClCompile Include="src\Installer\AppRegister\AppRegister.cpp" />
         <ClCompile Include="src\Installer\UninstallRegistration.cpp" />
         <ClCompile Include="src\Installer\Wizzard.Dialog.cpp" />

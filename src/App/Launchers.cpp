@@ -27,6 +27,7 @@
 #include "Tools/Paths.hpp"
 #include "Logging/LogManager.hpp"
 #include "Configuration/Config.hpp"
+#include "Configuration/EscalationProtection.hpp"
 #include "Launchers.hpp"
 #include "Tools/Process.hpp"
 #include "Tools/Elevated.hpp"
@@ -362,7 +363,8 @@ namespace AnyFSE::App::Launchers
             if (app.Enabled && app.AsAdmin == asAdmin)
             {
                 log.Debug("Launching: %ls %ls", app.Path.c_str(), app.Args.c_str() );
-                Process::StartProcess(app.Path, app.Args);
+                if (asAdmin) EscalationProtection::Start(app.Path, app.Args, false);
+                else Process::StartProcess(app.Path, app.Args);
             }
         }
     }

@@ -891,6 +891,11 @@ namespace FluentDesign
 
     SettingsLine& SettingsLine::SetIcon(wchar_t icon)
     {
+        if (m_hIcon)
+        {
+            DestroyIcon(m_hIcon);
+            m_hIcon = NULL;
+        }
         m_icon = icon;
         UpdateLayout();
         return *this;

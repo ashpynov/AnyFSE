@@ -97,6 +97,7 @@ if ($Mode -eq 'Build') {
                 'src/Tools/Unicode.cpp', 'src/Tools/Event.cpp'); Extra = @() },
             @{ Name = 'DevMode'; Sources = @('tests/DevModeTest.cpp'); Extra = @() },
             @{ Name = 'Elevated'; Sources = @('tests/SystemTaskTest.cpp', 'src/Options/Options.cpp'); Extra = @() },
+            @{ Name = 'EscalationProtection'; Sources = @('tests/EscalationProtectionTest.cpp'); Extra = @() },
             @{ Name = 'Installer'; Sources = @('tests/InstallerTest.cpp', 'src/Installer/AppRegister/AppRegister.cpp', 'src/Installer/UninstallRegistration.cpp',
                 'src/Installer/AppUninstaller/AppUninstaller_Uninstall.cpp', 'src/Tools/Unicode.cpp'); Extra = @() },
             @{ Name = 'InstallModule'; Sources = @('tests/InstallModuleTest.cpp', 'src/AppSettings/AppSettings.cpp', 'src/Options/Options.cpp'); Extra = @() },

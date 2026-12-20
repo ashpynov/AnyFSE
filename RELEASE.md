@@ -14,6 +14,8 @@
 
 # ✨ Improvements
 
+- **Added protection against privilege escalation**: settings and the list of applications to launch as administrator are now stored in a protected registry location, making it harder for attackers to launch escalated applications through AnyFSE.
+
 - Added German and Spanish translations.
 
 - Added a little animated splash when configuring the selected launcher as your Home App.

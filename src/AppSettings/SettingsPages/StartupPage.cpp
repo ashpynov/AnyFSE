@@ -4,8 +4,9 @@
 #include "AppSettings/SettingsPages/StartupEditDlg.hpp"
 #include "StartupPage.hpp"
 #include "Tools/Localization.hpp"
-#include <shellapi.h>
+#include "App/Constants.hpp"
 
+namespace c = AnyFSE::App::Constants;
 
 namespace AnyFSE::App::AppSettings::Settings::Page
 {
@@ -40,29 +41,64 @@ namespace AnyFSE::App::AppSettings::Settings::Page
 
     void StartupPage::LoadControls()
     {
-        for (auto app : Config::StartupApps)
+        m_approval.Load();
+        for (const StartupApp &app : Config::StartupApps)
         {
             AddStartupAppLine(app.Path, app.Args, app.Enabled, app.AsAdmin);
         }
+        UpdateApproval();
     }
 
     void StartupPage::SaveControls()
     {
         Config::StartupApps.clear();
+        for (SettingsLine *line : m_pStartupAppLines)
+            Config::StartupApps.push_back(GetStartupApp(line));
+    }
 
-        for (auto pLine : m_pStartupAppLines)
+    StartupApp StartupPage::GetStartupApp(SettingsLine *line)
+    {
+        Toggle *toggle = GetStartupLineToggle(line);
+        return StartupApp{line->GetData(0), line->GetData(1), toggle ? toggle->GetCheck() : true, line->GetData(2) == L"1"};
+    }
+
+    void StartupPage::AcceptApproval()
+    {
+        m_approval.Load();
+        UpdateApproval();
+    }
+
+    void StartupPage::RevertApproval()
+    {
+        for (SettingsLine *line : m_pStartupAppLines)
         {
-            Toggle *toggle = GetStartupLineToggle(pLine);
-
-            Config::StartupApps.push_back(
-                StartupApp {
-                    pLine->GetData(0),
-                    pLine->GetData(1),
-                    toggle ? toggle->GetCheck() : true,
-                    pLine->GetData(2) == L"1"
-                }
-            );
+            StartupApp app = GetStartupApp(line);
+            m_approval.Revert(app);
+            line->SetData(2, app.AsAdmin ? L"1" : L"0");
         }
+        UpdateApproval();
+    }
+
+    void StartupPage::UpdateApproval()
+    {
+        bool required = false;
+        for (SettingsLine *line : m_pStartupAppLines)
+        {
+            const StartupApp app = GetStartupApp(line);
+            const bool pending = m_approval.Required(app);
+            required = required || pending;
+            line->SetIcon(pending ? c::ShieldIconPath : app.Path);
+            line->SetOverlayIcon(!pending && app.AsAdmin ? c::ShieldIconPath : L"");
+        }
+        if (m_pStartupPageLine)
+        {
+            if (required)
+                m_pStartupPageLine->SetIcon(c::ShieldIconPath);
+            else
+                m_pStartupPageLine->SetIcon(L'\xE18C');
+        }
+        m_approvalRequired = required;
+        m_dialog.UpdateApproval();
     }
 
     void StartupPage::OpenMSSettingsStartupApps()
@@ -97,6 +133,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         m_pStartupPageAppsHeader->AddGroupItem(&line);
 
         m_pStartupAppLines.push_back(&line);
+        startToggle.OnChanged += delegate(UpdateApproval);
     }
 
     Toggle * StartupPage::GetStartupLineToggle(SettingsLine * pLine)
@@ -118,23 +155,6 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             .SetData(2, asAdmin ? L"1" : L"0")
             .SetName(Config::GetApplicationName(path))
             .SetDescription(path + L" " + args);
-
-        if (!path.empty())
-        {
-            pLine->SetIcon(path);
-        }
-
-        std::wstring overlayPath;
-        if (asAdmin)
-        {
-            SHSTOCKICONINFO iconInfo{};
-            iconInfo.cbSize = sizeof(iconInfo);
-            if (SUCCEEDED(SHGetStockIconInfo(SIID_SHIELD, SHGSI_ICONLOCATION, &iconInfo)))
-            {
-                overlayPath = std::wstring(iconInfo.szPath) + L"," + std::to_wstring(iconInfo.iIcon);
-            }
-        }
-        pLine->SetOverlayIcon(overlayPath);
     }
 
     void StartupPage::OnStartupAdd()
@@ -150,6 +170,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         if (IDOK == StartupEditDlg::EditApp(m_dialog.GetHwnd(), path, args, asAdmin))
         {
             pLine ? SetStartupAppLine(pLine, path, args, asAdmin) : AddStartupAppLine(path, args, true, asAdmin);
+            UpdateApproval();
             m_dialog.UpdateLayout();
         }
     }
@@ -163,6 +184,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         m_startupToggles.remove_if([pLine](const Toggle& obj) {return obj.GetHwnd() == pLine->GetChildControl();});
         m_pStartupAppLines.remove_if([pLine](const SettingsLine* obj) {return obj == pLine;});
         m_pageLinesList.remove_if([pLine](const SettingsLine& obj) {return &obj == pLine;});
+        UpdateApproval();
         m_dialog.UpdateLayout();
     }
 

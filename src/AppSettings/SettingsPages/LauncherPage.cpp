@@ -106,12 +106,14 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             .SetState(FluentDesign::SettingsLine::Next)
             .SetIcon(L'\xE18C');
         m_pStartupSettingsLine->OnChanged += delegate(OpenStartupSettingsPage);
+        m_pStartupPage->SetPageLine(m_pStartupSettingsLine);
 
         m_dialog.AddPage(m_pSplashPage);
         m_dialog.AddPage(m_pStartupPage);
 
         m_launcherCombo.OnChanged += delegate(OnLauncherChanged);
         m_launcherCombo.OnDropDown += delegate(OnLauncherDropDown);
+        m_asAdminToggle.OnChanged += delegate(UpdateAsAdminIcon);
 
         m_customSettingsToggle.OnChanged += delegate(OnCustomChanged);
 
@@ -200,6 +202,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         m_customResetButton.OnChanged = delegate(OnCustomReset);
 
         m_additionalArgumentsEdit.OnChanged += delegate(UpdateCustomResetEnabled);
+        m_additionalArgumentsEdit.OnChanged += delegate(UpdateAsAdminIcon);
         m_processNameEdit.OnChanged += delegate(UpdateCustomResetEnabled);
         m_processNameAltEdit.OnChanged += delegate(UpdateCustomResetEnabled);
         m_titleEdit.OnChanged += delegate(UpdateCustomResetEnabled);
@@ -219,6 +222,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         Config::FindNotInstalledLaunchers(m_notInstalledLaunchersList);
         Config::LoadLauncherSettings(m_currentLauncherPath, m_config);
         m_fseOnStartupToggle.SetCheck(Config::FseOnStartup);
+        m_fseExitOnHomeExitToggle.SetCheck(Config::ExitFSEOnHomeExit);
         UpdateCombo();
 
         bool customSettings = Config::CustomSettings;
@@ -234,6 +238,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         UpdateControls();
         UpdateCustomSettings();
         UpdateHomeAppSelection();
+        AcceptApproval();
     }
 
     void LauncherPage::SaveControls()
@@ -360,6 +365,82 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         }
     }
 
+    void LauncherPage::UpdateAsAdminIcon()
+    {
+        const bool required = ApprovalRequired();
+        const bool asAdminApproval = required && !m_approval.asAdmin;
+        const bool launcherApproval = required && !asAdminApproval && m_approval.LauncherChanged(GetApprovalLauncher());
+        if (asAdminApproval != m_asAdminApprovalShown)
+        {
+            if (asAdminApproval)
+                m_pAsAdminLine->SetIcon(c::ShieldIconPath);
+            else
+                m_pAsAdminLine->SetIcon(L'\xE7EF');
+            m_asAdminApprovalShown = asAdminApproval;
+        }
+        if (launcherApproval != m_launcherApprovalShown)
+        {
+            if (launcherApproval)
+                m_pLauncherLine->SetIcon(c::ShieldIconPath);
+            else
+                m_pLauncherLine->SetIcon(L'\0');
+            m_launcherApprovalShown = launcherApproval;
+        }
+        m_dialog.UpdateApproval();
+    }
+
+    LauncherConfig LauncherPage::GetApprovalLauncher()
+    {
+        LauncherConfig launcher = m_config;
+        launcher.StartArg = m_additionalArgumentsEdit.GetText();
+        return launcher;
+    }
+
+    bool LauncherPage::ApprovalRequired()
+    {
+        return m_pAsAdminLine && m_pAsAdminLine->IsEnabled()
+            && m_approval.Required(m_asAdminToggle.GetCheck(), GetApprovalLauncher());
+    }
+
+    void LauncherPage::SaveApprovalControls()
+    {
+        const LauncherConfig launcher = GetApprovalLauncher();
+        Config::AsAdmin = m_pAsAdminLine->IsEnabled() && m_asAdminToggle.GetCheck();
+        Config::Launcher = launcher;
+        Config::CustomSettings = m_customSettingsToggle.GetCheck();
+    }
+
+    void LauncherPage::AcceptApproval()
+    {
+        m_approval.Load();
+        UpdateAsAdminIcon();
+    }
+
+    void LauncherPage::RevertApproval()
+    {
+        bool asAdmin = m_asAdminToggle.GetCheck();
+        m_config = GetApprovalLauncher();
+        m_approval.Revert(asAdmin, m_config);
+        if (!m_approval.asAdmin)
+        {
+            m_asAdminToggle.SetCheck(asAdmin);
+            return;
+        }
+        const LauncherConfig approved = m_config;
+        Config::LoadLauncherSettings(approved.StartCommand, m_config);
+        m_config.StartCommand = approved.StartCommand;
+        m_config.StartArg = approved.StartArg;
+        m_currentLauncherPath = Config::GetNativePath(m_config.StartCommand);
+        m_isCustom = m_config.IsCustom || m_config.Type == LauncherType::Custom || !m_config.StartArg.empty();
+        const LauncherConfig restored = m_config;
+        UpdateCombo();
+        UpdateControls();
+        m_config = restored;
+        UpdateCustomSettings();
+        UpdateAsAdminIcon();
+        m_dialog.UpdateLayout();
+    }
+
     void LauncherPage::OnGameBarChanged()
     {
         Registry::WriteBool(c::GameBarRegKey, c::LegacyGamepadXboxGuideButtonEnabledRegValue, !m_gameBarToggle.GetCheck());
@@ -424,7 +505,6 @@ namespace AnyFSE::App::AppSettings::Settings::Page
             m_pFseOnStartupLine->Enable();
             m_pExitOnHomeExitLine->Enable();
         }
-        m_fseExitOnHomeExitToggle.SetCheck(Config::ExitFSEOnHomeExit);
 
         bool alwaysSettings = m_defaultConfig.Type==LauncherType::Custom;
         bool noSettings =
@@ -476,6 +556,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         }
 
         UpdateRestoreGamingPC();
+        UpdateAsAdminIcon();
     }
 
     void LauncherPage::OnLauncherDropDown()

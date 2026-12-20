@@ -5,6 +5,7 @@
 #include "FluentDesign/Button.hpp"
 #include "FluentDesign/Toggle.hpp"
 #include "AppSettings/SettingsPages/SettingsPage.hpp"
+#include "AppSettings/StartupApproval.hpp"
 
 namespace AnyFSE::App::AppSettings::Settings::Page
 {
@@ -27,6 +28,11 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         void AddPage(std::list<SettingsLine>& settingPageList, ULONG &top);
         void LoadControls();
         void SaveControls();
+        bool ApprovalRequired() override { return m_approvalRequired; }
+        void SaveApprovalControls() override { SaveControls(); }
+        void AcceptApproval() override;
+        void RevertApproval() override;
+        void SetPageLine(SettingsLine *line) { m_pStartupPageLine = line; }
 
     private:
         std::list<SettingsLine> m_pageLinesList;
@@ -37,6 +43,11 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         Button                      m_startupAddButton;
         std::list<Toggle>           m_startupToggles;
         std::list<SettingsLine *>   m_pStartupAppLines;
+        StartupApproval m_approval;
+        bool m_approvalRequired = false;
+
+        StartupApp GetStartupApp(SettingsLine *line);
+        void UpdateApproval();
 
         void OpenMSSettingsStartupApps();
 
