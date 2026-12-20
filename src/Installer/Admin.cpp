@@ -29,11 +29,10 @@ namespace AnyFSE::Installer::Admin
 {
     DWORD RestartElevated(const wchar_t *arguments, HWND owner, bool wait)
     {
-        constexpr wchar_t ElevationVerb[] = L"runas";
         SHELLEXECUTEINFO info = {sizeof(info)};
         info.hwnd = owner;
         info.fMask = wait ? SEE_MASK_NOCLOSEPROCESS : 0;
-        info.lpVerb = ElevationVerb;
+        info.lpVerb = L"runas";
         info.lpFile = Paths::ExeFileName().c_str();
         info.lpParameters = arguments;
         info.nShow = SW_SHOWNORMAL;
