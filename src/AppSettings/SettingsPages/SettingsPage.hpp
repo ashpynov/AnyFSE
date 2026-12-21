@@ -21,6 +21,7 @@ namespace AnyFSE::App::AppSettings::Settings
                 virtual void AddPage(std::list<FluentDesign::SettingsLine>& settingPageList, ULONG &top) = 0;
                 virtual void LoadControls() = 0;
                 virtual void SaveControls() = 0;
+                virtual void ApplySettings() {}
                 virtual bool ApprovalRequired() { return false; }
                 virtual void SaveApprovalControls() {}
                 virtual void AcceptApproval() {}

@@ -217,10 +217,17 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         m_gameBarToggle.OnChanged.Clear();
         m_gameBarToggle.SetCheck(!Registry::ReadBool(c::GameBarRegKey, c::LegacyGamepadXboxGuideButtonEnabledRegValue));
         m_gameBarToggle.OnChanged = delegate(OnGameBarChanged);
-        m_currentLauncherPath = Config::GetNativePath(Config::Launcher.StartCommand);
         Config::FindLaunchers(m_launchersList);
         Config::FindNotInstalledLaunchers(m_notInstalledLaunchersList);
-        Config::LoadLauncherSettings(m_currentLauncherPath, m_config);
+        if (m_config.Type == LauncherType::Unknown)
+        {
+            m_currentLauncherPath = Config::GetNativePath(Config::Launcher.StartCommand);
+            Config::LoadLauncherSettings(m_currentLauncherPath, m_config);
+        }
+        else
+        {
+            m_currentLauncherPath = m_config.StartCommand;
+        }
         m_fseOnStartupToggle.SetCheck(Config::FseOnStartup);
         m_fseExitOnHomeExitToggle.SetCheck(Config::ExitFSEOnHomeExit);
         UpdateCombo();
@@ -244,45 +251,43 @@ namespace AnyFSE::App::AppSettings::Settings::Page
     void LauncherPage::SaveControls()
     {
         Config::AsAdmin = m_pAsAdminLine->IsEnabled() && m_asAdminToggle.GetCheck();
-        //const std::wstring xboxApp = L"Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App";
-        const bool fseOnStartup = m_fseOnStartupToggle.GetCheck();
+        Config::FseOnStartup = m_fseOnStartupToggle.GetCheck();
+        Config::ExitFSEOnHomeExit = m_fseExitOnHomeExitToggle.GetCheck();
+        Config::CustomSettings = m_customSettingsToggle.GetCheck();
 
-        if (m_config.Type == LauncherType::None)
+        m_config.StartArg = m_additionalArgumentsEdit.GetText();
+        m_config.ProcessName = m_processNameEdit.GetText();
+        m_config.WindowTitle = m_titleEdit.GetText();
+        m_config.ProcessNameAlt = m_processNameAltEdit.GetText();
+        m_config.WindowTitleAlt = m_titleAltEdit.GetText();
+        m_config.ClassName = m_classEdit.GetText();
+        m_config.ClassNameAlt = m_classAltEdit.GetText();
+        Config::Launcher = m_config;
+    }
+
+    void LauncherPage::ApplySettings()
+    {
+        if (Config::Launcher.Type == LauncherType::None)
         {
             Registry::DeleteValue(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
             Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, false);
         }
-        else if (m_config.Type == LauncherType::Native)
+        else if (Config::Launcher.Type == LauncherType::Native)
         {
-            log.Debug("Saving %ls as launcher", m_config.Name.c_str());
-            Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, fseOnStartup);
-            Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, m_config.AppUserModelID);
+            log.Debug("Saving %ls as launcher", Config::Launcher.Name.c_str());
+            Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, Config::FseOnStartup);
+            Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Config::Launcher.AppUserModelID);
         }
         else
         {
             log.Debug("Saving AnyFSE as launcher");
-            Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, fseOnStartup);
+            Registry::WriteBool(c::GamingHomeAppRegKey, c::StartupToGamingHomeRegValue, Config::FseOnStartup);
             if (!Config::IsAnyFSEConfigured())
                 Registry::WriteString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue, Paths::AppUserModelId());
         }
 
         std::wstring savedLauncher = Registry::ReadString(c::GamingHomeAppRegKey, c::GamingHomeAppRegValue);
         log.Debug("Saved launcher: %ls", savedLauncher.c_str());
-
-        Config::Launcher.Type = m_config.Type;
-        Config::Launcher.Name = m_config.Name;
-        Config::Launcher.StartCommand = m_config.StartCommand;
-        Config::ExitFSEOnHomeExit = m_fseExitOnHomeExitToggle.GetCheck();
-        Config::CustomSettings = m_customSettingsToggle.GetCheck();
-        Config::CustomSettings = m_customSettingsToggle.GetCheck();
-        Config::Launcher.StartArg = m_additionalArgumentsEdit.GetText();
-        Config::Launcher.ProcessName = m_processNameEdit.GetText();
-        Config::Launcher.WindowTitle = m_titleEdit.GetText();
-        Config::Launcher.ProcessNameAlt = m_processNameAltEdit.GetText();
-        Config::Launcher.WindowTitleAlt = m_titleAltEdit.GetText();
-        Config::Launcher.ClassName = m_classEdit.GetText();
-        Config::Launcher.ClassNameAlt = m_classAltEdit.GetText();
-        Config::Launcher.IconFile = m_config.IconFile;
     }
 
 

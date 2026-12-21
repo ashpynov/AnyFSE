@@ -22,9 +22,10 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         SettingsDialog &m_dialog;
 
     public:
-        LauncherPage(Theme& theme, SettingsDialog &dialog)
+        LauncherPage(Theme& theme, SettingsDialog &dialog, LauncherConfig &launcher)
             : m_theme(theme)
             , m_dialog(dialog)
+            , m_config(launcher)
             , m_launcherCombo(m_theme)
             , m_browseButton(m_theme)
             , m_enableHomeAppSelectionButton(m_theme)
@@ -52,6 +53,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         void AddPage(std::list<SettingsLine>& settingPageList, ULONG &top);
         void LoadControls();
         void SaveControls();
+        void ApplySettings() override;
         bool ApprovalRequired() override;
         void SaveApprovalControls() override;
         void AcceptApproval() override;
@@ -64,7 +66,7 @@ namespace AnyFSE::App::AppSettings::Settings::Page
         bool m_isAggressive = false;
         bool m_enterOnStartup = false;
 
-        LauncherConfig m_config;
+        LauncherConfig &m_config;
         LauncherConfig m_defaultConfig;
         std::wstring m_currentLauncherPath;
         std::list<LauncherConfig> m_launchersList;

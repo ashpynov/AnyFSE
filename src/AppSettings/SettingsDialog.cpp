@@ -44,7 +44,6 @@
 #include "Tools/Localization.hpp"
 #include "Tools/Icon.hpp"
 #include "Ally/Ally.hpp"
-#include "App/JumpList.hpp"
 
 #define byte ::byte
 
@@ -918,9 +917,8 @@ namespace AnyFSE::App::AppSettings::Settings
         OnOk();
     }
 
-    bool SettingsDialog::SaveSettings()
+    void SettingsDialog::SaveControls()
     {
-        if (!ResolveApproval()) return false;
         const std::wstring launcherName = Config::Launcher.Name;
         const std::wstring launcherPath = Config::Launcher.StartCommand;
         for (Page::SettingsPage* page : m_pages)
@@ -929,6 +927,12 @@ namespace AnyFSE::App::AppSettings::Settings
         }
 
         m_registerHomeApp = m_registerHomeApp || launcherName != Config::Launcher.Name || launcherPath != Config::Launcher.StartCommand;
+    }
+
+    bool SettingsDialog::SaveSettings()
+    {
+        if (!ResolveApproval()) return false;
+        SaveControls();
 
         const EscalationProtection::Action action = EscalationProtection::GetRequiredAction();
 
@@ -947,6 +951,8 @@ namespace AnyFSE::App::AppSettings::Settings
 
         if (!EscalationProtection::Save(m_hDialog, action))
             return false;
+        for (Page::SettingsPage* page : m_pages)
+            page->ApplySettings();
         Ally::EnableACSEInjector(Config::AllyHidEnable);
 
         if (!Ally::UpdateBackground())
@@ -1055,10 +1061,10 @@ namespace AnyFSE::App::AppSettings::Settings
 
     void SettingsDialog::OnSelectLanguage(const std::wstring &localeCode)
     {
+        SaveControls();
         Config::Locale = localeCode;
+        Config::Save();
         Tools::Localization::Initialize(localeCode);
-        if (!SaveSettings()) return;
-        AnyFSE::App::JumpList::RegisterJumpList();
         EndDialog(m_hDialog, IDRETRY);
     }
 
@@ -1082,10 +1088,12 @@ namespace AnyFSE::App::AppSettings::Settings
         AnyFSE::Logging::LogManager::Initialize("AnyFSE.UI", Config::LogLevel, Config::LogPath);
 
         bool registerHomeApp = false;
+        LauncherConfig launcher;
+        launcher.Type = LauncherType::Unknown;
         int result = 0;
         do
         {
-            SettingsDialog dialog;
+            SettingsDialog dialog(launcher);
             result = (int)dialog.Show(hInstance, registerHomeApp);
             registerHomeApp = dialog.LauncherRegistrationPending();
         } while (result == IDRETRY);

@@ -106,7 +106,7 @@ namespace AnyFSE::App::AppSettings::Settings
             m_pages.push_back(page);
         }
 
-        SettingsDialog()
+        explicit SettingsDialog(LauncherConfig &launcher)
             : m_theme()
             , m_captionStatic(m_theme)
             , m_captionBackButton(m_theme)
@@ -126,7 +126,7 @@ namespace AnyFSE::App::AppSettings::Settings
             , m_approvalButton(m_theme)
 
         {
-            m_pages.push_back(new Page::LauncherPage(m_theme, *this));
+            m_pages.push_back(new Page::LauncherPage(m_theme, *this, launcher));
             m_pages.push_back(new Page::AllyHidPage(m_theme, *this));
             m_pages.push_back(new Page::UpdatePage(m_theme, *this));
             m_pages.push_back(new Page::TroubleshootPage(m_theme, *this));
@@ -163,6 +163,7 @@ namespace AnyFSE::App::AppSettings::Settings
         static BOOL GetDialogCenteredRect(Theme& theme, HWND hDialog, RECT *prc);
 
         bool SaveSettings();
+        void SaveControls();
 
         void OnInitDialog(HWND hwnd);
 

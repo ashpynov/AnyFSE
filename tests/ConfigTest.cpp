@@ -302,3 +302,30 @@ TEST_CASE_FIXTURE(Test::ConfigFixture, "Incomplete reload prevents saving a prev
     cfg::Config::Save();
     CHECK(cfg::Config::GetConfig() == original);
 }
+
+TEST_CASE_FIXTURE(Test::ConfigFixture, "Saving a language change preserves edited launcher settings")
+{
+    namespace cfg = AnyFSE::Configuration;
+    cfg::Config::Load();
+    REQUIRE(cfg::Config::LoadLauncherSettings());
+    cfg::Config::Launcher = cfg::Config::GetLauncherDefaults(cfg::LauncherType::Custom, L"C:\\Games\\Launcher.exe");
+    cfg::Config::Launcher.StartArg = L"--pending";
+    cfg::Config::Launcher.WindowTitle = L"Edited title";
+    cfg::Config::CustomSettings = true;
+    cfg::Config::AsAdmin = true;
+    cfg::Config::Locale = L"ru_RU";
+    cfg::Config::Save();
+
+    cfg::Config::Launcher = {};
+    cfg::Config::Locale.clear();
+    cfg::Config::AsAdmin = false;
+    cfg::Config::Load();
+    REQUIRE(cfg::Config::LoadLauncherSettings());
+    CHECK(cfg::Config::Locale == L"ru_RU");
+    CHECK(cfg::Config::AsAdmin);
+    CHECK(cfg::Config::CustomSettings);
+    CHECK(cfg::Config::Launcher.Type == cfg::LauncherType::Custom);
+    CHECK(cfg::Config::Launcher.StartCommand == L"C:\\Games\\Launcher.exe");
+    CHECK(cfg::Config::Launcher.StartArg == L"--pending");
+    CHECK(cfg::Config::Launcher.WindowTitle == L"Edited title");
+}

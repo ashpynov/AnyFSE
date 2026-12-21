@@ -38,6 +38,7 @@ namespace AnyFSE::Configuration
 {
     enum LauncherType
     {
+        Unknown = -1,
         None = 0,
         Custom,
         Native,

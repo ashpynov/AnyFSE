@@ -304,6 +304,29 @@ TEST_CASE_FIXTURE(EscalationProtectionFixture, "Configuration flags alone do not
     CHECK(cfg::Config::Launcher.StartCommand == L"C:\\Unapproved.exe");
 }
 
+TEST_CASE_FIXTURE(EscalationProtectionFixture, "Saving pending settings preserves approval requirements when the dialog is recreated")
+{
+    e::Write({e::Command(L"C:\\Approved.exe", L"--old"), {}});
+    const e::EscalatedApplications registered = e::GetRegistered();
+    cfg::Config::AsAdmin = true;
+    cfg::Config::Launcher.StartCommand = L"C:\\Edited.exe";
+    cfg::Config::Launcher.StartArg = L"--pending";
+    cfg::Config::StartupApps = {{L"C:\\Startup.exe", L"--pending", true, true}};
+    cfg::Config::Save();
+    cfg::Config::Load();
+    cfg::Config::LoadLauncherSettings();
+
+    AnyFSE::App::AppSettings::Settings::LauncherApproval launcher;
+    AnyFSE::App::AppSettings::Settings::StartupApproval startup;
+    launcher.Load();
+    startup.Load();
+    CHECK(launcher.Required(cfg::Config::AsAdmin, cfg::Config::Launcher));
+    CHECK(startup.Required(cfg::Config::StartupApps.front()));
+    CHECK(e::GetRequiredAction() == e::Action::Approve);
+    CHECK(e::Same(e::GetRegistered(), registered));
+    CHECK(TestEscalationProtection::launches == 0);
+}
+
 TEST_CASE_FIXTURE(EscalationProtectionFixture, "Launcher approval and revert use the registry command instead of the configured launcher")
 {
     const std::wstring path = L"C:\\Program Files\\Approved.exe";
