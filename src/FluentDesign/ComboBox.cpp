@@ -379,6 +379,8 @@ namespace FluentDesign
 
         OnDropDown.Notify();
 
+        m_theme.SwapFocus(m_hWnd);
+
         // Calculate popup position (below the button)
         RECT buttonRect;
         GetWindowRect(m_hWnd, &buttonRect);

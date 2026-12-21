@@ -41,6 +41,7 @@ namespace FluentDesign
         if (items.empty())
             return;
 
+        m_invoker = hParent;
         m_popupItems = items;
         m_selectedIndex = (selectedIndex >= 0 && selectedIndex < (int)items.size()) ? selectedIndex : -1;
         m_originalIndex = m_selectedIndex;
@@ -111,16 +112,19 @@ namespace FluentDesign
     {
         if (m_popupVisible && m_hWnd)
         {
-            HWND hOwner = GetWindow(m_hWnd, GW_OWNER);
+            // A popup's native owner is the top-level window, not the control that opened it.
+            HWND hInvoker = m_invoker;
             m_popupVisible = false;
             m_itemPressed = -1;
+            m_invoker = NULL;
+            if (IsWindow(hInvoker))
+            {
+                InvalidateRect(hInvoker, NULL, FALSE);
+                // Restore focus before destruction so the dialog cannot focus another control and scroll to it.
+                m_theme.SwapFocus(hInvoker);
+            }
             DestroyWindow(m_hWnd);
             m_hWnd = NULL;
-            if (hOwner)
-            {
-                InvalidateRect(hOwner, NULL, FALSE);
-                m_theme.SwapFocus(hOwner);
-            }
         }
     }
 

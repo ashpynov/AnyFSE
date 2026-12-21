@@ -73,6 +73,7 @@ namespace FluentDesign
         static const int Layout_CornerRadius = 8;
 
         bool m_popupVisible;
+        HWND m_invoker = NULL;
         int m_selectedIndex;
         int m_originalIndex;
         int m_hoveredIndex;

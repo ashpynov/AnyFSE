@@ -359,18 +359,18 @@ namespace FluentDesign
             return; // No scrolling needed if content fits
         }
 
-        int margin = m_theme.DpiScale(10); // Optional margin around the item
-        int itemTop = rcItem.top - margin;
-        int itemBottom = rcItem.bottom + margin;
         int visibleTop = m_scrollPos;
         int visibleBottom = m_scrollPos + m_viewHeight;
 
-        // Check if item is already fully visible
-        if (itemTop >= visibleTop && itemBottom <= visibleBottom)
+        // A visible item does not need scrolling just to add a margin around it.
+        if (rcItem.top >= visibleTop && rcItem.bottom <= visibleBottom)
         {
-            return; // Already fully visible
+            return;
         }
 
+        int margin = m_theme.DpiScale(10);
+        int itemTop = rcItem.top - margin;
+        int itemBottom = rcItem.bottom + margin;
         int newScrollPos = m_scrollPos;
 
         // If item is above visible area, scroll to show it at top
