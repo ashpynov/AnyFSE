@@ -28,6 +28,10 @@
 
 # 🪲 Fixes
 
+- Fixed the settings page unexpectedly scrolling after closing a dropdown menu.
+
+- Switching the interface language now preserves pending launcher edits without applying launcher settings.
+
 - Fixed Xbox Mode closing automatically when starting the BigBox launcher (#125).
 
 # 🔏 Code signing policy
